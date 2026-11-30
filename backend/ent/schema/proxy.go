@@ -31,6 +31,9 @@ func (Proxy) Mixin() []ent.Mixin {
 
 func (Proxy) Fields() []ent.Field {
 	return []ent.Field{
+		field.String("kind").MaxLen(20).Default("external"),
+		field.String("local_ipv6_address").MaxLen(45).Default(""),
+		field.String("local_ipv6_id").MaxLen(32).Default(""),
 		field.String("name").
 			MaxLen(100).
 			NotEmpty(),

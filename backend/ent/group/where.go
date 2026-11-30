@@ -110,41 +110,6 @@ func IsExclusive(v bool) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldIsExclusive, v))
 }
 
-// BurstModeEnabled applies equality check predicate on the "burst_mode_enabled" field. It's identical to BurstModeEnabledEQ.
-func BurstModeEnabled(v bool) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldBurstModeEnabled, v))
-}
-
-// BurstModeThresholdPercent applies equality check predicate on the "burst_mode_threshold_percent" field. It's identical to BurstModeThresholdPercentEQ.
-func BurstModeThresholdPercent(v int) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldBurstModeThresholdPercent, v))
-}
-
-// BurstMode429RetryCount applies equality check predicate on the "burst_mode_429_retry_count" field. It's identical to BurstMode429RetryCountEQ.
-func BurstMode429RetryCount(v int) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldBurstMode429RetryCount, v))
-}
-
-// BurstModeHighUsageEnabled applies equality check predicate on the "burst_mode_high_usage_enabled" field. It's identical to BurstModeHighUsageEnabledEQ.
-func BurstModeHighUsageEnabled(v bool) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldBurstModeHighUsageEnabled, v))
-}
-
-// SecurityPolicyEnabled applies equality check predicate on the "security_policy_enabled" field. It's identical to SecurityPolicyEnabledEQ.
-func SecurityPolicyEnabled(v bool) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldSecurityPolicyEnabled, v))
-}
-
-// SecurityPolicyMode applies equality check predicate on the "security_policy_mode" field. It's identical to SecurityPolicyModeEQ.
-func SecurityPolicyMode(v string) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldSecurityPolicyMode, v))
-}
-
-// SecurityPolicyEmailEnabled applies equality check predicate on the "security_policy_email_enabled" field. It's identical to SecurityPolicyEmailEnabledEQ.
-func SecurityPolicyEmailEnabled(v bool) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldSecurityPolicyEmailEnabled, v))
-}
-
 // Status applies equality check predicate on the "status" field. It's identical to StatusEQ.
 func Status(v string) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldStatus, v))
@@ -193,6 +158,11 @@ func AllowImageGeneration(v bool) predicate.Group {
 // AllowBatchImageGeneration applies equality check predicate on the "allow_batch_image_generation" field. It's identical to AllowBatchImageGenerationEQ.
 func AllowBatchImageGeneration(v bool) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldAllowBatchImageGeneration, v))
+}
+
+// ImageCountBilling applies equality check predicate on the "image_count_billing" field. It's identical to ImageCountBillingEQ.
+func ImageCountBilling(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldImageCountBilling, v))
 }
 
 // ImageRateIndependent applies equality check predicate on the "image_rate_independent" field. It's identical to ImageRateIndependentEQ.
@@ -350,11 +320,6 @@ func DefaultMappedModel(v string) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldDefaultMappedModel, v))
 }
 
-// AntiDegradePreset applies equality check predicate on the "anti_degrade_preset" field. It's identical to AntiDegradePresetEQ.
-func AntiDegradePreset(v string) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldAntiDegradePreset, v))
-}
-
 // RpmLimit applies equality check predicate on the "rpm_limit" field. It's identical to RpmLimitEQ.
 func RpmLimit(v int) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldRpmLimit, v))
@@ -368,6 +333,16 @@ func MaxReasoningEffort(v string) predicate.Group {
 // MaxReasoningEffortOverLimit applies equality check predicate on the "max_reasoning_effort_over_limit" field. It's identical to MaxReasoningEffortOverLimitEQ.
 func MaxReasoningEffortOverLimit(v string) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldMaxReasoningEffortOverLimit, v))
+}
+
+// RefundConcurrencyEnabled applies equality check predicate on the "refund_concurrency_enabled" field. It's identical to RefundConcurrencyEnabledEQ.
+func RefundConcurrencyEnabled(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldRefundConcurrencyEnabled, v))
+}
+
+// RefundConcurrencyNewRequestPercent applies equality check predicate on the "refund_concurrency_new_request_percent" field. It's identical to RefundConcurrencyNewRequestPercentEQ.
+func RefundConcurrencyNewRequestPercent(v int) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldRefundConcurrencyNewRequestPercent, v))
 }
 
 // ProfitControlEnabled applies equality check predicate on the "profit_control_enabled" field. It's identical to ProfitControlEnabledEQ.
@@ -885,191 +860,6 @@ func IsExclusiveNEQ(v bool) predicate.Group {
 	return predicate.Group(sql.FieldNEQ(FieldIsExclusive, v))
 }
 
-// BurstModeEnabledEQ applies the EQ predicate on the "burst_mode_enabled" field.
-func BurstModeEnabledEQ(v bool) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldBurstModeEnabled, v))
-}
-
-// BurstModeEnabledNEQ applies the NEQ predicate on the "burst_mode_enabled" field.
-func BurstModeEnabledNEQ(v bool) predicate.Group {
-	return predicate.Group(sql.FieldNEQ(FieldBurstModeEnabled, v))
-}
-
-// BurstModeThresholdPercentEQ applies the EQ predicate on the "burst_mode_threshold_percent" field.
-func BurstModeThresholdPercentEQ(v int) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldBurstModeThresholdPercent, v))
-}
-
-// BurstModeThresholdPercentNEQ applies the NEQ predicate on the "burst_mode_threshold_percent" field.
-func BurstModeThresholdPercentNEQ(v int) predicate.Group {
-	return predicate.Group(sql.FieldNEQ(FieldBurstModeThresholdPercent, v))
-}
-
-// BurstModeThresholdPercentIn applies the In predicate on the "burst_mode_threshold_percent" field.
-func BurstModeThresholdPercentIn(vs ...int) predicate.Group {
-	return predicate.Group(sql.FieldIn(FieldBurstModeThresholdPercent, vs...))
-}
-
-// BurstModeThresholdPercentNotIn applies the NotIn predicate on the "burst_mode_threshold_percent" field.
-func BurstModeThresholdPercentNotIn(vs ...int) predicate.Group {
-	return predicate.Group(sql.FieldNotIn(FieldBurstModeThresholdPercent, vs...))
-}
-
-// BurstModeThresholdPercentGT applies the GT predicate on the "burst_mode_threshold_percent" field.
-func BurstModeThresholdPercentGT(v int) predicate.Group {
-	return predicate.Group(sql.FieldGT(FieldBurstModeThresholdPercent, v))
-}
-
-// BurstModeThresholdPercentGTE applies the GTE predicate on the "burst_mode_threshold_percent" field.
-func BurstModeThresholdPercentGTE(v int) predicate.Group {
-	return predicate.Group(sql.FieldGTE(FieldBurstModeThresholdPercent, v))
-}
-
-// BurstModeThresholdPercentLT applies the LT predicate on the "burst_mode_threshold_percent" field.
-func BurstModeThresholdPercentLT(v int) predicate.Group {
-	return predicate.Group(sql.FieldLT(FieldBurstModeThresholdPercent, v))
-}
-
-// BurstModeThresholdPercentLTE applies the LTE predicate on the "burst_mode_threshold_percent" field.
-func BurstModeThresholdPercentLTE(v int) predicate.Group {
-	return predicate.Group(sql.FieldLTE(FieldBurstModeThresholdPercent, v))
-}
-
-// BurstMode429RetryCountEQ applies the EQ predicate on the "burst_mode_429_retry_count" field.
-func BurstMode429RetryCountEQ(v int) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldBurstMode429RetryCount, v))
-}
-
-// BurstMode429RetryCountNEQ applies the NEQ predicate on the "burst_mode_429_retry_count" field.
-func BurstMode429RetryCountNEQ(v int) predicate.Group {
-	return predicate.Group(sql.FieldNEQ(FieldBurstMode429RetryCount, v))
-}
-
-// BurstMode429RetryCountIn applies the In predicate on the "burst_mode_429_retry_count" field.
-func BurstMode429RetryCountIn(vs ...int) predicate.Group {
-	return predicate.Group(sql.FieldIn(FieldBurstMode429RetryCount, vs...))
-}
-
-// BurstMode429RetryCountNotIn applies the NotIn predicate on the "burst_mode_429_retry_count" field.
-func BurstMode429RetryCountNotIn(vs ...int) predicate.Group {
-	return predicate.Group(sql.FieldNotIn(FieldBurstMode429RetryCount, vs...))
-}
-
-// BurstMode429RetryCountGT applies the GT predicate on the "burst_mode_429_retry_count" field.
-func BurstMode429RetryCountGT(v int) predicate.Group {
-	return predicate.Group(sql.FieldGT(FieldBurstMode429RetryCount, v))
-}
-
-// BurstMode429RetryCountGTE applies the GTE predicate on the "burst_mode_429_retry_count" field.
-func BurstMode429RetryCountGTE(v int) predicate.Group {
-	return predicate.Group(sql.FieldGTE(FieldBurstMode429RetryCount, v))
-}
-
-// BurstMode429RetryCountLT applies the LT predicate on the "burst_mode_429_retry_count" field.
-func BurstMode429RetryCountLT(v int) predicate.Group {
-	return predicate.Group(sql.FieldLT(FieldBurstMode429RetryCount, v))
-}
-
-// BurstMode429RetryCountLTE applies the LTE predicate on the "burst_mode_429_retry_count" field.
-func BurstMode429RetryCountLTE(v int) predicate.Group {
-	return predicate.Group(sql.FieldLTE(FieldBurstMode429RetryCount, v))
-}
-
-// BurstModeHighUsageEnabledEQ applies the EQ predicate on the "burst_mode_high_usage_enabled" field.
-func BurstModeHighUsageEnabledEQ(v bool) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldBurstModeHighUsageEnabled, v))
-}
-
-// BurstModeHighUsageEnabledNEQ applies the NEQ predicate on the "burst_mode_high_usage_enabled" field.
-func BurstModeHighUsageEnabledNEQ(v bool) predicate.Group {
-	return predicate.Group(sql.FieldNEQ(FieldBurstModeHighUsageEnabled, v))
-}
-
-// SecurityPolicyEnabledEQ applies the EQ predicate on the "security_policy_enabled" field.
-func SecurityPolicyEnabledEQ(v bool) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldSecurityPolicyEnabled, v))
-}
-
-// SecurityPolicyEnabledNEQ applies the NEQ predicate on the "security_policy_enabled" field.
-func SecurityPolicyEnabledNEQ(v bool) predicate.Group {
-	return predicate.Group(sql.FieldNEQ(FieldSecurityPolicyEnabled, v))
-}
-
-// SecurityPolicyModeEQ applies the EQ predicate on the "security_policy_mode" field.
-func SecurityPolicyModeEQ(v string) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldSecurityPolicyMode, v))
-}
-
-// SecurityPolicyModeNEQ applies the NEQ predicate on the "security_policy_mode" field.
-func SecurityPolicyModeNEQ(v string) predicate.Group {
-	return predicate.Group(sql.FieldNEQ(FieldSecurityPolicyMode, v))
-}
-
-// SecurityPolicyModeIn applies the In predicate on the "security_policy_mode" field.
-func SecurityPolicyModeIn(vs ...string) predicate.Group {
-	return predicate.Group(sql.FieldIn(FieldSecurityPolicyMode, vs...))
-}
-
-// SecurityPolicyModeNotIn applies the NotIn predicate on the "security_policy_mode" field.
-func SecurityPolicyModeNotIn(vs ...string) predicate.Group {
-	return predicate.Group(sql.FieldNotIn(FieldSecurityPolicyMode, vs...))
-}
-
-// SecurityPolicyModeGT applies the GT predicate on the "security_policy_mode" field.
-func SecurityPolicyModeGT(v string) predicate.Group {
-	return predicate.Group(sql.FieldGT(FieldSecurityPolicyMode, v))
-}
-
-// SecurityPolicyModeGTE applies the GTE predicate on the "security_policy_mode" field.
-func SecurityPolicyModeGTE(v string) predicate.Group {
-	return predicate.Group(sql.FieldGTE(FieldSecurityPolicyMode, v))
-}
-
-// SecurityPolicyModeLT applies the LT predicate on the "security_policy_mode" field.
-func SecurityPolicyModeLT(v string) predicate.Group {
-	return predicate.Group(sql.FieldLT(FieldSecurityPolicyMode, v))
-}
-
-// SecurityPolicyModeLTE applies the LTE predicate on the "security_policy_mode" field.
-func SecurityPolicyModeLTE(v string) predicate.Group {
-	return predicate.Group(sql.FieldLTE(FieldSecurityPolicyMode, v))
-}
-
-// SecurityPolicyModeContains applies the Contains predicate on the "security_policy_mode" field.
-func SecurityPolicyModeContains(v string) predicate.Group {
-	return predicate.Group(sql.FieldContains(FieldSecurityPolicyMode, v))
-}
-
-// SecurityPolicyModeHasPrefix applies the HasPrefix predicate on the "security_policy_mode" field.
-func SecurityPolicyModeHasPrefix(v string) predicate.Group {
-	return predicate.Group(sql.FieldHasPrefix(FieldSecurityPolicyMode, v))
-}
-
-// SecurityPolicyModeHasSuffix applies the HasSuffix predicate on the "security_policy_mode" field.
-func SecurityPolicyModeHasSuffix(v string) predicate.Group {
-	return predicate.Group(sql.FieldHasSuffix(FieldSecurityPolicyMode, v))
-}
-
-// SecurityPolicyModeEqualFold applies the EqualFold predicate on the "security_policy_mode" field.
-func SecurityPolicyModeEqualFold(v string) predicate.Group {
-	return predicate.Group(sql.FieldEqualFold(FieldSecurityPolicyMode, v))
-}
-
-// SecurityPolicyModeContainsFold applies the ContainsFold predicate on the "security_policy_mode" field.
-func SecurityPolicyModeContainsFold(v string) predicate.Group {
-	return predicate.Group(sql.FieldContainsFold(FieldSecurityPolicyMode, v))
-}
-
-// SecurityPolicyEmailEnabledEQ applies the EQ predicate on the "security_policy_email_enabled" field.
-func SecurityPolicyEmailEnabledEQ(v bool) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldSecurityPolicyEmailEnabled, v))
-}
-
-// SecurityPolicyEmailEnabledNEQ applies the NEQ predicate on the "security_policy_email_enabled" field.
-func SecurityPolicyEmailEnabledNEQ(v bool) predicate.Group {
-	return predicate.Group(sql.FieldNEQ(FieldSecurityPolicyEmailEnabled, v))
-}
-
 // StatusEQ applies the EQ predicate on the "status" field.
 func StatusEQ(v string) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldStatus, v))
@@ -1548,6 +1338,16 @@ func AllowBatchImageGenerationEQ(v bool) predicate.Group {
 // AllowBatchImageGenerationNEQ applies the NEQ predicate on the "allow_batch_image_generation" field.
 func AllowBatchImageGenerationNEQ(v bool) predicate.Group {
 	return predicate.Group(sql.FieldNEQ(FieldAllowBatchImageGeneration, v))
+}
+
+// ImageCountBillingEQ applies the EQ predicate on the "image_count_billing" field.
+func ImageCountBillingEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldImageCountBilling, v))
+}
+
+// ImageCountBillingNEQ applies the NEQ predicate on the "image_count_billing" field.
+func ImageCountBillingNEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldImageCountBilling, v))
 }
 
 // ImageRateIndependentEQ applies the EQ predicate on the "image_rate_independent" field.
@@ -2615,71 +2415,6 @@ func DefaultMappedModelContainsFold(v string) predicate.Group {
 	return predicate.Group(sql.FieldContainsFold(FieldDefaultMappedModel, v))
 }
 
-// AntiDegradePresetEQ applies the EQ predicate on the "anti_degrade_preset" field.
-func AntiDegradePresetEQ(v string) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldAntiDegradePreset, v))
-}
-
-// AntiDegradePresetNEQ applies the NEQ predicate on the "anti_degrade_preset" field.
-func AntiDegradePresetNEQ(v string) predicate.Group {
-	return predicate.Group(sql.FieldNEQ(FieldAntiDegradePreset, v))
-}
-
-// AntiDegradePresetIn applies the In predicate on the "anti_degrade_preset" field.
-func AntiDegradePresetIn(vs ...string) predicate.Group {
-	return predicate.Group(sql.FieldIn(FieldAntiDegradePreset, vs...))
-}
-
-// AntiDegradePresetNotIn applies the NotIn predicate on the "anti_degrade_preset" field.
-func AntiDegradePresetNotIn(vs ...string) predicate.Group {
-	return predicate.Group(sql.FieldNotIn(FieldAntiDegradePreset, vs...))
-}
-
-// AntiDegradePresetGT applies the GT predicate on the "anti_degrade_preset" field.
-func AntiDegradePresetGT(v string) predicate.Group {
-	return predicate.Group(sql.FieldGT(FieldAntiDegradePreset, v))
-}
-
-// AntiDegradePresetGTE applies the GTE predicate on the "anti_degrade_preset" field.
-func AntiDegradePresetGTE(v string) predicate.Group {
-	return predicate.Group(sql.FieldGTE(FieldAntiDegradePreset, v))
-}
-
-// AntiDegradePresetLT applies the LT predicate on the "anti_degrade_preset" field.
-func AntiDegradePresetLT(v string) predicate.Group {
-	return predicate.Group(sql.FieldLT(FieldAntiDegradePreset, v))
-}
-
-// AntiDegradePresetLTE applies the LTE predicate on the "anti_degrade_preset" field.
-func AntiDegradePresetLTE(v string) predicate.Group {
-	return predicate.Group(sql.FieldLTE(FieldAntiDegradePreset, v))
-}
-
-// AntiDegradePresetContains applies the Contains predicate on the "anti_degrade_preset" field.
-func AntiDegradePresetContains(v string) predicate.Group {
-	return predicate.Group(sql.FieldContains(FieldAntiDegradePreset, v))
-}
-
-// AntiDegradePresetHasPrefix applies the HasPrefix predicate on the "anti_degrade_preset" field.
-func AntiDegradePresetHasPrefix(v string) predicate.Group {
-	return predicate.Group(sql.FieldHasPrefix(FieldAntiDegradePreset, v))
-}
-
-// AntiDegradePresetHasSuffix applies the HasSuffix predicate on the "anti_degrade_preset" field.
-func AntiDegradePresetHasSuffix(v string) predicate.Group {
-	return predicate.Group(sql.FieldHasSuffix(FieldAntiDegradePreset, v))
-}
-
-// AntiDegradePresetEqualFold applies the EqualFold predicate on the "anti_degrade_preset" field.
-func AntiDegradePresetEqualFold(v string) predicate.Group {
-	return predicate.Group(sql.FieldEqualFold(FieldAntiDegradePreset, v))
-}
-
-// AntiDegradePresetContainsFold applies the ContainsFold predicate on the "anti_degrade_preset" field.
-func AntiDegradePresetContainsFold(v string) predicate.Group {
-	return predicate.Group(sql.FieldContainsFold(FieldAntiDegradePreset, v))
-}
-
 // RpmLimitEQ applies the EQ predicate on the "rpm_limit" field.
 func RpmLimitEQ(v int) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldRpmLimit, v))
@@ -2848,6 +2583,56 @@ func MaxReasoningEffortOverLimitEqualFold(v string) predicate.Group {
 // MaxReasoningEffortOverLimitContainsFold applies the ContainsFold predicate on the "max_reasoning_effort_over_limit" field.
 func MaxReasoningEffortOverLimitContainsFold(v string) predicate.Group {
 	return predicate.Group(sql.FieldContainsFold(FieldMaxReasoningEffortOverLimit, v))
+}
+
+// RefundConcurrencyEnabledEQ applies the EQ predicate on the "refund_concurrency_enabled" field.
+func RefundConcurrencyEnabledEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldRefundConcurrencyEnabled, v))
+}
+
+// RefundConcurrencyEnabledNEQ applies the NEQ predicate on the "refund_concurrency_enabled" field.
+func RefundConcurrencyEnabledNEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldRefundConcurrencyEnabled, v))
+}
+
+// RefundConcurrencyNewRequestPercentEQ applies the EQ predicate on the "refund_concurrency_new_request_percent" field.
+func RefundConcurrencyNewRequestPercentEQ(v int) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldRefundConcurrencyNewRequestPercent, v))
+}
+
+// RefundConcurrencyNewRequestPercentNEQ applies the NEQ predicate on the "refund_concurrency_new_request_percent" field.
+func RefundConcurrencyNewRequestPercentNEQ(v int) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldRefundConcurrencyNewRequestPercent, v))
+}
+
+// RefundConcurrencyNewRequestPercentIn applies the In predicate on the "refund_concurrency_new_request_percent" field.
+func RefundConcurrencyNewRequestPercentIn(vs ...int) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldRefundConcurrencyNewRequestPercent, vs...))
+}
+
+// RefundConcurrencyNewRequestPercentNotIn applies the NotIn predicate on the "refund_concurrency_new_request_percent" field.
+func RefundConcurrencyNewRequestPercentNotIn(vs ...int) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldRefundConcurrencyNewRequestPercent, vs...))
+}
+
+// RefundConcurrencyNewRequestPercentGT applies the GT predicate on the "refund_concurrency_new_request_percent" field.
+func RefundConcurrencyNewRequestPercentGT(v int) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldRefundConcurrencyNewRequestPercent, v))
+}
+
+// RefundConcurrencyNewRequestPercentGTE applies the GTE predicate on the "refund_concurrency_new_request_percent" field.
+func RefundConcurrencyNewRequestPercentGTE(v int) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldRefundConcurrencyNewRequestPercent, v))
+}
+
+// RefundConcurrencyNewRequestPercentLT applies the LT predicate on the "refund_concurrency_new_request_percent" field.
+func RefundConcurrencyNewRequestPercentLT(v int) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldRefundConcurrencyNewRequestPercent, v))
+}
+
+// RefundConcurrencyNewRequestPercentLTE applies the LTE predicate on the "refund_concurrency_new_request_percent" field.
+func RefundConcurrencyNewRequestPercentLTE(v int) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldRefundConcurrencyNewRequestPercent, v))
 }
 
 // ProfitControlEnabledEQ applies the EQ predicate on the "profit_control_enabled" field.

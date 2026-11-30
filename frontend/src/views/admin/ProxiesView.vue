@@ -133,6 +133,10 @@
           </template>
 
           <template #cell-address="{ row }">
+            <div v-if="row.kind === 'local_ipv6'" class="mb-1 space-y-1">
+              <span class="badge badge-primary">{{ t('admin.proxies.localIPv6.fixedTitle') }}</span>
+              <code class="block break-all text-xs">{{ row.local_ipv6_address }}</code>
+            </div>
             <div class="flex items-center gap-1.5">
               <code class="code text-xs">{{ row.host }}:{{ row.port }}</code>
               <div class="relative">
@@ -371,7 +375,7 @@
       :show="showCreateModal"
       :title="t('admin.proxies.createProxy')"
       width="normal"
-      @close="closeCreateModal"
+      @close="!submitting && closeCreateModal()"
     >
       <!-- Tab Switch -->
       <div
@@ -380,6 +384,7 @@
         <div class="flex min-w-0 shrink-0">
           <button
             type="button"
+            :disabled="submitting"
             @click="createMode = 'standard'"
             :class="[
               '-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors',
@@ -393,6 +398,7 @@
           </button>
           <button
             type="button"
+            :disabled="submitting"
             @click="createMode = 'batch'"
             :class="[
               '-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors',
@@ -415,6 +421,10 @@
               />
             </svg>
             {{ t('admin.proxies.batchAdd') }}
+          </button>
+          <button type="button" :disabled="submitting" @click="createMode = 'local'"
+            :class="['-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors', createMode === 'local' ? 'border-primary-500 text-primary-600 dark:text-primary-400' : 'border-transparent text-gray-500 dark:text-gray-400']">
+            {{ t('admin.proxies.localIPv6.title') }}
           </button>
         </div>
         <ProxyAdBanner />
@@ -531,7 +541,7 @@
       </form>
 
       <!-- Batch Add Form -->
-      <div v-else class="space-y-5">
+      <div v-else-if="createMode === 'batch'" class="space-y-5">
         <div>
           <label class="input-label">{{ t('admin.proxies.batchInput') }}</label>
           <textarea
@@ -589,9 +599,11 @@
 
       </div>
 
+      <LocalIPv6CreatePanel v-if="createMode === 'local'" @busy="submitting = $event" @created="handleLocalIPv6Created" />
+
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button @click="closeCreateModal" type="button" class="btn btn-secondary">
+          <button @click="closeCreateModal" :disabled="submitting" type="button" class="btn btn-secondary">
             {{ t('common.cancel') }}
           </button>
           <button
@@ -624,7 +636,7 @@
             {{ submitting ? t('admin.proxies.creating') : t('common.create') }}
           </button>
           <button
-            v-else
+            v-else-if="createMode === 'batch'"
             @click="handleBatchCreate"
             type="button"
             :disabled="submitting || batchParseResult.valid === 0"
@@ -677,6 +689,13 @@
           <label class="input-label">{{ t('admin.proxies.name') }}</label>
           <input v-model="editForm.name" type="text" required class="input" />
         </div>
+        <div v-if="editingProxy.kind === 'local_ipv6'" class="space-y-2">
+          <label for="edit-local-ipv6" class="input-label">{{ t('admin.proxies.localIPv6.address') }}</label>
+          <input id="edit-local-ipv6" v-model="editForm.local_ipv6_address" type="text" required class="input font-mono" :aria-invalid="!isIPv6Literal(editForm.local_ipv6_address)" />
+          <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.proxies.localIPv6.editHint') }}</p>
+          <p class="text-xs text-gray-500">HTTP · {{ editingProxy.host }}:{{ editingProxy.port }}</p>
+        </div>
+        <template v-if="editingProxy.kind !== 'local_ipv6'">
         <div>
           <label class="input-label">{{ t('admin.proxies.protocol') }}</label>
           <Select v-model="editForm.protocol" :options="protocolSelectOptions" />
@@ -721,10 +740,12 @@
             </button>
           </div>
         </div>
+        </template>
         <div>
           <label class="input-label">{{ t('admin.proxies.status') }}</label>
           <Select v-model="editForm.status" :options="editStatusOptions" />
         </div>
+        <template v-if="editingProxy.kind !== 'local_ipv6'">
         <div>
           <label class="input-label">{{ t('admin.proxies.expiresAt') }}</label>
           <div class="mb-2 flex flex-wrap gap-2">
@@ -761,6 +782,7 @@
           <Select v-model="editForm.backup_proxy_id" :options="backupProxyOptions(editingProxy?.id)" />
         </div>
 
+        </template>
       </form>
 
       <template #footer>
@@ -987,6 +1009,8 @@ import { useSwipeSelect } from '@/composables/useSwipeSelect'
 import { useTableSelection } from '@/composables/useTableSelection'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatDateTime } from '@/utils/format'
+import LocalIPv6CreatePanel from '@/components/admin/LocalIPv6CreatePanel.vue'
+import { isIPv6Literal } from './proxiesLocalIPv6'
 import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
 
 const { t } = useI18n()
@@ -1105,7 +1129,7 @@ const qualityReportProxy = ref<Proxy | null>(null)
 const qualityReport = ref<ProxyQualityCheckResult | null>(null)
 
 // Batch import state
-const createMode = ref<'standard' | 'batch'>('standard')
+const createMode = ref<'standard' | 'batch' | 'local'>('standard')
 const batchInput = ref('')
 const batchParseResult = reactive({
   total: 0,
@@ -1135,6 +1159,7 @@ const createForm = reactive({
 })
 
 const editForm = reactive({
+  local_ipv6_address: '',
   name: '',
   protocol: 'http' as ProxyProtocol,
   host: '',
@@ -1376,6 +1401,12 @@ const handleBatchCreate = async () => {
   }
 }
 
+const handleLocalIPv6Created = (count: number) => {
+  appStore.showSuccess(t('admin.proxies.localIPv6.created', { count }))
+  closeCreateModal()
+  loadProxies()
+}
+
 const handleCreateProxy = async () => {
   if (!createForm.name.trim()) {
     appStore.showError(t('admin.proxies.nameRequired'))
@@ -1416,6 +1447,7 @@ const handleCreateProxy = async () => {
 
 const handleEdit = (proxy: Proxy) => {
   editingProxy.value = proxy
+  editForm.local_ipv6_address = proxy.local_ipv6_address || ''
   editForm.name = proxy.name
   editForm.protocol = proxy.protocol
   editForm.host = proxy.host
@@ -1441,6 +1473,10 @@ const closeEditModal = () => {
 
 const handleUpdateProxy = async () => {
   if (!editingProxy.value) return
+  if (editingProxy.value.kind === 'local_ipv6' && !isIPv6Literal(editForm.local_ipv6_address.trim())) {
+    appStore.showError(t('admin.proxies.localIPv6.invalid'))
+    return
+  }
   if (!editForm.name.trim()) {
     appStore.showError(t('admin.proxies.nameRequired'))
     return
@@ -1474,12 +1510,15 @@ const handleUpdateProxy = async () => {
       updateData.password = editForm.password.trim()
     }
 
-    await adminAPI.proxies.update(editingProxy.value.id, updateData)
+    const payload = editingProxy.value.kind === 'local_ipv6'
+      ? { name: editForm.name.trim(), status: editForm.status as 'active' | 'inactive', local_ipv6_address: editForm.local_ipv6_address.trim() }
+      : updateData
+    await adminAPI.proxies.update(editingProxy.value.id, payload)
     appStore.showSuccess(t('admin.proxies.proxyUpdated'))
     closeEditModal()
     loadProxies()
   } catch (error: any) {
-    appStore.showError(error.response?.data?.detail || t('admin.proxies.failedToUpdate'))
+    appStore.showError(error.response?.data?.message || error.response?.data?.detail || t('admin.proxies.failedToUpdate'))
     console.error('Error updating proxy:', error)
   } finally {
     submitting.value = false

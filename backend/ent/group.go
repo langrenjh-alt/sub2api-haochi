@@ -30,8 +30,14 @@ type Group struct {
 	Name string `json:"name,omitempty"`
 	// Description holds the value of the "description" field.
 	Description *string `json:"description,omitempty"`
+	// 名称与描述的界面语言译文：语言代码 -> {name, description}；缺失的语言沿用 name/description
+	I18n domain.GroupI18n `json:"i18n,omitempty"`
 	// RateMultiplier holds the value of the "rate_multiplier" field.
 	RateMultiplier float64 `json:"rate_multiplier,omitempty"`
+	// FingerprintMonitor holds the value of the "fingerprint_monitor" field.
+	FingerprintMonitor domain.FingerprintMonitor `json:"fingerprint_monitor,omitempty"`
+	// IPRotation holds the value of the "ip_rotation" field.
+	IPRotation domain.GroupIPRotation `json:"ip_rotation,omitempty"`
 	// 是否启用高峰时段倍率
 	PeakRateEnabled bool `json:"peak_rate_enabled,omitempty"`
 	// 高峰开始时间 HH:MM（含），如 14:00；空表示未配置；不支持跨天
@@ -42,20 +48,6 @@ type Group struct {
 	PeakRateMultiplier float64 `json:"peak_rate_multiplier,omitempty"`
 	// IsExclusive holds the value of the "is_exclusive" field.
 	IsExclusive bool `json:"is_exclusive,omitempty"`
-	// 启用分组超刷调度策略
-	BurstModeEnabled bool `json:"burst_mode_enabled,omitempty"`
-	// 超刷调度允许的账号并发阈值百分比
-	BurstModeThresholdPercent int `json:"burst_mode_threshold_percent,omitempty"`
-	// 超刷模式同账号 429 重试次数
-	BurstMode429RetryCount int `json:"burst_mode_429_retry_count,omitempty"`
-	// 超刷模式是否优先将请求集中到用量 95% 以上的账号
-	BurstModeHighUsageEnabled bool `json:"burst_mode_high_usage_enabled,omitempty"`
-	// 分组安全策略总开关，默认关闭
-	SecurityPolicyEnabled bool `json:"security_policy_enabled,omitempty"`
-	// 安全策略命中后处置：block_session 断会话 / block_request 仅拦当次
-	SecurityPolicyMode string `json:"security_policy_mode,omitempty"`
-	// 安全策略命中是否邮件提醒用户
-	SecurityPolicyEmailEnabled bool `json:"security_policy_email_enabled,omitempty"`
 	// Status holds the value of the "status" field.
 	Status string `json:"status,omitempty"`
 	// 内部幂等恢复标识，不对 API 暴露
@@ -76,6 +68,8 @@ type Group struct {
 	AllowImageGeneration bool `json:"allow_image_generation,omitempty"`
 	// 是否允许该分组使用批量图片生成能力
 	AllowBatchImageGeneration bool `json:"allow_batch_image_generation,omitempty"`
+	// 图片生成是否按实际出图张数计费
+	ImageCountBilling bool `json:"image_count_billing,omitempty"`
 	// 图片生成是否使用独立倍率；false 表示共享分组有效倍率
 	ImageRateIndependent bool `json:"image_rate_independent,omitempty"`
 	// 图片生成独立倍率，仅 image_rate_independent=true 时生效
@@ -152,8 +146,6 @@ type Group struct {
 	ModelAllowlist domain.GroupModelAllowlist `json:"model_allowlist,omitempty"`
 	// 固定账号获取 Codex Model Manifest 配置；开启后 /models 请求只用选定账号拉取（仅 openai 平台）
 	CodexModelsManifestConfig domain.GroupCodexModelsManifestConfig `json:"codex_models_manifest_config,omitempty"`
-	// 分组统一防降智策略预设（策略注册表 ID）；空 = 不干预，由账号自管
-	AntiDegradePreset string `json:"anti_degrade_preset,omitempty"`
 	// 分组 RPM 上限，0 表示不限制；设置后接管该分组用户的限流
 	RpmLimit int `json:"rpm_limit,omitempty"`
 	// OpenAI reasoning effort 上限；可选 minimal/low/medium/high/xhigh/max
@@ -162,6 +154,10 @@ type Group struct {
 	MaxReasoningEffortOverLimit string `json:"max_reasoning_effort_over_limit,omitempty"`
 	// OpenAI reasoning effort 自定义映射；可按模型精确名、前缀或后缀限定，先映射再应用上限
 	ReasoningEffortMappings []domain.ReasoningEffortMapping `json:"reasoning_effort_mappings,omitempty"`
+	// 退款流并发统筹
+	RefundConcurrencyEnabled bool `json:"refund_concurrency_enabled,omitempty"`
+	// 新请求共享并发百分比，其余仅供粘性请求
+	RefundConcurrencyNewRequestPercent int `json:"refund_concurrency_new_request_percent,omitempty"`
 	// 是否启用利润控制：调度时仅允许账号计费倍率满足毛利率要求的账号进入候选池
 	ProfitControlEnabled bool `json:"profit_control_enabled,omitempty"`
 	// 最低毛利率，小数（0.30=30%）；账号准入条件为 U <= D*(1-margin-buffer)
@@ -274,15 +270,15 @@ func (*Group) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case group.FieldVideoModelPrices, group.FieldModelPricing, group.FieldModelRouting, group.FieldSupportedModelScopes, group.FieldMessagesDispatchModelConfig, group.FieldModelAllowlist, group.FieldCodexModelsManifestConfig, group.FieldReasoningEffortMappings:
+		case group.FieldI18n, group.FieldFingerprintMonitor, group.FieldIPRotation, group.FieldVideoModelPrices, group.FieldModelPricing, group.FieldModelRouting, group.FieldSupportedModelScopes, group.FieldMessagesDispatchModelConfig, group.FieldModelAllowlist, group.FieldCodexModelsManifestConfig, group.FieldReasoningEffortMappings:
 			values[i] = new([]byte)
-		case group.FieldPeakRateEnabled, group.FieldIsExclusive, group.FieldBurstModeEnabled, group.FieldBurstModeHighUsageEnabled, group.FieldSecurityPolicyEnabled, group.FieldSecurityPolicyEmailEnabled, group.FieldAllowImageGeneration, group.FieldAllowBatchImageGeneration, group.FieldImageRateIndependent, group.FieldVideoRateIndependent, group.FieldLongContextPricingEnabled, group.FieldClaudeCodeOnly, group.FieldModelRoutingEnabled, group.FieldMcpXMLInject, group.FieldAllowMessagesDispatch, group.FieldAllowLive, group.FieldForceOpenaiFast, group.FieldFreeOpenaiFast, group.FieldRequireOauthOnly, group.FieldRequirePrivacySet, group.FieldProfitControlEnabled:
+		case group.FieldPeakRateEnabled, group.FieldIsExclusive, group.FieldAllowImageGeneration, group.FieldAllowBatchImageGeneration, group.FieldImageCountBilling, group.FieldImageRateIndependent, group.FieldVideoRateIndependent, group.FieldLongContextPricingEnabled, group.FieldClaudeCodeOnly, group.FieldModelRoutingEnabled, group.FieldMcpXMLInject, group.FieldAllowMessagesDispatch, group.FieldAllowLive, group.FieldForceOpenaiFast, group.FieldFreeOpenaiFast, group.FieldRequireOauthOnly, group.FieldRequirePrivacySet, group.FieldRefundConcurrencyEnabled, group.FieldProfitControlEnabled:
 			values[i] = new(sql.NullBool)
 		case group.FieldRateMultiplier, group.FieldPeakRateMultiplier, group.FieldDailyLimitUsd, group.FieldWeeklyLimitUsd, group.FieldMonthlyLimitUsd, group.FieldImageRateMultiplier, group.FieldImagePrice1k, group.FieldImagePrice2k, group.FieldImagePrice4k, group.FieldBatchImageDiscountMultiplier, group.FieldBatchImageHoldMultiplier, group.FieldVideoRateMultiplier, group.FieldVideoPrice480p, group.FieldVideoPrice720p, group.FieldVideoPrice1080p, group.FieldWebSearchPricePerCall, group.FieldSearchPricePer1k, group.FieldAudioRealtimePricePerMin, group.FieldAudioTtsPricePerMillionChars, group.FieldAudioSttPricePerHour, group.FieldProfitMinMargin, group.FieldProfitSafetyBuffer:
 			values[i] = new(sql.NullFloat64)
-		case group.FieldID, group.FieldBurstModeThresholdPercent, group.FieldBurstMode429RetryCount, group.FieldDefaultValidityDays, group.FieldFallbackGroupID, group.FieldFallbackGroupIDOnInvalidRequest, group.FieldSortOrder, group.FieldRpmLimit:
+		case group.FieldID, group.FieldDefaultValidityDays, group.FieldFallbackGroupID, group.FieldFallbackGroupIDOnInvalidRequest, group.FieldSortOrder, group.FieldRpmLimit, group.FieldRefundConcurrencyNewRequestPercent:
 			values[i] = new(sql.NullInt64)
-		case group.FieldName, group.FieldDescription, group.FieldPeakStart, group.FieldPeakEnd, group.FieldSecurityPolicyMode, group.FieldStatus, group.FieldDuplicateOperationID, group.FieldPlatform, group.FieldSubscriptionType, group.FieldDefaultMappedModel, group.FieldAntiDegradePreset, group.FieldMaxReasoningEffort, group.FieldMaxReasoningEffortOverLimit:
+		case group.FieldName, group.FieldDescription, group.FieldPeakStart, group.FieldPeakEnd, group.FieldStatus, group.FieldDuplicateOperationID, group.FieldPlatform, group.FieldSubscriptionType, group.FieldDefaultMappedModel, group.FieldMaxReasoningEffort, group.FieldMaxReasoningEffortOverLimit:
 			values[i] = new(sql.NullString)
 		case group.FieldCreatedAt, group.FieldUpdatedAt, group.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -339,11 +335,35 @@ func (_m *Group) assignValues(columns []string, values []any) error {
 				_m.Description = new(string)
 				*_m.Description = value.String
 			}
+		case group.FieldI18n:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field i18n", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.I18n); err != nil {
+					return fmt.Errorf("unmarshal field i18n: %w", err)
+				}
+			}
 		case group.FieldRateMultiplier:
 			if value, ok := values[i].(*sql.NullFloat64); !ok {
 				return fmt.Errorf("unexpected type %T for field rate_multiplier", values[i])
 			} else if value.Valid {
 				_m.RateMultiplier = value.Float64
+			}
+		case group.FieldFingerprintMonitor:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field fingerprint_monitor", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.FingerprintMonitor); err != nil {
+					return fmt.Errorf("unmarshal field fingerprint_monitor: %w", err)
+				}
+			}
+		case group.FieldIPRotation:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field ip_rotation", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.IPRotation); err != nil {
+					return fmt.Errorf("unmarshal field ip_rotation: %w", err)
+				}
 			}
 		case group.FieldPeakRateEnabled:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -374,48 +394,6 @@ func (_m *Group) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field is_exclusive", values[i])
 			} else if value.Valid {
 				_m.IsExclusive = value.Bool
-			}
-		case group.FieldBurstModeEnabled:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field burst_mode_enabled", values[i])
-			} else if value.Valid {
-				_m.BurstModeEnabled = value.Bool
-			}
-		case group.FieldBurstModeThresholdPercent:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field burst_mode_threshold_percent", values[i])
-			} else if value.Valid {
-				_m.BurstModeThresholdPercent = int(value.Int64)
-			}
-		case group.FieldBurstMode429RetryCount:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field burst_mode_429_retry_count", values[i])
-			} else if value.Valid {
-				_m.BurstMode429RetryCount = int(value.Int64)
-			}
-		case group.FieldBurstModeHighUsageEnabled:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field burst_mode_high_usage_enabled", values[i])
-			} else if value.Valid {
-				_m.BurstModeHighUsageEnabled = value.Bool
-			}
-		case group.FieldSecurityPolicyEnabled:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field security_policy_enabled", values[i])
-			} else if value.Valid {
-				_m.SecurityPolicyEnabled = value.Bool
-			}
-		case group.FieldSecurityPolicyMode:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field security_policy_mode", values[i])
-			} else if value.Valid {
-				_m.SecurityPolicyMode = value.String
-			}
-		case group.FieldSecurityPolicyEmailEnabled:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field security_policy_email_enabled", values[i])
-			} else if value.Valid {
-				_m.SecurityPolicyEmailEnabled = value.Bool
 			}
 		case group.FieldStatus:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -480,6 +458,12 @@ func (_m *Group) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field allow_batch_image_generation", values[i])
 			} else if value.Valid {
 				_m.AllowBatchImageGeneration = value.Bool
+			}
+		case group.FieldImageCountBilling:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field image_count_billing", values[i])
+			} else if value.Valid {
+				_m.ImageCountBilling = value.Bool
 			}
 		case group.FieldImageRateIndependent:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -736,12 +720,6 @@ func (_m *Group) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field codex_models_manifest_config: %w", err)
 				}
 			}
-		case group.FieldAntiDegradePreset:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field anti_degrade_preset", values[i])
-			} else if value.Valid {
-				_m.AntiDegradePreset = value.String
-			}
 		case group.FieldRpmLimit:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field rpm_limit", values[i])
@@ -767,6 +745,18 @@ func (_m *Group) assignValues(columns []string, values []any) error {
 				if err := json.Unmarshal(*value, &_m.ReasoningEffortMappings); err != nil {
 					return fmt.Errorf("unmarshal field reasoning_effort_mappings: %w", err)
 				}
+			}
+		case group.FieldRefundConcurrencyEnabled:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field refund_concurrency_enabled", values[i])
+			} else if value.Valid {
+				_m.RefundConcurrencyEnabled = value.Bool
+			}
+		case group.FieldRefundConcurrencyNewRequestPercent:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field refund_concurrency_new_request_percent", values[i])
+			} else if value.Valid {
+				_m.RefundConcurrencyNewRequestPercent = int(value.Int64)
 			}
 		case group.FieldProfitControlEnabled:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -881,8 +871,17 @@ func (_m *Group) String() string {
 		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")
+	builder.WriteString("i18n=")
+	builder.WriteString(fmt.Sprintf("%v", _m.I18n))
+	builder.WriteString(", ")
 	builder.WriteString("rate_multiplier=")
 	builder.WriteString(fmt.Sprintf("%v", _m.RateMultiplier))
+	builder.WriteString(", ")
+	builder.WriteString("fingerprint_monitor=")
+	builder.WriteString(fmt.Sprintf("%v", _m.FingerprintMonitor))
+	builder.WriteString(", ")
+	builder.WriteString("ip_rotation=")
+	builder.WriteString(fmt.Sprintf("%v", _m.IPRotation))
 	builder.WriteString(", ")
 	builder.WriteString("peak_rate_enabled=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PeakRateEnabled))
@@ -898,27 +897,6 @@ func (_m *Group) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("is_exclusive=")
 	builder.WriteString(fmt.Sprintf("%v", _m.IsExclusive))
-	builder.WriteString(", ")
-	builder.WriteString("burst_mode_enabled=")
-	builder.WriteString(fmt.Sprintf("%v", _m.BurstModeEnabled))
-	builder.WriteString(", ")
-	builder.WriteString("burst_mode_threshold_percent=")
-	builder.WriteString(fmt.Sprintf("%v", _m.BurstModeThresholdPercent))
-	builder.WriteString(", ")
-	builder.WriteString("burst_mode_429_retry_count=")
-	builder.WriteString(fmt.Sprintf("%v", _m.BurstMode429RetryCount))
-	builder.WriteString(", ")
-	builder.WriteString("burst_mode_high_usage_enabled=")
-	builder.WriteString(fmt.Sprintf("%v", _m.BurstModeHighUsageEnabled))
-	builder.WriteString(", ")
-	builder.WriteString("security_policy_enabled=")
-	builder.WriteString(fmt.Sprintf("%v", _m.SecurityPolicyEnabled))
-	builder.WriteString(", ")
-	builder.WriteString("security_policy_mode=")
-	builder.WriteString(_m.SecurityPolicyMode)
-	builder.WriteString(", ")
-	builder.WriteString("security_policy_email_enabled=")
-	builder.WriteString(fmt.Sprintf("%v", _m.SecurityPolicyEmailEnabled))
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(_m.Status)
@@ -957,6 +935,9 @@ func (_m *Group) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("allow_batch_image_generation=")
 	builder.WriteString(fmt.Sprintf("%v", _m.AllowBatchImageGeneration))
+	builder.WriteString(", ")
+	builder.WriteString("image_count_billing=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ImageCountBilling))
 	builder.WriteString(", ")
 	builder.WriteString("image_rate_independent=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ImageRateIndependent))
@@ -1098,9 +1079,6 @@ func (_m *Group) String() string {
 	builder.WriteString("codex_models_manifest_config=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CodexModelsManifestConfig))
 	builder.WriteString(", ")
-	builder.WriteString("anti_degrade_preset=")
-	builder.WriteString(_m.AntiDegradePreset)
-	builder.WriteString(", ")
 	builder.WriteString("rpm_limit=")
 	builder.WriteString(fmt.Sprintf("%v", _m.RpmLimit))
 	builder.WriteString(", ")
@@ -1112,6 +1090,12 @@ func (_m *Group) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("reasoning_effort_mappings=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ReasoningEffortMappings))
+	builder.WriteString(", ")
+	builder.WriteString("refund_concurrency_enabled=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RefundConcurrencyEnabled))
+	builder.WriteString(", ")
+	builder.WriteString("refund_concurrency_new_request_percent=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RefundConcurrencyNewRequestPercent))
 	builder.WriteString(", ")
 	builder.WriteString("profit_control_enabled=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ProfitControlEnabled))

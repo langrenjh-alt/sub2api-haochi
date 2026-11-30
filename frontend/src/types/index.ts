@@ -287,6 +287,8 @@ export interface PublicSettings {
   service_quota_enabled: boolean
   affiliate_enabled: boolean
   allow_user_view_error_requests?: boolean
+  /** True when the deployment configures MCP_PUBLIC_URL; MCP is disabled otherwise. */
+  mcp_enabled?: boolean
 }
 
 export interface AuthResponse {
@@ -538,7 +540,11 @@ export interface PaginationConfig {
 
 // ==================== API Key & Group Types ====================
 
-export type GroupPlatform = 'anthropic' | 'openai' | 'gemini' | 'antigravity' | 'grok' | 'kimi' | 'zhipu' | 'deepseek' | 'minimax' | 'opencode_go' | 'composite'
+/**
+ * 分组平台：具体平台或 composite。具体平台以平台清单（constants/platformCatalog）
+ * 为准，后端新登记的平台是 KnownAccountPlatform 之外的字符串。
+ */
+export type GroupPlatform = AccountPlatform | 'composite'
 
 export type VideoModelPrices = Record<string, Record<string, number>>
 
@@ -560,6 +566,16 @@ export interface ReasoningEffortMapping {
   model?: string
 }
 
+/** 分组名称与描述在某个语言下的译文；字段为空表示沿用分组自身的 name/description。 */
+export interface GroupLocaleText {
+  name?: string
+  description?: string
+}
+
+/** 以语言代码（en、zh…）为键的分组文案译文。 */
+export type GroupI18n = Record<string, GroupLocaleText>
+
+// 用户侧接口返回的 name / description 已由后端按请求语言（Accept-Language）选好
 export interface Group {
   id: number
   name: string
@@ -571,10 +587,6 @@ export interface Group {
   max_reasoning_effort_over_limit?: string // downgrade (default) or deny when over the ceiling
   reasoning_effort_mappings?: ReasoningEffortMapping[]
   is_exclusive: boolean
-  burst_mode_enabled: boolean
-  burst_mode_threshold_percent: number
-  burst_mode_429_retry_count: number
-  burst_mode_high_usage_enabled: boolean
   status: 'active' | 'inactive'
   subscription_type: SubscriptionType
   daily_limit_usd: number | null
@@ -584,6 +596,7 @@ export interface Group {
   // 图片生成计费配置
   allow_image_generation: boolean
   allow_batch_image_generation: boolean
+  image_count_billing: boolean
   image_rate_independent: boolean
   image_rate_multiplier: number
   batch_image_discount_multiplier: number
@@ -626,12 +639,46 @@ export interface Group {
   updated_at: string
 }
 
+export interface IPRotation {
+  enabled: boolean
+  interval_minutes: number
+  strategy: 'random' | 'least_used'
+}
+
+export interface FingerprintMonitor {
+  enabled: boolean
+  interval_minutes: number
+  models: string[]
+  pause_on_failure: boolean
+}
+export interface FingerprintPoint {
+  at: string
+  attempts?: number
+  status: 'pass' | 'fail' | 'unknown'
+  reason: string
+  prediction?: string
+  confidence?: number
+}
+export interface FingerprintTrack {
+  group_id: number
+  group_name: string
+  model: string
+  held: boolean
+  history: FingerprintPoint[]
+}
+
 export interface AdminGroup extends Group {
+  // 管理端的 name / description 始终是原字段，各语言译文另放在 i18n 里
+  i18n?: GroupI18n
   force_openai_fast: boolean
   free_openai_fast: boolean
   model_pricing: import('@/api/admin/channels').ChannelModelPricing[]
   // 分组利润控制（openai/anthropic/gemini/grok/antigravity 分组可启用；margin/buffer 为小数存储）。
   // 仅管理员可见：与 rate_multiplier 相乘即可反推上游成本上限，不得下放到 Group。
+  ip_rotation?: IPRotation
+  fingerprint_monitor?: FingerprintMonitor
+  refund_concurrency_enabled?: boolean
+  refund_concurrency_new_request_percent?: number
   profit_control_enabled: boolean
   profit_min_margin: number
   profit_safety_buffer: number
@@ -656,8 +703,6 @@ export interface AdminGroup extends Group {
   messages_dispatch_model_config?: OpenAIMessagesDispatchModelConfig
   model_allowlist?: ModelAllowlist
   codex_models_manifest_config?: CodexModelsManifestConfig
-  /** 分组统一防降智策略预设（策略注册表 ID）；空/未设置 = 不干预，各账号自管。 */
-  anti_degrade_preset?: string
 
   // 分组排序
   sort_order: number
@@ -795,13 +840,10 @@ export interface UpdateApiKeyRequest {
 export interface CreateGroupRequest {
   name: string
   description?: string | null
+  i18n?: GroupI18n
   platform?: GroupPlatform
   rate_multiplier?: number
   is_exclusive?: boolean
-  burst_mode_enabled?: boolean
-  burst_mode_threshold_percent?: number
-  burst_mode_429_retry_count?: number
-  burst_mode_high_usage_enabled?: boolean
   subscription_type?: SubscriptionType
   daily_limit_usd?: number | null
   weekly_limit_usd?: number | null
@@ -812,6 +854,7 @@ export interface CreateGroupRequest {
   model_pricing?: import('@/api/admin/channels').ChannelModelPricing[]
   allow_image_generation?: boolean
   allow_batch_image_generation?: boolean
+  image_count_billing?: boolean
   image_rate_independent?: boolean
   image_rate_multiplier?: number
   batch_image_discount_multiplier?: number
@@ -835,6 +878,10 @@ export interface CreateGroupRequest {
   peak_end?: string
   peak_rate_multiplier?: number
   // 分组利润控制（五个 token 平台；margin/buffer 为小数）
+  ip_rotation?: IPRotation
+  fingerprint_monitor?: FingerprintMonitor
+  refund_concurrency_enabled?: boolean
+  refund_concurrency_new_request_percent?: number
   profit_control_enabled?: boolean
   profit_min_margin?: number
   profit_safety_buffer?: number
@@ -845,8 +892,6 @@ export interface CreateGroupRequest {
   supported_model_scopes?: string[]
   model_allowlist?: ModelAllowlist
   codex_models_manifest_config?: CodexModelsManifestConfig
-  /** 分组统一防降智策略预设（策略注册表 ID）；空/未设置 = 不干预，各账号自管。 */
-  anti_degrade_preset?: string
   allow_messages_dispatch?: boolean
   allow_live?: boolean
   default_mapped_model?: string
@@ -866,13 +911,10 @@ export interface CreateGroupRequest {
 export interface UpdateGroupRequest {
   name?: string
   description?: string | null
+  i18n?: GroupI18n
   platform?: GroupPlatform
   rate_multiplier?: number
   is_exclusive?: boolean
-  burst_mode_enabled?: boolean
-  burst_mode_threshold_percent?: number
-  burst_mode_429_retry_count?: number
-  burst_mode_high_usage_enabled?: boolean
   status?: 'active' | 'inactive'
   subscription_type?: SubscriptionType
   daily_limit_usd?: number | null
@@ -884,6 +926,7 @@ export interface UpdateGroupRequest {
   model_pricing?: import('@/api/admin/channels').ChannelModelPricing[]
   allow_image_generation?: boolean
   allow_batch_image_generation?: boolean
+  image_count_billing?: boolean
   image_rate_independent?: boolean
   image_rate_multiplier?: number
   batch_image_discount_multiplier?: number
@@ -907,6 +950,10 @@ export interface UpdateGroupRequest {
   peak_end?: string
   peak_rate_multiplier?: number
   // 分组利润控制（五个 token 平台；margin/buffer 为小数）
+  ip_rotation?: IPRotation
+  fingerprint_monitor?: FingerprintMonitor
+  refund_concurrency_enabled?: boolean
+  refund_concurrency_new_request_percent?: number
   profit_control_enabled?: boolean
   profit_min_margin?: number
   profit_safety_buffer?: number
@@ -917,8 +964,6 @@ export interface UpdateGroupRequest {
   supported_model_scopes?: string[]
   model_allowlist?: ModelAllowlist
   codex_models_manifest_config?: CodexModelsManifestConfig
-  /** 分组统一防降智策略预设（策略注册表 ID）；空/未设置 = 不干预，各账号自管。 */
-  anti_degrade_preset?: string
   allow_messages_dispatch?: boolean
   allow_live?: boolean
   default_mapped_model?: string
@@ -936,7 +981,13 @@ export interface UpdateGroupRequest {
 
 // ==================== Account & Proxy Types ====================
 
-export type AccountPlatform = 'anthropic' | 'openai' | 'gemini' | 'antigravity' | 'grok' | 'kimi' | 'zhipu' | 'deepseek' | 'minimax' | 'opencode_go'
+/** 前端内置专属界面（图标、配色、表单等）的平台。 */
+export type KnownAccountPlatform = 'anthropic' | 'openai' | 'gemini' | 'antigravity' | 'grok' | 'kimi' | 'zhipu' | 'deepseek' | 'minimax' | 'opencode_go' | 'typesafe' | 'command_code' | 'cline'
+/**
+ * 账号平台：内置平台，或后端平台清单中新登记的平台（任意字符串）。
+ * `string & {}` 保留内置平台的字面量补全。
+ */
+export type AccountPlatform = KnownAccountPlatform | (string & {})
 export type AccountType = 'oauth' | 'setup-token' | 'apikey' | 'upstream' | 'bedrock' | 'service_account'
 export type OAuthAddMethod = 'oauth' | 'setup-token'
 export type ProxyProtocol = 'http' | 'https' | 'socks5' | 'socks5h'
@@ -950,6 +1001,8 @@ export interface ClaudeModel {
 }
 
 export interface Proxy {
+  kind?: 'external' | 'local_ipv6'
+  local_ipv6_address?: string
   id: number
   name: string
   protocol: ProxyProtocol
@@ -1018,6 +1071,7 @@ export interface ProxyQualityCheckResult {
 export interface GeminiCredentials {
   // API Key authentication
   api_key?: string
+  base_url?: string
 
   // OAuth authentication
   access_token?: string
@@ -1042,11 +1096,15 @@ export interface GeminiCredentials {
   model_mapping?: Record<string, string>
 }
 
+export type TempUnschedulableScope = 'account' | 'model'
+
 export interface TempUnschedulableRule {
   error_code: number
   keywords: string[]
   duration_minutes: number
   description: string
+  // 作用范围：account 暂停整个账号，model 只冷却本次请求的模型；缺省时 401 按 account、其余按 model 处理。
+  scope?: TempUnschedulableScope
 }
 
 export interface TempUnschedulableState {
@@ -1054,6 +1112,8 @@ export interface TempUnschedulableState {
   triggered_at_unix: number
   status_code: number
   matched_keyword: string
+  scope?: TempUnschedulableScope
+  model?: string
   rule_index: number
   error_message: string
   trigger_count?: number
@@ -1173,7 +1233,79 @@ export interface OllamaCloudUsageSettings {
   debounce_minutes: number
 }
 
+export type OpenCodeGoUsageStatus = 'ok' | 'unauthorized' | 'failed'
+
+export interface OpenCodeGoUsageWindow {
+  status?: string
+  percent: number
+  resets_at?: string
+}
+
+export interface OpenCodeGoUsageData {
+  rolling?: OpenCodeGoUsageWindow
+  weekly?: OpenCodeGoUsageWindow
+  monthly?: OpenCodeGoUsageWindow
+}
+
+export interface OpenCodeGoUsageSnapshot {
+  status: OpenCodeGoUsageStatus
+  data?: OpenCodeGoUsageData
+  fetched_at?: string
+  last_attempt_at?: string
+  next_refresh_at?: string
+  failure_count?: number
+  http_status?: number
+  last_error?: string
+}
+
+export interface OpenCodeGoUsageState {
+  account_id: number
+  eligible: boolean
+  auto_refresh_enabled: boolean
+  snapshot?: OpenCodeGoUsageSnapshot
+}
+
+export interface OpenCodeGoUsageSettings {
+  enabled: boolean
+  /** Max wait while model requests keep arriving (minutes). */
+  interval_minutes: number
+  /** Trailing quiet period after the latest model request (minutes). */
+  debounce_minutes: number
+}
+
+export interface GrokCatalogScope {
+  account_id: number
+  account_type: string
+  endpoint: string
+  fingerprint: string
+}
+
+export interface GrokCatalogAttempt {
+  started_at: string
+  finished_at: string
+  status: string
+  error_code?: string
+  scope?: GrokCatalogScope
+}
+
+export interface GrokModelDiagnosticItem {
+  requested: string
+  upstream?: string
+  status: string
+}
+
+export interface GrokModelDiagnostics {
+  state: string
+  endpoint?: string
+  fetched_at?: string
+  expires_at?: string
+  models: string[]
+  last_attempt?: GrokCatalogAttempt
+  mappings: GrokModelDiagnosticItem[]
+}
+
 export interface Account {
+  fingerprint_tracks?: FingerprintTrack[]
   id: number
   name: string
   notes?: string | null
@@ -1186,6 +1318,7 @@ export interface Account {
   credentials?: Record<string, unknown>
   credentials_status?: Record<string, boolean>
   ollama_cloud_usage?: OllamaCloudUsageState
+  opencode_go_usage?: OpenCodeGoUsageState
   // Extra fields including Codex usage, OpenAI compact capability, and model-level rate limits.
   extra?: (CodexUsageSnapshot & OpenAICompactState & {
     model_rate_limits?: Record<string, { rate_limited_at: string; rate_limit_reset_at: string }>
@@ -1197,6 +1330,11 @@ export interface Account {
       available_count?: number
       credits?: { expires_at?: string }[]
     }
+    codex_credits_snapshot?: {
+      credits: { has_credits: boolean; unlimited: boolean; balance: string | null } | null
+      fetched_at: number
+    }
+    codex_referral_snapshot?: import('./openaiReferrals').OpenAIReferralEligibility | null
     auto_reset_credit_enabled?: boolean
     auto_reset_credit_5h_threshold?: number
     auto_reset_credit_7d_threshold?: number
@@ -1310,6 +1448,8 @@ export interface Account {
   parent_privacy_mode?: string
   parent_subscription_expires_at?: string
   parent_chatgpt_account_id?: string
+
+  grok_model_diagnostics?: GrokModelDiagnostics
 }
 
 // The admin account list may return this compact shape when lite=1. Detail
@@ -1473,7 +1613,7 @@ export interface CodexUsageSnapshot {
 
 export type OpenAICompactMode = 'auto' | 'force_on' | 'force_off'
 export type OpenAIResponsesMode = 'auto' | 'force_responses' | 'force_chat_completions'
-export type OpenAIEndpointCapability = 'chat_completions' | 'embeddings'
+export type OpenAIEndpointCapability = 'chat_completions' | 'embeddings' | 'seedance'
 
 export interface OpenAICompactState {
   openai_compact_mode?: OpenAICompactMode
@@ -1537,56 +1677,6 @@ export interface GrokMediaEligibilityState {
   reason: string
 }
 
-/**
- * 防降智策略预设。服务端注册表是唯一来源（GET /admin/accounts/anti-degrade/strategies），
- * 前端不再硬编码任何策略清单。
- */
-export interface AntiDegradeStrategy {
-  id: string
-  name: string
-  description: string
-  category: string
-  identity_mode: string
-  tls_profile: string
-  max_concurrency: number
-  risk: string
-  apply_supported: boolean
-  requires_openai_oauth: boolean
-  diagnostic_only: boolean
-}
-
-/** 应用策略预设时将被改写的单项字段（预演用）。 */
-export interface AntiDegradeChange {
-  key: string
-  from?: unknown
-  to: unknown
-  note?: string
-}
-
-export interface AntiDegradePreview {
-  active_mode: string
-  policy_version: number
-  identity_ready: boolean
-  tls_profile: string
-  issues: string[]
-  account_id: number
-  enabled: boolean
-  eligible: boolean
-  reason?: string
-  changes: AntiDegradeChange[]
-}
-
-/** 账号上的防降智标记（accounts.extra.anti_degrade）的只读投影。 */
-export interface AntiDegradeMarker {
-  enabled?: boolean
-  mode?: string
-  max_concurrency?: number
-  applied_at?: string
-  source?: string
-  source_group_id?: number
-  source_preset?: string
-}
-
 export interface CheckMixedChannelRequest {
   platform: AccountPlatform
   group_ids: number[]
@@ -1608,6 +1698,8 @@ export interface CheckMixedChannelResponse {
 }
 
 export interface CreateProxyRequest {
+  kind?: 'external' | 'local_ipv6'
+  local_ipv6_address?: string
   name: string
   protocol: ProxyProtocol
   host: string
@@ -1621,6 +1713,7 @@ export interface CreateProxyRequest {
 }
 
 export interface UpdateProxyRequest {
+  local_ipv6_address?: string
   name?: string
   protocol?: ProxyProtocol
   host?: string

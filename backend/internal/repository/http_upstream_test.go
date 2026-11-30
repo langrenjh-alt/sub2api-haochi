@@ -51,7 +51,7 @@ func TestHTTPUpstreamDoCanDisableRedirectsPerRequest(t *testing.T) {
 	require.Zero(t, redirectedCalls.Load())
 }
 
-func TestHTTPUpstreamDoWithTLSRejectsPlainHTTPBeforeHTTPProxy(t *testing.T) {
+func TestHTTPUpstreamDoWithTLSPlainHTTPUsesConfiguredHTTPProxy(t *testing.T) {
 	var upstreamCalls atomic.Int64
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		upstreamCalls.Add(1)
@@ -69,53 +69,14 @@ func TestHTTPUpstreamDoWithTLSRejectsPlainHTTPBeforeHTTPProxy(t *testing.T) {
 	require.NoError(t, err)
 	client := NewHTTPUpstream(nil)
 	resp, err := client.DoWithTLS(req, proxy.URL, 41, 1, &tlsfingerprint.Profile{Name: "unused-for-http"})
-	require.ErrorContains(t, err, "requires HTTPS")
-	require.Nil(t, resp)
-	require.Zero(t, proxyCalls.Load())
-	require.Zero(t, upstreamCalls.Load())
-}
-
-func TestTLSFingerprintHandshakeEOFIsRetryableWithStandardTransport(t *testing.T) {
-	require.True(t, isTLSFingerprintHandshakeEOF(errors.New(`Post "https://chatgpt.com/backend-api/codex/responses": TLS handshake failed: unexpected EOF`)))
-	require.False(t, isTLSFingerprintHandshakeEOF(errors.New("unexpected EOF")))
-	require.False(t, isTLSFingerprintHandshakeEOF(errors.New("TLS handshake timeout")))
-	require.True(t, isRetryableStandardTLSFallbackError(errors.New("Post https://chatgpt.com: EOF")))
-	require.True(t, isRetryableStandardTLSFallbackError(errors.New("read tcp: unexpected EOF")))
-	require.False(t, isRetryableStandardTLSFallbackError(errors.New("context deadline exceeded")))
-}
-
-func TestCloneRequestForRetryReopensBody(t *testing.T) {
-	const payload = `{"input":"retry"}`
-	req, err := http.NewRequest(http.MethodPost, "https://chatgpt.com/backend-api/codex/responses", strings.NewReader(payload))
 	require.NoError(t, err)
-
-	retryReq, ok := cloneRequestForRetry(req)
-	require.True(t, ok)
-	body, err := io.ReadAll(retryReq.Body)
-	require.NoError(t, err)
-	require.Equal(t, payload, string(body))
-	require.Equal(t, req.ContentLength, retryReq.ContentLength)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	require.NoError(t, resp.Body.Close())
+	require.Equal(t, int64(1), proxyCalls.Load())
+	require.Zero(t, upstreamCalls.Load(), "plain HTTP must not bypass the configured proxy")
 }
 
-func TestTLSFingerprintFallbackKeySeparatesAccountsAndProfiles(t *testing.T) {
-	svc := NewHTTPUpstream(nil).(*httpUpstreamService)
-	node := tlsfingerprint.BuiltinProfile("nodejs24")
-	chrome := tlsfingerprint.BuiltinProfile("chrome")
-	require.NotEqual(t,
-		svc.tlsFingerprintFallbackKey("", 1, node),
-		svc.tlsFingerprintFallbackKey("", 2, node),
-	)
-	require.NotEqual(t,
-		svc.tlsFingerprintFallbackKey("", 1, node),
-		svc.tlsFingerprintFallbackKey("", 1, chrome),
-	)
-	require.Equal(t,
-		svc.tlsFingerprintFallbackKey(" ", 1, node),
-		svc.tlsFingerprintFallbackKey("", 1, node),
-	)
-}
-
-func TestHTTPUpstreamDoWithTLSRejectsPlainHTTPBeforeSOCKSProxy(t *testing.T) {
+func TestHTTPUpstreamDoWithTLSPlainHTTPUsesConfiguredSOCKSProxy(t *testing.T) {
 	var upstreamCalls atomic.Int64
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		upstreamCalls.Add(1)
@@ -128,19 +89,24 @@ func TestHTTPUpstreamDoWithTLSRejectsPlainHTTPBeforeSOCKSProxy(t *testing.T) {
 	require.NoError(t, err)
 	client := NewHTTPUpstream(nil)
 	resp, err := client.DoWithTLS(req, proxyURL, 42, 1, &tlsfingerprint.Profile{Name: "unused-for-http"})
-	require.ErrorContains(t, err, "requires HTTPS")
-	require.Nil(t, resp)
-	require.Zero(t, proxyCalls.Load())
-	require.Zero(t, upstreamCalls.Load())
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	require.NoError(t, resp.Body.Close())
+	require.Equal(t, int64(1), proxyCalls.Load())
+	require.Equal(t, int64(1), upstreamCalls.Load())
 }
 
-func TestTLSFingerprintHTTPSProxyUsesFingerprintDialer(t *testing.T) {
+func TestTLSFingerprintHTTPSProxyFallsBackWithoutBypassingProxy(t *testing.T) {
 	proxyURL, err := url.Parse("https://user:pass@proxy.example:8443")
 	require.NoError(t, err)
 	transport, err := buildUpstreamTransportWithTLSFingerprint(poolSettings{}, proxyURL, &tlsfingerprint.Profile{Name: "test"})
 	require.NoError(t, err)
-	require.Nil(t, transport.Proxy, "CONNECT must be handled by the verified fingerprint dialer")
-	require.NotNil(t, transport.DialTLSContext)
+	require.NotNil(t, transport.Proxy)
+	require.Nil(t, transport.DialTLSContext)
+	req := &http.Request{URL: &url.URL{Scheme: "https", Host: "upstream.example"}}
+	resolved, err := transport.Proxy(req)
+	require.NoError(t, err)
+	require.Equal(t, "https://user:pass@proxy.example:8443", resolved.String())
 }
 
 func startTestSOCKS5Proxy(t *testing.T) (string, *atomic.Int64) {
@@ -271,6 +237,10 @@ func TestHTTPUpstreamDoAppliesGrokCLIIdentityBeforeOAuthRoundTrip(t *testing.T) 
 			require.NoError(t, resp.Body.Close())
 
 			require.Equal(t, xai.CLIClientVersion, capturedHeaders.Get("x-grok-client-version"))
+			require.Equal(t, "1.0.46", capturedHeaders.Get("x-grok-client-version"))
+			require.Equal(t, "grok-pager", capturedHeaders.Get("x-grok-client-identifier"))
+			require.Equal(t, "interactive", capturedHeaders.Get("x-grok-client-mode"))
+			require.Equal(t, "authenticate-response", capturedHeaders.Get("x-authenticateresponse"))
 			require.Equal(t, "xai-grok-cli", capturedHeaders.Get("X-XAI-Token-Auth"))
 			require.Equal(t, xai.CLIUserAgent(xai.CLIClientVersion), capturedHeaders.Get("User-Agent"))
 		})
@@ -343,6 +313,8 @@ func TestHTTPUpstreamDoFallsBackToOfficialGrokAPIOnCLIAccessDenied(t *testing.T)
 	require.Equal(t, "Bearer oauth-token", fallbackHeaders.Get("Authorization"))
 	require.Empty(t, fallbackHeaders.Get("X-XAI-Token-Auth"))
 	require.Empty(t, fallbackHeaders.Get("x-grok-client-version"))
+	require.Empty(t, fallbackHeaders.Get("x-grok-client-mode"))
+	require.Empty(t, fallbackHeaders.Get("x-authenticateresponse"))
 	require.Empty(t, fallbackHeaders.Get("User-Agent"))
 }
 
@@ -499,18 +471,18 @@ func TestApplyGrokCLIProxyHeaders(t *testing.T) {
 	})
 
 	t.Run("accepts a valid operator override", func(t *testing.T) {
-		t.Setenv("XAI_GROK_CLI_VERSION", "0.2.121-alpha.1")
+		t.Setenv("XAI_GROK_CLI_VERSION", "1.0.47-alpha.1")
 		req, err := http.NewRequest(http.MethodPost, "https://cli-chat-proxy.grok.com/v1/chat/completions", nil)
 		require.NoError(t, err)
 
 		applyGrokCLIProxyHeaders(req)
 
-		require.Equal(t, "0.2.121-alpha.1", req.Header.Get("x-grok-client-version"))
-		require.Equal(t, xai.CLIUserAgent("0.2.121-alpha.1"), req.Header.Get("User-Agent"))
+		require.Equal(t, "1.0.47-alpha.1", req.Header.Get("x-grok-client-version"))
+		require.Equal(t, xai.CLIUserAgent("1.0.47-alpha.1"), req.Header.Get("User-Agent"))
 	})
 
 	t.Run("rejects an unsafe override", func(t *testing.T) {
-		t.Setenv("XAI_GROK_CLI_VERSION", "0.2.121\r\nX-Injected: true")
+		t.Setenv("XAI_GROK_CLI_VERSION", "1.0.47\r\nX-Injected: true")
 		req, err := http.NewRequest(http.MethodPost, "https://cli-chat-proxy.grok.com/v1/responses", nil)
 		require.NoError(t, err)
 
@@ -521,7 +493,7 @@ func TestApplyGrokCLIProxyHeaders(t *testing.T) {
 	})
 
 	t.Run("rejects an override below the supported minimum", func(t *testing.T) {
-		t.Setenv("XAI_GROK_CLI_VERSION", "0.2.119")
+		t.Setenv("XAI_GROK_CLI_VERSION", "1.0.45")
 		req, err := http.NewRequest(http.MethodPost, "https://cli-chat-proxy.grok.com/v1/responses", nil)
 		require.NoError(t, err)
 
@@ -532,7 +504,7 @@ func TestApplyGrokCLIProxyHeaders(t *testing.T) {
 	})
 
 	t.Run("rejects a prerelease override at the minimum version", func(t *testing.T) {
-		t.Setenv("XAI_GROK_CLI_VERSION", "0.2.120-beta.1")
+		t.Setenv("XAI_GROK_CLI_VERSION", "1.0.46-beta.1")
 		req, err := http.NewRequest(http.MethodPost, "https://cli-chat-proxy.grok.com/v1/responses", nil)
 		require.NoError(t, err)
 
@@ -545,11 +517,11 @@ func TestApplyGrokCLIProxyHeaders(t *testing.T) {
 	// Every entry sits above the pinned minimum, so a rejection here can only be
 	// caused by the malformed semver and never by the version being too old.
 	for _, version := range []string{
-		"0.2.0121",
-		"0.2.121-alpha..1",
-		"0.3",
-		"1",
-		"0.2.121+build.1",
+		"1.0.047",
+		"1.0.47-alpha..1",
+		"1.1",
+		"2",
+		"1.0.47+build.1",
 	} {
 		t.Run("rejects invalid semver "+version, func(t *testing.T) {
 			t.Setenv("XAI_GROK_CLI_VERSION", version)
@@ -564,7 +536,7 @@ func TestApplyGrokCLIProxyHeaders(t *testing.T) {
 	}
 
 	t.Run("leaves direct xAI API requests unchanged", func(t *testing.T) {
-		t.Setenv("XAI_GROK_CLI_VERSION", "0.2.95")
+		t.Setenv("XAI_GROK_CLI_VERSION", "1.0.47")
 		req, err := http.NewRequest(http.MethodPost, "https://api.x.ai/v1/responses", nil)
 		require.NoError(t, err)
 		req.Header.Set("User-Agent", "direct-api-client/1.0")

@@ -42,6 +42,27 @@ export default {
 
     // Proxies
     proxies: {
+      localIPv6: {
+        "title": "Local IPv6",
+        "fixedTitle": "Fixed IPv6 exit",
+        "description": "Provision local IPv6 addresses and dedicated HTTP proxies. Each proxy keeps one stable exit across restarts without changing other services’ addresses.",
+        "managed": "managed entries",
+        "unavailable": "The local IPv6 agent is not ready.",
+        "addressOptional": "Specific IPv6 address (optional)",
+        "address": "Local IPv6 address",
+        "addressHint": "Leave empty to spread random addresses across available /64s. Existing-service subnets are excluded. A specified address creates one entry.",
+        "count": "Count (1–10,000)",
+        "namePrefix": "Name prefix (optional)",
+        "progress": "Created {done} / {total}",
+        "createHint": "Created in batches. Stopping retains completed entries. Use connection tests to check the observed exit after creation.",
+        "stopAfterBatch": "Stop after this batch",
+        "create": "Create fixed IPv6 proxies",
+        "partial": "Incomplete batch response; refresh the list to reconcile",
+        "created": "Created {count} local IPv6 proxies",
+        "editHint": "Saving also changes the local address; the proxy endpoint and credentials stay stable. Wait for active connections to finish before editing. Only managed addresses are deleted; unbind accounts first.",
+        "invalid": "Enter a complete IPv6 address without CIDR, brackets or port"
+},
+
       title: 'Proxy Management',
       description: 'Manage proxy servers for accounts',
       createProxy: 'Create Proxy',
@@ -530,6 +551,8 @@ export default {
       allTypes: 'All Types',
       inputCost: 'Input Cost',
       outputCost: 'Output Cost',
+      longContext: 'Long context',
+      longContextPricingTooltip: 'Long-context pricing was applied. Input and output rates depend on the pricing tier, not a uniform multiplier.',
       cacheCreationCost: 'Cache Creation Cost',
       cacheReadCost: 'Cache Read Cost',
       inputTokens: 'Input Tokens',

@@ -44,10 +44,17 @@ func (Group) Fields() []ent.Field {
 			Optional().
 			Nillable().
 			SchemaType(map[string]string{dialect.Postgres: "text"}),
+		// 名称与描述的界面语言译文 (added by migration 242)
+		field.JSON("i18n", domain.GroupI18n{}).
+			Default(domain.GroupI18n{}).
+			SchemaType(map[string]string{dialect.Postgres: "jsonb"}).
+			Comment("名称与描述的界面语言译文：语言代码 -> {name, description}；缺失的语言沿用 name/description"),
 		field.Float("rate_multiplier").
 			SchemaType(map[string]string{dialect.Postgres: "decimal(10,4)"}).
 			Default(1.0),
 		// 高峰时段倍率（added by migration 158）
+		field.JSON("fingerprint_monitor", domain.FingerprintMonitor{}).Default(domain.DefaultFingerprintMonitor()).SchemaType(map[string]string{dialect.Postgres: "jsonb"}),
+		field.JSON("ip_rotation", domain.GroupIPRotation{}).Default(domain.DefaultGroupIPRotation()).SchemaType(map[string]string{dialect.Postgres: "jsonb"}),
 		field.Bool("peak_rate_enabled").
 			Default(false).
 			Comment("是否启用高峰时段倍率"),
@@ -65,36 +72,6 @@ func (Group) Fields() []ent.Field {
 			Comment("高峰时段叠加倍率，仅在 peak_rate_enabled 且处于 [peak_start, peak_end) 时乘入文本倍率"),
 		field.Bool("is_exclusive").
 			Default(false),
-		field.Bool("burst_mode_enabled").
-			Default(false).
-			Comment("启用分组超刷调度策略"),
-		field.Int("burst_mode_threshold_percent").
-			Default(90).
-			Min(1).
-			Max(100).
-			Comment("超刷调度允许的账号并发阈值百分比"),
-		field.Int("burst_mode_429_retry_count").
-			Default(10).
-			Min(1).
-			Max(100).
-			Comment("超刷模式同账号 429 重试次数"),
-		field.Bool("burst_mode_high_usage_enabled").
-			Default(false).
-			Comment("超刷模式是否优先将请求集中到用量 95% 以上的账号"),
-		// security_policy_enabled: 分组安全策略总开关，默认关闭。
-		field.Bool("security_policy_enabled").
-			Default(false).
-			Comment("分组安全策略总开关，默认关闭"),
-		// security_policy_mode: 命中后处置，block_session 断会话（默认）/
-		// block_request 仅拦截当次请求。
-		field.String("security_policy_mode").
-			MaxLen(20).
-			Default("block_session").
-			Comment("安全策略命中后处置：block_session 断会话 / block_request 仅拦当次"),
-		// security_policy_email_enabled: 命中是否邮件提醒用户，可自由开关。
-		field.Bool("security_policy_email_enabled").
-			Default(true).
-			Comment("安全策略命中是否邮件提醒用户"),
 		field.String("status").
 			MaxLen(20).
 			Default(domain.StatusActive),
@@ -134,6 +111,9 @@ func (Group) Fields() []ent.Field {
 		field.Bool("allow_batch_image_generation").
 			Default(false).
 			Comment("是否允许该分组使用批量图片生成能力"),
+		field.Bool("image_count_billing").
+			Default(false).
+			Comment("图片生成是否按实际出图张数计费"),
 		field.Bool("image_rate_independent").
 			Default(false).
 			Comment("图片生成是否使用独立倍率；false 表示共享分组有效倍率"),
@@ -301,13 +281,6 @@ func (Group) Fields() []ent.Field {
 			SchemaType(map[string]string{dialect.Postgres: "jsonb"}).
 			Comment("固定账号获取 Codex Model Manifest 配置；开启后 /models 请求只用选定账号拉取（仅 openai 平台）"),
 
-		// 分组级防降智策略预设：非空时由收敛器持续把该策略对齐到组内账号，
-		// 优先级高于账号自身的并发/指纹设置；空字符串表示不干预，各账号用自己的设置。
-		field.String("anti_degrade_preset").
-			Default("").
-			MaxLen(32).
-			Comment("分组统一防降智策略预设（策略注册表 ID）；空 = 不干预，由账号自管"),
-
 		// 分组级每分钟请求数上限（0 = 不限制）。设置后优先于用户级兜底生效。
 		field.Int("rpm_limit").
 			Default(0).
@@ -329,6 +302,8 @@ func (Group) Fields() []ent.Field {
 
 		// 分组利润控制（migration 192/193）：openai/anthropic/gemini/grok/antigravity
 		// 的 token 分组可启用，composite 分组不能直接启用。
+		field.Bool("refund_concurrency_enabled").Default(false).Comment("退款流并发统筹"),
+		field.Int("refund_concurrency_new_request_percent").Default(90).Min(1).Max(100).Comment("新请求共享并发百分比，其余仅供粘性请求"),
 		field.Bool("profit_control_enabled").
 			Default(false).
 			Comment("是否启用利润控制：调度时仅允许账号计费倍率满足毛利率要求的账号进入候选池"),

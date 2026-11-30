@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -56,8 +57,21 @@ func (s *adminServiceImpl) GetProxiesByIDs(ctx context.Context, ids []int64) ([]
 }
 
 func (s *adminServiceImpl) CreateProxy(ctx context.Context, input *CreateProxyInput) (*Proxy, error) {
+	if input.Kind == ProxyKindLocalIPv6 {
+		items, err := s.provisionLocalIPv6(ctx, []*CreateProxyInput{input})
+		if err != nil {
+			return nil, err
+		}
+		return &items[0], nil
+	}
+	if input.Kind != "" && input.Kind != ProxyKindExternal {
+		return nil, infraerrors.BadRequest("INVALID_PROXY_KIND", "unknown proxy kind")
+	}
 	if !isJSONTimeInRange(input.ExpiresAt) {
 		return nil, infraerrors.BadRequest("PROXY_EXPIRY_INVALID", "proxy expiry year must be between 0 and 9999")
+	}
+	if input.Host == "" || input.Port < 1 || input.Port > 65535 || (input.Protocol != "http" && input.Protocol != "https" && input.Protocol != "socks5" && input.Protocol != "socks5h") {
+		return nil, infraerrors.BadRequest("INVALID_PROXY_ENDPOINT", "proxy protocol, host and valid port are required")
 	}
 	// 规范化 fallback_mode
 	mode := input.FallbackMode
@@ -73,6 +87,7 @@ func (s *adminServiceImpl) CreateProxy(ctx context.Context, input *CreateProxyIn
 	}
 
 	proxy := &Proxy{
+		Kind:           ProxyKindExternal,
 		Name:           input.Name,
 		Protocol:       input.Protocol,
 		Host:           input.Host,
@@ -104,6 +119,12 @@ func (s *adminServiceImpl) UpdateProxy(ctx context.Context, id int64, input *Upd
 	proxy, err := s.proxyRepo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if proxy.Kind == ProxyKindLocalIPv6 {
+		return s.updateLocalIPv6(ctx, proxy, input)
+	}
+	if input.LocalIPv6Address != nil {
+		return nil, infraerrors.BadRequest("INVALID_PROXY_KIND", "external proxies have no managed IPv6 address")
 	}
 
 	// Merge only supplied fields, then validate the resulting fallback configuration.
@@ -166,7 +187,13 @@ func (s *adminServiceImpl) DeleteProxy(ctx context.Context, id int64) error {
 	if count > 0 {
 		return ErrProxyInUse
 	}
-	// 分组专属代理功能已下线：分组绑定不再阻止代理删除。
+	p, err := s.proxyRepo.GetByID(ctx, id)
+	if err != nil && !errors.Is(err, ErrProxyNotFound) {
+		return err
+	}
+	if p != nil && p.Kind == ProxyKindLocalIPv6 {
+		return s.deleteLocalIPv6(ctx, p)
+	}
 	return s.proxyRepo.Delete(ctx, id)
 }
 
@@ -192,8 +219,7 @@ func (s *adminServiceImpl) BatchDeleteProxies(ctx context.Context, ids []int64) 
 			})
 			continue
 		}
-		// 分组专属代理功能已下线：分组绑定不再阻止代理删除。
-		if err := s.proxyRepo.Delete(ctx, id); err != nil {
+		if err := s.DeleteProxy(ctx, id); err != nil {
 			result.Skipped = append(result.Skipped, ProxyBatchDeleteSkipped{
 				ID:     id,
 				Reason: err.Error(),
@@ -214,17 +240,6 @@ func (s *adminServiceImpl) CheckProxyExists(ctx context.Context, host string, po
 	return s.proxyRepo.ExistsByHostPortAuth(ctx, host, port, username, password)
 }
 
-// CheckProxyExistsWithProtocol is an optional protocol-aware variant used by
-// batch import. Keep CheckProxyExists unchanged for older service consumers.
-func (s *adminServiceImpl) CheckProxyExistsWithProtocol(ctx context.Context, protocol, host string, port int, username, password string) (bool, error) {
-	if checker, ok := s.proxyRepo.(interface {
-		ExistsByProtocolHostPortAuth(context.Context, string, string, int, string, string) (bool, error)
-	}); ok {
-		return checker.ExistsByProtocolHostPortAuth(ctx, protocol, host, port, username, password)
-	}
-	return s.proxyRepo.ExistsByHostPortAuth(ctx, host, port, username, password)
-}
-
 func (s *adminServiceImpl) TestProxy(ctx context.Context, id int64) (*ProxyTestResult, error) {
 	proxy, err := s.proxyRepo.GetByID(ctx, id)
 	if err != nil {
@@ -232,7 +247,13 @@ func (s *adminServiceImpl) TestProxy(ctx context.Context, id int64) (*ProxyTestR
 	}
 
 	proxyURL := proxy.URL()
-	exitInfo, latencyMs, err := s.proxyProber.ProbeProxy(ctx, proxyURL)
+	var exitInfo *ProxyExitInfo
+	var latencyMs int64
+	if proxy.Kind == ProxyKindLocalIPv6 {
+		exitInfo, latencyMs, err = probeLocalIPv6(ctx, proxy)
+	} else {
+		exitInfo, latencyMs, err = s.proxyProber.ProbeProxy(ctx, proxyURL)
+	}
 	if err != nil {
 		s.saveProxyLatency(ctx, id, &ProxyLatencyInfo{
 			Success:   false,

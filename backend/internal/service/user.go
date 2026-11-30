@@ -69,11 +69,8 @@ type User struct {
 }
 
 func (u *User) IsAdmin() bool {
-	return u != nil && IsAdminRole(u.Role)
+	return u.Role == RoleAdmin
 }
-
-func IsAdminRole(role string) bool { return role == RoleAdmin || role == RoleSuperAdmin }
-func (u *User) IsSuperAdmin() bool { return u != nil && u.Role == RoleSuperAdmin }
 
 func (u *User) IsActive() bool {
 	return u.Status == StatusActive

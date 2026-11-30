@@ -57,17 +57,10 @@ type APIKeyAuthUserSnapshot struct {
 
 // APIKeyAuthGroupSnapshot 分组快照
 type APIKeyAuthGroupSnapshot struct {
-	SecurityPolicyEnabled           bool                          `json:"security_policy_enabled"`
-	SecurityPolicyMode              string                        `json:"security_policy_mode"`
-	SecurityPolicyEmailEnabled      bool                          `json:"security_policy_email_enabled"`
 	ID                              int64                         `json:"id"`
 	Name                            string                        `json:"name"`
 	Platform                        string                        `json:"platform"`
 	IsExclusive                     bool                          `json:"is_exclusive"`
-	BurstModeEnabled                bool                          `json:"burst_mode_enabled"`
-	BurstModeThresholdPercent       int                           `json:"burst_mode_threshold_percent"`
-	BurstMode429RetryCount          int                           `json:"burst_mode_429_retry_count"`
-	BurstModeHighUsageEnabled       bool                          `json:"burst_mode_high_usage_enabled"`
 	Status                          string                        `json:"status"`
 	SubscriptionType                string                        `json:"subscription_type"`
 	RateMultiplier                  float64                       `json:"rate_multiplier"`
@@ -76,6 +69,7 @@ type APIKeyAuthGroupSnapshot struct {
 	MonthlyLimitUSD                 *float64                      `json:"monthly_limit_usd,omitempty"`
 	AllowImageGeneration            bool                          `json:"allow_image_generation"`
 	AllowBatchImageGeneration       bool                          `json:"allow_batch_image_generation"`
+	ImageCountBilling               bool                          `json:"image_count_billing"`
 	ImageRateIndependent            bool                          `json:"image_rate_independent"`
 	ImageRateMultiplier             float64                       `json:"image_rate_multiplier"`
 	ImagePrice1K                    *float64                      `json:"image_price_1k,omitempty"`
@@ -136,6 +130,10 @@ type APIKeyAuthGroupSnapshot struct {
 	PeakStart          string  `json:"peak_start"`
 	PeakEnd            string  `json:"peak_end"`
 	PeakRateMultiplier float64 `json:"peak_rate_multiplier"`
+
+	// 退款流并发统筹：默认关闭，共享容量默认 90%。
+	RefundConcurrencyEnabled           bool `json:"refund_concurrency_enabled"`
+	RefundConcurrencyNewRequestPercent int  `json:"refund_concurrency_new_request_percent"`
 
 	// 分组利润控制：调度准入门在直连热路径上读的就是这份快照——门解析
 	// （resolveOpenAIProfitControlGate / resolveProfitControlGroup）优先取

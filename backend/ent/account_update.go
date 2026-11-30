@@ -356,6 +356,27 @@ func (_u *AccountUpdate) SetNillableAutoPauseOnExpired(v *bool) *AccountUpdate {
 	return _u
 }
 
+// SetFingerprintHoldCount sets the "fingerprint_hold_count" field.
+func (_u *AccountUpdate) SetFingerprintHoldCount(v int) *AccountUpdate {
+	_u.mutation.ResetFingerprintHoldCount()
+	_u.mutation.SetFingerprintHoldCount(v)
+	return _u
+}
+
+// SetNillableFingerprintHoldCount sets the "fingerprint_hold_count" field if the given value is not nil.
+func (_u *AccountUpdate) SetNillableFingerprintHoldCount(v *int) *AccountUpdate {
+	if v != nil {
+		_u.SetFingerprintHoldCount(*v)
+	}
+	return _u
+}
+
+// AddFingerprintHoldCount adds value to the "fingerprint_hold_count" field.
+func (_u *AccountUpdate) AddFingerprintHoldCount(v int) *AccountUpdate {
+	_u.mutation.AddFingerprintHoldCount(v)
+	return _u
+}
+
 // SetSchedulable sets the "schedulable" field.
 func (_u *AccountUpdate) SetSchedulable(v bool) *AccountUpdate {
 	_u.mutation.SetSchedulable(v)
@@ -777,6 +798,11 @@ func (_u *AccountUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Account.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.FingerprintHoldCount(); ok {
+		if err := account.FingerprintHoldCountValidator(v); err != nil {
+			return &ValidationError{Name: "fingerprint_hold_count", err: fmt.Errorf(`ent: validator failed for field "Account.fingerprint_hold_count": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.SessionWindowStatus(); ok {
 		if err := account.SessionWindowStatusValidator(v); err != nil {
 			return &ValidationError{Name: "session_window_status", err: fmt.Errorf(`ent: validator failed for field "Account.session_window_status": %w`, err)}
@@ -891,6 +917,12 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AutoPauseOnExpired(); ok {
 		_spec.SetField(account.FieldAutoPauseOnExpired, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.FingerprintHoldCount(); ok {
+		_spec.SetField(account.FieldFingerprintHoldCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedFingerprintHoldCount(); ok {
+		_spec.AddField(account.FieldFingerprintHoldCount, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.Schedulable(); ok {
 		_spec.SetField(account.FieldSchedulable, field.TypeBool, value)
@@ -1496,6 +1528,27 @@ func (_u *AccountUpdateOne) SetNillableAutoPauseOnExpired(v *bool) *AccountUpdat
 	return _u
 }
 
+// SetFingerprintHoldCount sets the "fingerprint_hold_count" field.
+func (_u *AccountUpdateOne) SetFingerprintHoldCount(v int) *AccountUpdateOne {
+	_u.mutation.ResetFingerprintHoldCount()
+	_u.mutation.SetFingerprintHoldCount(v)
+	return _u
+}
+
+// SetNillableFingerprintHoldCount sets the "fingerprint_hold_count" field if the given value is not nil.
+func (_u *AccountUpdateOne) SetNillableFingerprintHoldCount(v *int) *AccountUpdateOne {
+	if v != nil {
+		_u.SetFingerprintHoldCount(*v)
+	}
+	return _u
+}
+
+// AddFingerprintHoldCount adds value to the "fingerprint_hold_count" field.
+func (_u *AccountUpdateOne) AddFingerprintHoldCount(v int) *AccountUpdateOne {
+	_u.mutation.AddFingerprintHoldCount(v)
+	return _u
+}
+
 // SetSchedulable sets the "schedulable" field.
 func (_u *AccountUpdateOne) SetSchedulable(v bool) *AccountUpdateOne {
 	_u.mutation.SetSchedulable(v)
@@ -1930,6 +1983,11 @@ func (_u *AccountUpdateOne) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Account.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.FingerprintHoldCount(); ok {
+		if err := account.FingerprintHoldCountValidator(v); err != nil {
+			return &ValidationError{Name: "fingerprint_hold_count", err: fmt.Errorf(`ent: validator failed for field "Account.fingerprint_hold_count": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.SessionWindowStatus(); ok {
 		if err := account.SessionWindowStatusValidator(v); err != nil {
 			return &ValidationError{Name: "session_window_status", err: fmt.Errorf(`ent: validator failed for field "Account.session_window_status": %w`, err)}
@@ -2061,6 +2119,12 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 	}
 	if value, ok := _u.mutation.AutoPauseOnExpired(); ok {
 		_spec.SetField(account.FieldAutoPauseOnExpired, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.FingerprintHoldCount(); ok {
+		_spec.SetField(account.FieldFingerprintHoldCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedFingerprintHoldCount(); ok {
+		_spec.AddField(account.FieldFingerprintHoldCount, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.Schedulable(); ok {
 		_spec.SetField(account.FieldSchedulable, field.TypeBool, value)

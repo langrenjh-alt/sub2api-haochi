@@ -3,12 +3,12 @@ package service
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"strings"
 )
 
 // PricingSource 定价来源标识
 const (
-	PricingSourceGlobal   = "global"
 	PricingSourceGroup    = "group"
 	PricingSourceChannel  = "channel"
 	PricingSourceLiteLLM  = "litellm"
@@ -45,28 +45,17 @@ type ResolvedPricing struct {
 }
 
 // ModelPricingResolver 统一模型定价解析器。
-// 解析链：Global → Group → Channel → LiteLLM → Fallback。
-// Global 为全站手动定价，命中则覆盖全部分组/账号；未命中走原链路。
+// 解析链：Group → Channel → LiteLLM → Fallback。
 type ModelPricingResolver struct {
 	channelService *ChannelService
 	billingService *BillingService
-	globalPricing  *GlobalModelPricingService
 }
 
-// NewModelPricingResolver 创建定价解析器实例（无全站定价，行为与原来一致）
+// NewModelPricingResolver 创建定价解析器实例
 func NewModelPricingResolver(channelService *ChannelService, billingService *BillingService) *ModelPricingResolver {
 	return &ModelPricingResolver{
 		channelService: channelService,
 		billingService: billingService,
-	}
-}
-
-// NewModelPricingResolverWithGlobal 创建带全站定价覆盖的解析器实例。
-func NewModelPricingResolverWithGlobal(channelService *ChannelService, billingService *BillingService, globalPricing *GlobalModelPricingService) *ModelPricingResolver {
-	return &ModelPricingResolver{
-		channelService: channelService,
-		billingService: billingService,
-		globalPricing:  globalPricing,
 	}
 }
 
@@ -78,18 +67,10 @@ type PricingInput struct {
 }
 
 // Resolve 解析模型定价。
-// 0. 全站手动定价（命中则直接返回，覆盖全部分组/账号）
 // 1. 获取基础定价（LiteLLM → Fallback）
 // 2. 如果指定了 GroupID，查找渠道定价并覆盖
 func (r *ModelPricingResolver) Resolve(ctx context.Context, input PricingInput) *ResolvedPricing {
 	longContextPricingEnabled := input.Group == nil || input.Group.LongContextPricingEnabled
-	if r.globalPricing != nil {
-		if globalPricing := r.globalPricing.Match(ctx, input.Model); globalPricing != nil {
-			resolved := r.resolveGlobalPricing(globalPricing, input.Model)
-			resolved.longContextPricingEnabled = longContextPricingEnabled
-			return resolved
-		}
-	}
 	if groupPricing := matchGroupModelPricing(input.Group, input.Model); groupPricing != nil {
 		// Group token cards only override the first-tier / flat rates.
 		// Long-context ladders come from official presets, gated by the checkbox.
@@ -144,61 +125,6 @@ func (r *ModelPricingResolver) Resolve(ctx context.Context, input PricingInput) 
 		r.applyChannelOverrides(ctx, *input.GroupID, input.Model, resolved)
 	}
 
-	return resolved
-}
-
-// resolveGlobalPricing 解析全站覆盖定价。与渠道覆盖不同：全站条目未填写的
-// 价格项保持原值（不归零），只有管理员显式设置的价格才覆盖。“未手动设置
-// 价格的则按原来的”是全站定价的承诺语义。
-func (r *ModelPricingResolver) resolveGlobalPricing(config *ChannelModelPricing, model string) *ResolvedPricing {
-	mode := config.BillingMode
-	if mode == "" {
-		mode = BillingModeToken
-	}
-	resolved := &ResolvedPricing{Mode: mode, Source: PricingSourceGlobal, channelPricing: config}
-	if mode == BillingModePerRequest || mode == BillingModeImage || mode == BillingModeVideo {
-		r.applyRequestTierOverrides(config, resolved)
-		return resolved
-	}
-	base, _ := r.resolveBasePricing(model)
-	if base == nil {
-		base = &ModelPricing{}
-	} else {
-		cloned := *base
-		base = &cloned
-	}
-	resolved.BasePricing = base
-	if config.InputPrice != nil {
-		base.InputPricePerToken = *config.InputPrice
-	}
-	if config.OutputPrice != nil {
-		base.OutputPricePerToken = *config.OutputPrice
-	}
-	if config.CacheWritePrice != nil {
-		base.CacheCreationPricePerToken = *config.CacheWritePrice
-		base.CacheCreationPriceExplicit = true
-		base.CacheCreation5mPrice = *config.CacheWritePrice
-		if config.CacheWrite1hPrice == nil {
-			base.CacheCreation1hPrice = *config.CacheWritePrice
-		}
-	}
-	if config.CacheWrite1hPrice != nil {
-		base.CacheCreation1hPrice = *config.CacheWrite1hPrice
-		base.SupportsCacheBreakdown = true
-		resolved.SupportsCacheBreakdown = true
-	} else {
-		resolved.SupportsCacheBreakdown = base.SupportsCacheBreakdown
-	}
-	if config.CacheReadPrice != nil {
-		base.CacheReadPricePerToken = *config.CacheReadPrice
-	}
-	if config.ImageOutputPrice != nil {
-		base.ImageOutputPricePerToken = *config.ImageOutputPrice
-		base.ImageOutputPriceExplicit = true
-	}
-	if config.ImageInputPrice != nil {
-		base.ImageInputPricePerToken = *config.ImageInputPrice
-	}
 	return resolved
 }
 
@@ -322,32 +248,31 @@ func (r *ModelPricingResolver) applyTokenOverrides(chPricing *ChannelModelPricin
 	}
 	resolved.BasePricing.FastMultiplier = chPricing.FastMultiplier
 	resolved.BasePricing.FlexMultiplier = chPricing.FlexMultiplier
-	if chPricing.MaxReasoningEffortMultiplier != nil {
-		resolved.BasePricing.MaxReasoningEffortMultiplier = chPricing.MaxReasoningEffortMultiplier
-	}
-	// 渠道定价覆盖一切：显式配置则用配置值，未配置则归零（不回退到 LiteLLM）
-	if chPricing.ImageOutputPrice != nil {
-		resolved.BasePricing.ImageOutputPricePerToken = *chPricing.ImageOutputPrice
-	} else {
-		resolved.BasePricing.ImageOutputPricePerToken = 0
-	}
-	resolved.BasePricing.ImageOutputPriceExplicit = true
-	applyChannelImageInputPrice(chPricing, resolved.BasePricing)
+	resolved.BasePricing.ReasoningEffortMultipliers = maps.Clone(chPricing.ReasoningEffortMultipliers)
+	applyChannelImagePriceOverrides(chPricing, resolved.BasePricing)
 
 	// 区间未命中时回退到上面已经应用渠道覆盖的基础价。
 	resolved.Intervals = filterValidIntervals(chPricing.Intervals)
 }
 
-// applyChannelImageInputPrice 应用渠道图片输入价：显式配置则用配置值；
-// 未配置时归零，使 computeTokenBreakdown 回退到文本输入价（向后兼容，
-// 避免 commit 引入的 LiteLLM 图片输入价泄漏进渠道自定义定价）。
-// 与 image_output 不同，此处不设 Explicit 标志——图片输入未配置应回退文本价，
-// 而非硬置 0。
-func applyChannelImageInputPrice(chPricing *ChannelModelPricing, pricing *ModelPricing) {
-	if chPricing != nil && chPricing.ImageInputPrice != nil {
+// applyChannelImagePriceOverrides 应用渠道图片输入/输出价，规则与其他 token 字段一致：
+//   - 渠道填写了（含 0）：覆盖目录价。图片输出价同时标记 ImageOutputPriceExplicit，
+//     显式 0 表示图片输出免费，computeTokenBreakdown 不再回退文本输出价。
+//   - 渠道留空（nil）：沿用目录价（LiteLLM 价格表或内置兜底价）。目录也没有图片价时，
+//     computeTokenBreakdown 分别回退文本输入/输出价。
+//
+// 此前留空会被归零，图片输出还被标成显式 0：只建了空价卡的图片模型，图片输出
+// 一律按 0 计费，图片输入按文本价计费。
+func applyChannelImagePriceOverrides(chPricing *ChannelModelPricing, pricing *ModelPricing) {
+	if chPricing == nil || pricing == nil {
+		return
+	}
+	if chPricing.ImageOutputPrice != nil {
+		pricing.ImageOutputPricePerToken = *chPricing.ImageOutputPrice
+		pricing.ImageOutputPriceExplicit = true
+	}
+	if chPricing.ImageInputPrice != nil {
 		pricing.ImageInputPricePerToken = *chPricing.ImageInputPrice
-	} else {
-		pricing.ImageInputPricePerToken = 0
 	}
 }
 
@@ -445,15 +370,8 @@ func intervalToModelPricing(iv *PricingInterval, base *ModelPricing, chPricing *
 		pricing.CacheReadPricePerToken = applyMultiplier(pricing.CacheReadPricePerToken, iv.CacheReadMultiplier)
 		pricing.CacheReadPricePerTokenPriority = applyMultiplier(pricing.CacheReadPricePerTokenPriority, iv.CacheReadMultiplier)
 	}
-	// 渠道定价存在时，ImageOutputPrice 显式覆盖；图片输入价用渠道级配置
-	// （区间不携带图片输入价，与 image_output 一致）。
-	if chPricing != nil {
-		pricing.ImageOutputPriceExplicit = true
-		if chPricing.ImageOutputPrice != nil {
-			pricing.ImageOutputPricePerToken = *chPricing.ImageOutputPrice
-		}
-		applyChannelImageInputPrice(chPricing, pricing)
-	}
+	// 区间不携带图片价，沿用渠道级配置；渠道留空时保留基础价里的目录图片价。
+	applyChannelImagePriceOverrides(chPricing, pricing)
 	return pricing
 }
 

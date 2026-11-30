@@ -97,6 +97,12 @@ func (_u *GroupUpdate) ClearDescription() *GroupUpdate {
 	return _u
 }
 
+// SetI18n sets the "i18n" field.
+func (_u *GroupUpdate) SetI18n(v domain.GroupI18n) *GroupUpdate {
+	_u.mutation.SetI18n(v)
+	return _u
+}
+
 // SetRateMultiplier sets the "rate_multiplier" field.
 func (_u *GroupUpdate) SetRateMultiplier(v float64) *GroupUpdate {
 	_u.mutation.ResetRateMultiplier()
@@ -115,6 +121,34 @@ func (_u *GroupUpdate) SetNillableRateMultiplier(v *float64) *GroupUpdate {
 // AddRateMultiplier adds value to the "rate_multiplier" field.
 func (_u *GroupUpdate) AddRateMultiplier(v float64) *GroupUpdate {
 	_u.mutation.AddRateMultiplier(v)
+	return _u
+}
+
+// SetFingerprintMonitor sets the "fingerprint_monitor" field.
+func (_u *GroupUpdate) SetFingerprintMonitor(v domain.FingerprintMonitor) *GroupUpdate {
+	_u.mutation.SetFingerprintMonitor(v)
+	return _u
+}
+
+// SetNillableFingerprintMonitor sets the "fingerprint_monitor" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableFingerprintMonitor(v *domain.FingerprintMonitor) *GroupUpdate {
+	if v != nil {
+		_u.SetFingerprintMonitor(*v)
+	}
+	return _u
+}
+
+// SetIPRotation sets the "ip_rotation" field.
+func (_u *GroupUpdate) SetIPRotation(v domain.GroupIPRotation) *GroupUpdate {
+	_u.mutation.SetIPRotation(v)
+	return _u
+}
+
+// SetNillableIPRotation sets the "ip_rotation" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableIPRotation(v *domain.GroupIPRotation) *GroupUpdate {
+	if v != nil {
+		_u.SetIPRotation(*v)
+	}
 	return _u
 }
 
@@ -191,118 +225,6 @@ func (_u *GroupUpdate) SetIsExclusive(v bool) *GroupUpdate {
 func (_u *GroupUpdate) SetNillableIsExclusive(v *bool) *GroupUpdate {
 	if v != nil {
 		_u.SetIsExclusive(*v)
-	}
-	return _u
-}
-
-// SetBurstModeEnabled sets the "burst_mode_enabled" field.
-func (_u *GroupUpdate) SetBurstModeEnabled(v bool) *GroupUpdate {
-	_u.mutation.SetBurstModeEnabled(v)
-	return _u
-}
-
-// SetNillableBurstModeEnabled sets the "burst_mode_enabled" field if the given value is not nil.
-func (_u *GroupUpdate) SetNillableBurstModeEnabled(v *bool) *GroupUpdate {
-	if v != nil {
-		_u.SetBurstModeEnabled(*v)
-	}
-	return _u
-}
-
-// SetBurstModeThresholdPercent sets the "burst_mode_threshold_percent" field.
-func (_u *GroupUpdate) SetBurstModeThresholdPercent(v int) *GroupUpdate {
-	_u.mutation.ResetBurstModeThresholdPercent()
-	_u.mutation.SetBurstModeThresholdPercent(v)
-	return _u
-}
-
-// SetNillableBurstModeThresholdPercent sets the "burst_mode_threshold_percent" field if the given value is not nil.
-func (_u *GroupUpdate) SetNillableBurstModeThresholdPercent(v *int) *GroupUpdate {
-	if v != nil {
-		_u.SetBurstModeThresholdPercent(*v)
-	}
-	return _u
-}
-
-// AddBurstModeThresholdPercent adds value to the "burst_mode_threshold_percent" field.
-func (_u *GroupUpdate) AddBurstModeThresholdPercent(v int) *GroupUpdate {
-	_u.mutation.AddBurstModeThresholdPercent(v)
-	return _u
-}
-
-// SetBurstMode429RetryCount sets the "burst_mode_429_retry_count" field.
-func (_u *GroupUpdate) SetBurstMode429RetryCount(v int) *GroupUpdate {
-	_u.mutation.ResetBurstMode429RetryCount()
-	_u.mutation.SetBurstMode429RetryCount(v)
-	return _u
-}
-
-// SetNillableBurstMode429RetryCount sets the "burst_mode_429_retry_count" field if the given value is not nil.
-func (_u *GroupUpdate) SetNillableBurstMode429RetryCount(v *int) *GroupUpdate {
-	if v != nil {
-		_u.SetBurstMode429RetryCount(*v)
-	}
-	return _u
-}
-
-// AddBurstMode429RetryCount adds value to the "burst_mode_429_retry_count" field.
-func (_u *GroupUpdate) AddBurstMode429RetryCount(v int) *GroupUpdate {
-	_u.mutation.AddBurstMode429RetryCount(v)
-	return _u
-}
-
-// SetBurstModeHighUsageEnabled sets the "burst_mode_high_usage_enabled" field.
-func (_u *GroupUpdate) SetBurstModeHighUsageEnabled(v bool) *GroupUpdate {
-	_u.mutation.SetBurstModeHighUsageEnabled(v)
-	return _u
-}
-
-// SetNillableBurstModeHighUsageEnabled sets the "burst_mode_high_usage_enabled" field if the given value is not nil.
-func (_u *GroupUpdate) SetNillableBurstModeHighUsageEnabled(v *bool) *GroupUpdate {
-	if v != nil {
-		_u.SetBurstModeHighUsageEnabled(*v)
-	}
-	return _u
-}
-
-// SetSecurityPolicyEnabled sets the "security_policy_enabled" field.
-func (_u *GroupUpdate) SetSecurityPolicyEnabled(v bool) *GroupUpdate {
-	_u.mutation.SetSecurityPolicyEnabled(v)
-	return _u
-}
-
-// SetNillableSecurityPolicyEnabled sets the "security_policy_enabled" field if the given value is not nil.
-func (_u *GroupUpdate) SetNillableSecurityPolicyEnabled(v *bool) *GroupUpdate {
-	if v != nil {
-		_u.SetSecurityPolicyEnabled(*v)
-	}
-	return _u
-}
-
-// SetSecurityPolicyMode sets the "security_policy_mode" field.
-func (_u *GroupUpdate) SetSecurityPolicyMode(v string) *GroupUpdate {
-	_u.mutation.SetSecurityPolicyMode(v)
-	return _u
-}
-
-// SetNillableSecurityPolicyMode sets the "security_policy_mode" field if the given value is not nil.
-func (_u *GroupUpdate) SetNillableSecurityPolicyMode(v *string) *GroupUpdate {
-	if v != nil {
-		_u.SetSecurityPolicyMode(*v)
-	}
-	return _u
-}
-
-// SetSecurityPolicyEmailEnabled sets the "security_policy_email_enabled" field.
-func (_u *GroupUpdate) SetSecurityPolicyEmailEnabled(v bool) *GroupUpdate {
-	_u.mutation.SetSecurityPolicyEmailEnabled(v)
-	return _u
-}
-
-// SetNillableSecurityPolicyEmailEnabled sets the "security_policy_email_enabled" field if the given value is not nil.
-func (_u *GroupUpdate) SetNillableSecurityPolicyEmailEnabled(v *bool) *GroupUpdate {
-	if v != nil {
-		_u.SetSecurityPolicyEmailEnabled(*v)
 	}
 	return _u
 }
@@ -475,6 +397,20 @@ func (_u *GroupUpdate) SetAllowBatchImageGeneration(v bool) *GroupUpdate {
 func (_u *GroupUpdate) SetNillableAllowBatchImageGeneration(v *bool) *GroupUpdate {
 	if v != nil {
 		_u.SetAllowBatchImageGeneration(*v)
+	}
+	return _u
+}
+
+// SetImageCountBilling sets the "image_count_billing" field.
+func (_u *GroupUpdate) SetImageCountBilling(v bool) *GroupUpdate {
+	_u.mutation.SetImageCountBilling(v)
+	return _u
+}
+
+// SetNillableImageCountBilling sets the "image_count_billing" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableImageCountBilling(v *bool) *GroupUpdate {
+	if v != nil {
+		_u.SetImageCountBilling(*v)
 	}
 	return _u
 }
@@ -1213,20 +1149,6 @@ func (_u *GroupUpdate) SetNillableCodexModelsManifestConfig(v *domain.GroupCodex
 	return _u
 }
 
-// SetAntiDegradePreset sets the "anti_degrade_preset" field.
-func (_u *GroupUpdate) SetAntiDegradePreset(v string) *GroupUpdate {
-	_u.mutation.SetAntiDegradePreset(v)
-	return _u
-}
-
-// SetNillableAntiDegradePreset sets the "anti_degrade_preset" field if the given value is not nil.
-func (_u *GroupUpdate) SetNillableAntiDegradePreset(v *string) *GroupUpdate {
-	if v != nil {
-		_u.SetAntiDegradePreset(*v)
-	}
-	return _u
-}
-
 // SetRpmLimit sets the "rpm_limit" field.
 func (_u *GroupUpdate) SetRpmLimit(v int) *GroupUpdate {
 	_u.mutation.ResetRpmLimit()
@@ -1285,6 +1207,41 @@ func (_u *GroupUpdate) SetReasoningEffortMappings(v []domain.ReasoningEffortMapp
 // AppendReasoningEffortMappings appends value to the "reasoning_effort_mappings" field.
 func (_u *GroupUpdate) AppendReasoningEffortMappings(v []domain.ReasoningEffortMapping) *GroupUpdate {
 	_u.mutation.AppendReasoningEffortMappings(v)
+	return _u
+}
+
+// SetRefundConcurrencyEnabled sets the "refund_concurrency_enabled" field.
+func (_u *GroupUpdate) SetRefundConcurrencyEnabled(v bool) *GroupUpdate {
+	_u.mutation.SetRefundConcurrencyEnabled(v)
+	return _u
+}
+
+// SetNillableRefundConcurrencyEnabled sets the "refund_concurrency_enabled" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableRefundConcurrencyEnabled(v *bool) *GroupUpdate {
+	if v != nil {
+		_u.SetRefundConcurrencyEnabled(*v)
+	}
+	return _u
+}
+
+// SetRefundConcurrencyNewRequestPercent sets the "refund_concurrency_new_request_percent" field.
+func (_u *GroupUpdate) SetRefundConcurrencyNewRequestPercent(v int) *GroupUpdate {
+	_u.mutation.ResetRefundConcurrencyNewRequestPercent()
+	_u.mutation.SetRefundConcurrencyNewRequestPercent(v)
+	return _u
+}
+
+// SetNillableRefundConcurrencyNewRequestPercent sets the "refund_concurrency_new_request_percent" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableRefundConcurrencyNewRequestPercent(v *int) *GroupUpdate {
+	if v != nil {
+		_u.SetRefundConcurrencyNewRequestPercent(*v)
+	}
+	return _u
+}
+
+// AddRefundConcurrencyNewRequestPercent adds value to the "refund_concurrency_new_request_percent" field.
+func (_u *GroupUpdate) AddRefundConcurrencyNewRequestPercent(v int) *GroupUpdate {
+	_u.mutation.AddRefundConcurrencyNewRequestPercent(v)
 	return _u
 }
 
@@ -1624,21 +1581,6 @@ func (_u *GroupUpdate) check() error {
 			return &ValidationError{Name: "peak_end", err: fmt.Errorf(`ent: validator failed for field "Group.peak_end": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.BurstModeThresholdPercent(); ok {
-		if err := group.BurstModeThresholdPercentValidator(v); err != nil {
-			return &ValidationError{Name: "burst_mode_threshold_percent", err: fmt.Errorf(`ent: validator failed for field "Group.burst_mode_threshold_percent": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.BurstMode429RetryCount(); ok {
-		if err := group.BurstMode429RetryCountValidator(v); err != nil {
-			return &ValidationError{Name: "burst_mode_429_retry_count", err: fmt.Errorf(`ent: validator failed for field "Group.burst_mode_429_retry_count": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.SecurityPolicyMode(); ok {
-		if err := group.SecurityPolicyModeValidator(v); err != nil {
-			return &ValidationError{Name: "security_policy_mode", err: fmt.Errorf(`ent: validator failed for field "Group.security_policy_mode": %w`, err)}
-		}
-	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := group.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Group.status": %w`, err)}
@@ -1679,11 +1621,6 @@ func (_u *GroupUpdate) check() error {
 			return &ValidationError{Name: "default_mapped_model", err: fmt.Errorf(`ent: validator failed for field "Group.default_mapped_model": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.AntiDegradePreset(); ok {
-		if err := group.AntiDegradePresetValidator(v); err != nil {
-			return &ValidationError{Name: "anti_degrade_preset", err: fmt.Errorf(`ent: validator failed for field "Group.anti_degrade_preset": %w`, err)}
-		}
-	}
 	if v, ok := _u.mutation.MaxReasoningEffort(); ok {
 		if err := group.MaxReasoningEffortValidator(v); err != nil {
 			return &ValidationError{Name: "max_reasoning_effort", err: fmt.Errorf(`ent: validator failed for field "Group.max_reasoning_effort": %w`, err)}
@@ -1692,6 +1629,11 @@ func (_u *GroupUpdate) check() error {
 	if v, ok := _u.mutation.MaxReasoningEffortOverLimit(); ok {
 		if err := group.MaxReasoningEffortOverLimitValidator(v); err != nil {
 			return &ValidationError{Name: "max_reasoning_effort_over_limit", err: fmt.Errorf(`ent: validator failed for field "Group.max_reasoning_effort_over_limit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.RefundConcurrencyNewRequestPercent(); ok {
+		if err := group.RefundConcurrencyNewRequestPercentValidator(v); err != nil {
+			return &ValidationError{Name: "refund_concurrency_new_request_percent", err: fmt.Errorf(`ent: validator failed for field "Group.refund_concurrency_new_request_percent": %w`, err)}
 		}
 	}
 	return nil
@@ -1727,11 +1669,20 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.DescriptionCleared() {
 		_spec.ClearField(group.FieldDescription, field.TypeString)
 	}
+	if value, ok := _u.mutation.I18n(); ok {
+		_spec.SetField(group.FieldI18n, field.TypeJSON, value)
+	}
 	if value, ok := _u.mutation.RateMultiplier(); ok {
 		_spec.SetField(group.FieldRateMultiplier, field.TypeFloat64, value)
 	}
 	if value, ok := _u.mutation.AddedRateMultiplier(); ok {
 		_spec.AddField(group.FieldRateMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.FingerprintMonitor(); ok {
+		_spec.SetField(group.FieldFingerprintMonitor, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.IPRotation(); ok {
+		_spec.SetField(group.FieldIPRotation, field.TypeJSON, value)
 	}
 	if value, ok := _u.mutation.PeakRateEnabled(); ok {
 		_spec.SetField(group.FieldPeakRateEnabled, field.TypeBool, value)
@@ -1750,33 +1701,6 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.IsExclusive(); ok {
 		_spec.SetField(group.FieldIsExclusive, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.BurstModeEnabled(); ok {
-		_spec.SetField(group.FieldBurstModeEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.BurstModeThresholdPercent(); ok {
-		_spec.SetField(group.FieldBurstModeThresholdPercent, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.AddedBurstModeThresholdPercent(); ok {
-		_spec.AddField(group.FieldBurstModeThresholdPercent, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.BurstMode429RetryCount(); ok {
-		_spec.SetField(group.FieldBurstMode429RetryCount, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.AddedBurstMode429RetryCount(); ok {
-		_spec.AddField(group.FieldBurstMode429RetryCount, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.BurstModeHighUsageEnabled(); ok {
-		_spec.SetField(group.FieldBurstModeHighUsageEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.SecurityPolicyEnabled(); ok {
-		_spec.SetField(group.FieldSecurityPolicyEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.SecurityPolicyMode(); ok {
-		_spec.SetField(group.FieldSecurityPolicyMode, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.SecurityPolicyEmailEnabled(); ok {
-		_spec.SetField(group.FieldSecurityPolicyEmailEnabled, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(group.FieldStatus, field.TypeString, value)
@@ -1828,6 +1752,9 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AllowBatchImageGeneration(); ok {
 		_spec.SetField(group.FieldAllowBatchImageGeneration, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ImageCountBilling(); ok {
+		_spec.SetField(group.FieldImageCountBilling, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.ImageRateIndependent(); ok {
 		_spec.SetField(group.FieldImageRateIndependent, field.TypeBool, value)
@@ -2055,9 +1982,6 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.CodexModelsManifestConfig(); ok {
 		_spec.SetField(group.FieldCodexModelsManifestConfig, field.TypeJSON, value)
 	}
-	if value, ok := _u.mutation.AntiDegradePreset(); ok {
-		_spec.SetField(group.FieldAntiDegradePreset, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.RpmLimit(); ok {
 		_spec.SetField(group.FieldRpmLimit, field.TypeInt, value)
 	}
@@ -2077,6 +2001,15 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, group.FieldReasoningEffortMappings, value)
 		})
+	}
+	if value, ok := _u.mutation.RefundConcurrencyEnabled(); ok {
+		_spec.SetField(group.FieldRefundConcurrencyEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.RefundConcurrencyNewRequestPercent(); ok {
+		_spec.SetField(group.FieldRefundConcurrencyNewRequestPercent, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedRefundConcurrencyNewRequestPercent(); ok {
+		_spec.AddField(group.FieldRefundConcurrencyNewRequestPercent, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.ProfitControlEnabled(); ok {
 		_spec.SetField(group.FieldProfitControlEnabled, field.TypeBool, value)
@@ -2467,6 +2400,12 @@ func (_u *GroupUpdateOne) ClearDescription() *GroupUpdateOne {
 	return _u
 }
 
+// SetI18n sets the "i18n" field.
+func (_u *GroupUpdateOne) SetI18n(v domain.GroupI18n) *GroupUpdateOne {
+	_u.mutation.SetI18n(v)
+	return _u
+}
+
 // SetRateMultiplier sets the "rate_multiplier" field.
 func (_u *GroupUpdateOne) SetRateMultiplier(v float64) *GroupUpdateOne {
 	_u.mutation.ResetRateMultiplier()
@@ -2485,6 +2424,34 @@ func (_u *GroupUpdateOne) SetNillableRateMultiplier(v *float64) *GroupUpdateOne 
 // AddRateMultiplier adds value to the "rate_multiplier" field.
 func (_u *GroupUpdateOne) AddRateMultiplier(v float64) *GroupUpdateOne {
 	_u.mutation.AddRateMultiplier(v)
+	return _u
+}
+
+// SetFingerprintMonitor sets the "fingerprint_monitor" field.
+func (_u *GroupUpdateOne) SetFingerprintMonitor(v domain.FingerprintMonitor) *GroupUpdateOne {
+	_u.mutation.SetFingerprintMonitor(v)
+	return _u
+}
+
+// SetNillableFingerprintMonitor sets the "fingerprint_monitor" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableFingerprintMonitor(v *domain.FingerprintMonitor) *GroupUpdateOne {
+	if v != nil {
+		_u.SetFingerprintMonitor(*v)
+	}
+	return _u
+}
+
+// SetIPRotation sets the "ip_rotation" field.
+func (_u *GroupUpdateOne) SetIPRotation(v domain.GroupIPRotation) *GroupUpdateOne {
+	_u.mutation.SetIPRotation(v)
+	return _u
+}
+
+// SetNillableIPRotation sets the "ip_rotation" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableIPRotation(v *domain.GroupIPRotation) *GroupUpdateOne {
+	if v != nil {
+		_u.SetIPRotation(*v)
+	}
 	return _u
 }
 
@@ -2561,118 +2528,6 @@ func (_u *GroupUpdateOne) SetIsExclusive(v bool) *GroupUpdateOne {
 func (_u *GroupUpdateOne) SetNillableIsExclusive(v *bool) *GroupUpdateOne {
 	if v != nil {
 		_u.SetIsExclusive(*v)
-	}
-	return _u
-}
-
-// SetBurstModeEnabled sets the "burst_mode_enabled" field.
-func (_u *GroupUpdateOne) SetBurstModeEnabled(v bool) *GroupUpdateOne {
-	_u.mutation.SetBurstModeEnabled(v)
-	return _u
-}
-
-// SetNillableBurstModeEnabled sets the "burst_mode_enabled" field if the given value is not nil.
-func (_u *GroupUpdateOne) SetNillableBurstModeEnabled(v *bool) *GroupUpdateOne {
-	if v != nil {
-		_u.SetBurstModeEnabled(*v)
-	}
-	return _u
-}
-
-// SetBurstModeThresholdPercent sets the "burst_mode_threshold_percent" field.
-func (_u *GroupUpdateOne) SetBurstModeThresholdPercent(v int) *GroupUpdateOne {
-	_u.mutation.ResetBurstModeThresholdPercent()
-	_u.mutation.SetBurstModeThresholdPercent(v)
-	return _u
-}
-
-// SetNillableBurstModeThresholdPercent sets the "burst_mode_threshold_percent" field if the given value is not nil.
-func (_u *GroupUpdateOne) SetNillableBurstModeThresholdPercent(v *int) *GroupUpdateOne {
-	if v != nil {
-		_u.SetBurstModeThresholdPercent(*v)
-	}
-	return _u
-}
-
-// AddBurstModeThresholdPercent adds value to the "burst_mode_threshold_percent" field.
-func (_u *GroupUpdateOne) AddBurstModeThresholdPercent(v int) *GroupUpdateOne {
-	_u.mutation.AddBurstModeThresholdPercent(v)
-	return _u
-}
-
-// SetBurstMode429RetryCount sets the "burst_mode_429_retry_count" field.
-func (_u *GroupUpdateOne) SetBurstMode429RetryCount(v int) *GroupUpdateOne {
-	_u.mutation.ResetBurstMode429RetryCount()
-	_u.mutation.SetBurstMode429RetryCount(v)
-	return _u
-}
-
-// SetNillableBurstMode429RetryCount sets the "burst_mode_429_retry_count" field if the given value is not nil.
-func (_u *GroupUpdateOne) SetNillableBurstMode429RetryCount(v *int) *GroupUpdateOne {
-	if v != nil {
-		_u.SetBurstMode429RetryCount(*v)
-	}
-	return _u
-}
-
-// AddBurstMode429RetryCount adds value to the "burst_mode_429_retry_count" field.
-func (_u *GroupUpdateOne) AddBurstMode429RetryCount(v int) *GroupUpdateOne {
-	_u.mutation.AddBurstMode429RetryCount(v)
-	return _u
-}
-
-// SetBurstModeHighUsageEnabled sets the "burst_mode_high_usage_enabled" field.
-func (_u *GroupUpdateOne) SetBurstModeHighUsageEnabled(v bool) *GroupUpdateOne {
-	_u.mutation.SetBurstModeHighUsageEnabled(v)
-	return _u
-}
-
-// SetNillableBurstModeHighUsageEnabled sets the "burst_mode_high_usage_enabled" field if the given value is not nil.
-func (_u *GroupUpdateOne) SetNillableBurstModeHighUsageEnabled(v *bool) *GroupUpdateOne {
-	if v != nil {
-		_u.SetBurstModeHighUsageEnabled(*v)
-	}
-	return _u
-}
-
-// SetSecurityPolicyEnabled sets the "security_policy_enabled" field.
-func (_u *GroupUpdateOne) SetSecurityPolicyEnabled(v bool) *GroupUpdateOne {
-	_u.mutation.SetSecurityPolicyEnabled(v)
-	return _u
-}
-
-// SetNillableSecurityPolicyEnabled sets the "security_policy_enabled" field if the given value is not nil.
-func (_u *GroupUpdateOne) SetNillableSecurityPolicyEnabled(v *bool) *GroupUpdateOne {
-	if v != nil {
-		_u.SetSecurityPolicyEnabled(*v)
-	}
-	return _u
-}
-
-// SetSecurityPolicyMode sets the "security_policy_mode" field.
-func (_u *GroupUpdateOne) SetSecurityPolicyMode(v string) *GroupUpdateOne {
-	_u.mutation.SetSecurityPolicyMode(v)
-	return _u
-}
-
-// SetNillableSecurityPolicyMode sets the "security_policy_mode" field if the given value is not nil.
-func (_u *GroupUpdateOne) SetNillableSecurityPolicyMode(v *string) *GroupUpdateOne {
-	if v != nil {
-		_u.SetSecurityPolicyMode(*v)
-	}
-	return _u
-}
-
-// SetSecurityPolicyEmailEnabled sets the "security_policy_email_enabled" field.
-func (_u *GroupUpdateOne) SetSecurityPolicyEmailEnabled(v bool) *GroupUpdateOne {
-	_u.mutation.SetSecurityPolicyEmailEnabled(v)
-	return _u
-}
-
-// SetNillableSecurityPolicyEmailEnabled sets the "security_policy_email_enabled" field if the given value is not nil.
-func (_u *GroupUpdateOne) SetNillableSecurityPolicyEmailEnabled(v *bool) *GroupUpdateOne {
-	if v != nil {
-		_u.SetSecurityPolicyEmailEnabled(*v)
 	}
 	return _u
 }
@@ -2845,6 +2700,20 @@ func (_u *GroupUpdateOne) SetAllowBatchImageGeneration(v bool) *GroupUpdateOne {
 func (_u *GroupUpdateOne) SetNillableAllowBatchImageGeneration(v *bool) *GroupUpdateOne {
 	if v != nil {
 		_u.SetAllowBatchImageGeneration(*v)
+	}
+	return _u
+}
+
+// SetImageCountBilling sets the "image_count_billing" field.
+func (_u *GroupUpdateOne) SetImageCountBilling(v bool) *GroupUpdateOne {
+	_u.mutation.SetImageCountBilling(v)
+	return _u
+}
+
+// SetNillableImageCountBilling sets the "image_count_billing" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableImageCountBilling(v *bool) *GroupUpdateOne {
+	if v != nil {
+		_u.SetImageCountBilling(*v)
 	}
 	return _u
 }
@@ -3583,20 +3452,6 @@ func (_u *GroupUpdateOne) SetNillableCodexModelsManifestConfig(v *domain.GroupCo
 	return _u
 }
 
-// SetAntiDegradePreset sets the "anti_degrade_preset" field.
-func (_u *GroupUpdateOne) SetAntiDegradePreset(v string) *GroupUpdateOne {
-	_u.mutation.SetAntiDegradePreset(v)
-	return _u
-}
-
-// SetNillableAntiDegradePreset sets the "anti_degrade_preset" field if the given value is not nil.
-func (_u *GroupUpdateOne) SetNillableAntiDegradePreset(v *string) *GroupUpdateOne {
-	if v != nil {
-		_u.SetAntiDegradePreset(*v)
-	}
-	return _u
-}
-
 // SetRpmLimit sets the "rpm_limit" field.
 func (_u *GroupUpdateOne) SetRpmLimit(v int) *GroupUpdateOne {
 	_u.mutation.ResetRpmLimit()
@@ -3655,6 +3510,41 @@ func (_u *GroupUpdateOne) SetReasoningEffortMappings(v []domain.ReasoningEffortM
 // AppendReasoningEffortMappings appends value to the "reasoning_effort_mappings" field.
 func (_u *GroupUpdateOne) AppendReasoningEffortMappings(v []domain.ReasoningEffortMapping) *GroupUpdateOne {
 	_u.mutation.AppendReasoningEffortMappings(v)
+	return _u
+}
+
+// SetRefundConcurrencyEnabled sets the "refund_concurrency_enabled" field.
+func (_u *GroupUpdateOne) SetRefundConcurrencyEnabled(v bool) *GroupUpdateOne {
+	_u.mutation.SetRefundConcurrencyEnabled(v)
+	return _u
+}
+
+// SetNillableRefundConcurrencyEnabled sets the "refund_concurrency_enabled" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableRefundConcurrencyEnabled(v *bool) *GroupUpdateOne {
+	if v != nil {
+		_u.SetRefundConcurrencyEnabled(*v)
+	}
+	return _u
+}
+
+// SetRefundConcurrencyNewRequestPercent sets the "refund_concurrency_new_request_percent" field.
+func (_u *GroupUpdateOne) SetRefundConcurrencyNewRequestPercent(v int) *GroupUpdateOne {
+	_u.mutation.ResetRefundConcurrencyNewRequestPercent()
+	_u.mutation.SetRefundConcurrencyNewRequestPercent(v)
+	return _u
+}
+
+// SetNillableRefundConcurrencyNewRequestPercent sets the "refund_concurrency_new_request_percent" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableRefundConcurrencyNewRequestPercent(v *int) *GroupUpdateOne {
+	if v != nil {
+		_u.SetRefundConcurrencyNewRequestPercent(*v)
+	}
+	return _u
+}
+
+// AddRefundConcurrencyNewRequestPercent adds value to the "refund_concurrency_new_request_percent" field.
+func (_u *GroupUpdateOne) AddRefundConcurrencyNewRequestPercent(v int) *GroupUpdateOne {
+	_u.mutation.AddRefundConcurrencyNewRequestPercent(v)
 	return _u
 }
 
@@ -4007,21 +3897,6 @@ func (_u *GroupUpdateOne) check() error {
 			return &ValidationError{Name: "peak_end", err: fmt.Errorf(`ent: validator failed for field "Group.peak_end": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.BurstModeThresholdPercent(); ok {
-		if err := group.BurstModeThresholdPercentValidator(v); err != nil {
-			return &ValidationError{Name: "burst_mode_threshold_percent", err: fmt.Errorf(`ent: validator failed for field "Group.burst_mode_threshold_percent": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.BurstMode429RetryCount(); ok {
-		if err := group.BurstMode429RetryCountValidator(v); err != nil {
-			return &ValidationError{Name: "burst_mode_429_retry_count", err: fmt.Errorf(`ent: validator failed for field "Group.burst_mode_429_retry_count": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.SecurityPolicyMode(); ok {
-		if err := group.SecurityPolicyModeValidator(v); err != nil {
-			return &ValidationError{Name: "security_policy_mode", err: fmt.Errorf(`ent: validator failed for field "Group.security_policy_mode": %w`, err)}
-		}
-	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := group.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Group.status": %w`, err)}
@@ -4062,11 +3937,6 @@ func (_u *GroupUpdateOne) check() error {
 			return &ValidationError{Name: "default_mapped_model", err: fmt.Errorf(`ent: validator failed for field "Group.default_mapped_model": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.AntiDegradePreset(); ok {
-		if err := group.AntiDegradePresetValidator(v); err != nil {
-			return &ValidationError{Name: "anti_degrade_preset", err: fmt.Errorf(`ent: validator failed for field "Group.anti_degrade_preset": %w`, err)}
-		}
-	}
 	if v, ok := _u.mutation.MaxReasoningEffort(); ok {
 		if err := group.MaxReasoningEffortValidator(v); err != nil {
 			return &ValidationError{Name: "max_reasoning_effort", err: fmt.Errorf(`ent: validator failed for field "Group.max_reasoning_effort": %w`, err)}
@@ -4075,6 +3945,11 @@ func (_u *GroupUpdateOne) check() error {
 	if v, ok := _u.mutation.MaxReasoningEffortOverLimit(); ok {
 		if err := group.MaxReasoningEffortOverLimitValidator(v); err != nil {
 			return &ValidationError{Name: "max_reasoning_effort_over_limit", err: fmt.Errorf(`ent: validator failed for field "Group.max_reasoning_effort_over_limit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.RefundConcurrencyNewRequestPercent(); ok {
+		if err := group.RefundConcurrencyNewRequestPercentValidator(v); err != nil {
+			return &ValidationError{Name: "refund_concurrency_new_request_percent", err: fmt.Errorf(`ent: validator failed for field "Group.refund_concurrency_new_request_percent": %w`, err)}
 		}
 	}
 	return nil
@@ -4127,11 +4002,20 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	if _u.mutation.DescriptionCleared() {
 		_spec.ClearField(group.FieldDescription, field.TypeString)
 	}
+	if value, ok := _u.mutation.I18n(); ok {
+		_spec.SetField(group.FieldI18n, field.TypeJSON, value)
+	}
 	if value, ok := _u.mutation.RateMultiplier(); ok {
 		_spec.SetField(group.FieldRateMultiplier, field.TypeFloat64, value)
 	}
 	if value, ok := _u.mutation.AddedRateMultiplier(); ok {
 		_spec.AddField(group.FieldRateMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.FingerprintMonitor(); ok {
+		_spec.SetField(group.FieldFingerprintMonitor, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.IPRotation(); ok {
+		_spec.SetField(group.FieldIPRotation, field.TypeJSON, value)
 	}
 	if value, ok := _u.mutation.PeakRateEnabled(); ok {
 		_spec.SetField(group.FieldPeakRateEnabled, field.TypeBool, value)
@@ -4150,33 +4034,6 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.IsExclusive(); ok {
 		_spec.SetField(group.FieldIsExclusive, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.BurstModeEnabled(); ok {
-		_spec.SetField(group.FieldBurstModeEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.BurstModeThresholdPercent(); ok {
-		_spec.SetField(group.FieldBurstModeThresholdPercent, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.AddedBurstModeThresholdPercent(); ok {
-		_spec.AddField(group.FieldBurstModeThresholdPercent, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.BurstMode429RetryCount(); ok {
-		_spec.SetField(group.FieldBurstMode429RetryCount, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.AddedBurstMode429RetryCount(); ok {
-		_spec.AddField(group.FieldBurstMode429RetryCount, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.BurstModeHighUsageEnabled(); ok {
-		_spec.SetField(group.FieldBurstModeHighUsageEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.SecurityPolicyEnabled(); ok {
-		_spec.SetField(group.FieldSecurityPolicyEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.SecurityPolicyMode(); ok {
-		_spec.SetField(group.FieldSecurityPolicyMode, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.SecurityPolicyEmailEnabled(); ok {
-		_spec.SetField(group.FieldSecurityPolicyEmailEnabled, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(group.FieldStatus, field.TypeString, value)
@@ -4228,6 +4085,9 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.AllowBatchImageGeneration(); ok {
 		_spec.SetField(group.FieldAllowBatchImageGeneration, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ImageCountBilling(); ok {
+		_spec.SetField(group.FieldImageCountBilling, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.ImageRateIndependent(); ok {
 		_spec.SetField(group.FieldImageRateIndependent, field.TypeBool, value)
@@ -4455,9 +4315,6 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	if value, ok := _u.mutation.CodexModelsManifestConfig(); ok {
 		_spec.SetField(group.FieldCodexModelsManifestConfig, field.TypeJSON, value)
 	}
-	if value, ok := _u.mutation.AntiDegradePreset(); ok {
-		_spec.SetField(group.FieldAntiDegradePreset, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.RpmLimit(); ok {
 		_spec.SetField(group.FieldRpmLimit, field.TypeInt, value)
 	}
@@ -4477,6 +4334,15 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, group.FieldReasoningEffortMappings, value)
 		})
+	}
+	if value, ok := _u.mutation.RefundConcurrencyEnabled(); ok {
+		_spec.SetField(group.FieldRefundConcurrencyEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.RefundConcurrencyNewRequestPercent(); ok {
+		_spec.SetField(group.FieldRefundConcurrencyNewRequestPercent, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedRefundConcurrencyNewRequestPercent(); ok {
+		_spec.AddField(group.FieldRefundConcurrencyNewRequestPercent, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.ProfitControlEnabled(); ok {
 		_spec.SetField(group.FieldProfitControlEnabled, field.TypeBool, value)

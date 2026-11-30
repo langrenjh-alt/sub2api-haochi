@@ -265,6 +265,20 @@ func (_c *AccountCreate) SetNillableAutoPauseOnExpired(v *bool) *AccountCreate {
 	return _c
 }
 
+// SetFingerprintHoldCount sets the "fingerprint_hold_count" field.
+func (_c *AccountCreate) SetFingerprintHoldCount(v int) *AccountCreate {
+	_c.mutation.SetFingerprintHoldCount(v)
+	return _c
+}
+
+// SetNillableFingerprintHoldCount sets the "fingerprint_hold_count" field if the given value is not nil.
+func (_c *AccountCreate) SetNillableFingerprintHoldCount(v *int) *AccountCreate {
+	if v != nil {
+		_c.SetFingerprintHoldCount(*v)
+	}
+	return _c
+}
+
 // SetSchedulable sets the "schedulable" field.
 func (_c *AccountCreate) SetSchedulable(v bool) *AccountCreate {
 	_c.mutation.SetSchedulable(v)
@@ -573,6 +587,10 @@ func (_c *AccountCreate) defaults() error {
 		v := account.DefaultAutoPauseOnExpired
 		_c.mutation.SetAutoPauseOnExpired(v)
 	}
+	if _, ok := _c.mutation.FingerprintHoldCount(); !ok {
+		v := account.DefaultFingerprintHoldCount
+		_c.mutation.SetFingerprintHoldCount(v)
+	}
 	if _, ok := _c.mutation.Schedulable(); !ok {
 		v := account.DefaultSchedulable
 		_c.mutation.SetSchedulable(v)
@@ -641,6 +659,14 @@ func (_c *AccountCreate) check() error {
 	}
 	if _, ok := _c.mutation.AutoPauseOnExpired(); !ok {
 		return &ValidationError{Name: "auto_pause_on_expired", err: errors.New(`ent: missing required field "Account.auto_pause_on_expired"`)}
+	}
+	if _, ok := _c.mutation.FingerprintHoldCount(); !ok {
+		return &ValidationError{Name: "fingerprint_hold_count", err: errors.New(`ent: missing required field "Account.fingerprint_hold_count"`)}
+	}
+	if v, ok := _c.mutation.FingerprintHoldCount(); ok {
+		if err := account.FingerprintHoldCountValidator(v); err != nil {
+			return &ValidationError{Name: "fingerprint_hold_count", err: fmt.Errorf(`ent: validator failed for field "Account.fingerprint_hold_count": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.Schedulable(); !ok {
 		return &ValidationError{Name: "schedulable", err: errors.New(`ent: missing required field "Account.schedulable"`)}
@@ -760,6 +786,10 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.AutoPauseOnExpired(); ok {
 		_spec.SetField(account.FieldAutoPauseOnExpired, field.TypeBool, value)
 		_node.AutoPauseOnExpired = value
+	}
+	if value, ok := _c.mutation.FingerprintHoldCount(); ok {
+		_spec.SetField(account.FieldFingerprintHoldCount, field.TypeInt, value)
+		_node.FingerprintHoldCount = value
 	}
 	if value, ok := _c.mutation.Schedulable(); ok {
 		_spec.SetField(account.FieldSchedulable, field.TypeBool, value)
@@ -1242,6 +1272,24 @@ func (u *AccountUpsert) SetAutoPauseOnExpired(v bool) *AccountUpsert {
 // UpdateAutoPauseOnExpired sets the "auto_pause_on_expired" field to the value that was provided on create.
 func (u *AccountUpsert) UpdateAutoPauseOnExpired() *AccountUpsert {
 	u.SetExcluded(account.FieldAutoPauseOnExpired)
+	return u
+}
+
+// SetFingerprintHoldCount sets the "fingerprint_hold_count" field.
+func (u *AccountUpsert) SetFingerprintHoldCount(v int) *AccountUpsert {
+	u.Set(account.FieldFingerprintHoldCount, v)
+	return u
+}
+
+// UpdateFingerprintHoldCount sets the "fingerprint_hold_count" field to the value that was provided on create.
+func (u *AccountUpsert) UpdateFingerprintHoldCount() *AccountUpsert {
+	u.SetExcluded(account.FieldFingerprintHoldCount)
+	return u
+}
+
+// AddFingerprintHoldCount adds v to the "fingerprint_hold_count" field.
+func (u *AccountUpsert) AddFingerprintHoldCount(v int) *AccountUpsert {
+	u.Add(account.FieldFingerprintHoldCount, v)
 	return u
 }
 
@@ -1830,6 +1878,27 @@ func (u *AccountUpsertOne) SetAutoPauseOnExpired(v bool) *AccountUpsertOne {
 func (u *AccountUpsertOne) UpdateAutoPauseOnExpired() *AccountUpsertOne {
 	return u.Update(func(s *AccountUpsert) {
 		s.UpdateAutoPauseOnExpired()
+	})
+}
+
+// SetFingerprintHoldCount sets the "fingerprint_hold_count" field.
+func (u *AccountUpsertOne) SetFingerprintHoldCount(v int) *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetFingerprintHoldCount(v)
+	})
+}
+
+// AddFingerprintHoldCount adds v to the "fingerprint_hold_count" field.
+func (u *AccountUpsertOne) AddFingerprintHoldCount(v int) *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.AddFingerprintHoldCount(v)
+	})
+}
+
+// UpdateFingerprintHoldCount sets the "fingerprint_hold_count" field to the value that was provided on create.
+func (u *AccountUpsertOne) UpdateFingerprintHoldCount() *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateFingerprintHoldCount()
 	})
 }
 
@@ -2615,6 +2684,27 @@ func (u *AccountUpsertBulk) SetAutoPauseOnExpired(v bool) *AccountUpsertBulk {
 func (u *AccountUpsertBulk) UpdateAutoPauseOnExpired() *AccountUpsertBulk {
 	return u.Update(func(s *AccountUpsert) {
 		s.UpdateAutoPauseOnExpired()
+	})
+}
+
+// SetFingerprintHoldCount sets the "fingerprint_hold_count" field.
+func (u *AccountUpsertBulk) SetFingerprintHoldCount(v int) *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetFingerprintHoldCount(v)
+	})
+}
+
+// AddFingerprintHoldCount adds v to the "fingerprint_hold_count" field.
+func (u *AccountUpsertBulk) AddFingerprintHoldCount(v int) *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.AddFingerprintHoldCount(v)
+	})
+}
+
+// UpdateFingerprintHoldCount sets the "fingerprint_hold_count" field to the value that was provided on create.
+func (u *AccountUpsertBulk) UpdateFingerprintHoldCount() *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateFingerprintHoldCount()
 	})
 }
 

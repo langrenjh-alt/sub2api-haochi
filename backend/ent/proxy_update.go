@@ -55,6 +55,48 @@ func (_u *ProxyUpdate) ClearDeletedAt() *ProxyUpdate {
 	return _u
 }
 
+// SetKind sets the "kind" field.
+func (_u *ProxyUpdate) SetKind(v string) *ProxyUpdate {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *ProxyUpdate) SetNillableKind(v *string) *ProxyUpdate {
+	if v != nil {
+		_u.SetKind(*v)
+	}
+	return _u
+}
+
+// SetLocalIpv6Address sets the "local_ipv6_address" field.
+func (_u *ProxyUpdate) SetLocalIpv6Address(v string) *ProxyUpdate {
+	_u.mutation.SetLocalIpv6Address(v)
+	return _u
+}
+
+// SetNillableLocalIpv6Address sets the "local_ipv6_address" field if the given value is not nil.
+func (_u *ProxyUpdate) SetNillableLocalIpv6Address(v *string) *ProxyUpdate {
+	if v != nil {
+		_u.SetLocalIpv6Address(*v)
+	}
+	return _u
+}
+
+// SetLocalIpv6ID sets the "local_ipv6_id" field.
+func (_u *ProxyUpdate) SetLocalIpv6ID(v string) *ProxyUpdate {
+	_u.mutation.SetLocalIpv6ID(v)
+	return _u
+}
+
+// SetNillableLocalIpv6ID sets the "local_ipv6_id" field if the given value is not nil.
+func (_u *ProxyUpdate) SetNillableLocalIpv6ID(v *string) *ProxyUpdate {
+	if v != nil {
+		_u.SetLocalIpv6ID(*v)
+	}
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *ProxyUpdate) SetName(v string) *ProxyUpdate {
 	_u.mutation.SetName(v)
@@ -379,6 +421,21 @@ func (_u *ProxyUpdate) defaults() error {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *ProxyUpdate) check() error {
+	if v, ok := _u.mutation.Kind(); ok {
+		if err := proxy.KindValidator(v); err != nil {
+			return &ValidationError{Name: "kind", err: fmt.Errorf(`ent: validator failed for field "Proxy.kind": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.LocalIpv6Address(); ok {
+		if err := proxy.LocalIpv6AddressValidator(v); err != nil {
+			return &ValidationError{Name: "local_ipv6_address", err: fmt.Errorf(`ent: validator failed for field "Proxy.local_ipv6_address": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.LocalIpv6ID(); ok {
+		if err := proxy.LocalIpv6IDValidator(v); err != nil {
+			return &ValidationError{Name: "local_ipv6_id", err: fmt.Errorf(`ent: validator failed for field "Proxy.local_ipv6_id": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Name(); ok {
 		if err := proxy.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "Proxy.name": %w`, err)}
@@ -437,6 +494,15 @@ func (_u *ProxyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(proxy.FieldDeletedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(proxy.FieldKind, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LocalIpv6Address(); ok {
+		_spec.SetField(proxy.FieldLocalIpv6Address, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LocalIpv6ID(); ok {
+		_spec.SetField(proxy.FieldLocalIpv6ID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(proxy.FieldName, field.TypeString, value)
@@ -645,6 +711,48 @@ func (_u *ProxyUpdateOne) SetNillableDeletedAt(v *time.Time) *ProxyUpdateOne {
 // ClearDeletedAt clears the value of the "deleted_at" field.
 func (_u *ProxyUpdateOne) ClearDeletedAt() *ProxyUpdateOne {
 	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
+// SetKind sets the "kind" field.
+func (_u *ProxyUpdateOne) SetKind(v string) *ProxyUpdateOne {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *ProxyUpdateOne) SetNillableKind(v *string) *ProxyUpdateOne {
+	if v != nil {
+		_u.SetKind(*v)
+	}
+	return _u
+}
+
+// SetLocalIpv6Address sets the "local_ipv6_address" field.
+func (_u *ProxyUpdateOne) SetLocalIpv6Address(v string) *ProxyUpdateOne {
+	_u.mutation.SetLocalIpv6Address(v)
+	return _u
+}
+
+// SetNillableLocalIpv6Address sets the "local_ipv6_address" field if the given value is not nil.
+func (_u *ProxyUpdateOne) SetNillableLocalIpv6Address(v *string) *ProxyUpdateOne {
+	if v != nil {
+		_u.SetLocalIpv6Address(*v)
+	}
+	return _u
+}
+
+// SetLocalIpv6ID sets the "local_ipv6_id" field.
+func (_u *ProxyUpdateOne) SetLocalIpv6ID(v string) *ProxyUpdateOne {
+	_u.mutation.SetLocalIpv6ID(v)
+	return _u
+}
+
+// SetNillableLocalIpv6ID sets the "local_ipv6_id" field if the given value is not nil.
+func (_u *ProxyUpdateOne) SetNillableLocalIpv6ID(v *string) *ProxyUpdateOne {
+	if v != nil {
+		_u.SetLocalIpv6ID(*v)
+	}
 	return _u
 }
 
@@ -985,6 +1093,21 @@ func (_u *ProxyUpdateOne) defaults() error {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *ProxyUpdateOne) check() error {
+	if v, ok := _u.mutation.Kind(); ok {
+		if err := proxy.KindValidator(v); err != nil {
+			return &ValidationError{Name: "kind", err: fmt.Errorf(`ent: validator failed for field "Proxy.kind": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.LocalIpv6Address(); ok {
+		if err := proxy.LocalIpv6AddressValidator(v); err != nil {
+			return &ValidationError{Name: "local_ipv6_address", err: fmt.Errorf(`ent: validator failed for field "Proxy.local_ipv6_address": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.LocalIpv6ID(); ok {
+		if err := proxy.LocalIpv6IDValidator(v); err != nil {
+			return &ValidationError{Name: "local_ipv6_id", err: fmt.Errorf(`ent: validator failed for field "Proxy.local_ipv6_id": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Name(); ok {
 		if err := proxy.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "Proxy.name": %w`, err)}
@@ -1060,6 +1183,15 @@ func (_u *ProxyUpdateOne) sqlSave(ctx context.Context) (_node *Proxy, err error)
 	}
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(proxy.FieldDeletedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(proxy.FieldKind, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LocalIpv6Address(); ok {
+		_spec.SetField(proxy.FieldLocalIpv6Address, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LocalIpv6ID(); ok {
+		_spec.SetField(proxy.FieldLocalIpv6ID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(proxy.FieldName, field.TypeString, value)

@@ -7,11 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"strconv"
 	"strings"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/group"
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -91,6 +91,13 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 	if groupIn == nil {
 		return errors.New("group is nil")
 	}
+	// Some non-admin creators build a Group directly rather than through CreateGroupInput.
+	if groupIn.IPRotation == (domain.GroupIPRotation{}) {
+		groupIn.IPRotation = domain.DefaultGroupIPRotation()
+	}
+	if groupIn.FingerprintMonitor.Models == nil && groupIn.FingerprintMonitor.IntervalMinutes == 0 && !groupIn.FingerprintMonitor.Enabled {
+		groupIn.FingerprintMonitor = domain.DefaultFingerprintMonitor()
+	}
 	modelPricing, err := json.Marshal(groupIn.ModelPricing)
 	if err != nil {
 		return fmt.Errorf("marshal group model pricing: %w", err)
@@ -102,13 +109,6 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetRateMultiplier(groupIn.RateMultiplier).
 		SetSortOrder(groupIn.SortOrder).
 		SetIsExclusive(groupIn.IsExclusive).
-		SetBurstModeEnabled(groupIn.BurstModeEnabled).
-		SetBurstModeThresholdPercent(groupIn.BurstModeThresholdPercent).
-		SetBurstMode429RetryCount(groupIn.BurstMode429RetryCount).
-		SetBurstModeHighUsageEnabled(groupIn.BurstModeHighUsageEnabled).
-		SetSecurityPolicyEnabled(groupIn.SecurityPolicyEnabled).
-		SetSecurityPolicyMode(service.NormalizeSecurityPolicyMode(groupIn.SecurityPolicyMode)).
-		SetSecurityPolicyEmailEnabled(groupIn.SecurityPolicyEmailEnabled).
 		SetStatus(groupIn.Status).
 		SetSubscriptionType(groupIn.SubscriptionType).
 		SetNillableDailyLimitUsd(groupIn.DailyLimitUSD).
@@ -116,6 +116,7 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetNillableMonthlyLimitUsd(groupIn.MonthlyLimitUSD).
 		SetAllowImageGeneration(groupIn.AllowImageGeneration).
 		SetAllowBatchImageGeneration(groupIn.AllowBatchImageGeneration).
+		SetImageCountBilling(groupIn.ImageCountBilling).
 		SetImageRateIndependent(groupIn.ImageRateIndependent).
 		SetImageRateMultiplier(groupIn.ImageRateMultiplier).
 		SetNillableImagePrice1k(groupIn.ImagePrice1K).
@@ -152,7 +153,6 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetMessagesDispatchModelConfig(groupIn.MessagesDispatchModelConfig).
 		SetModelAllowlist(service.DomainGroupModelAllowlist(groupIn.ModelAllowlist)).
 		SetCodexModelsManifestConfig(groupIn.CodexModelsManifestConfig).
-		SetAntiDegradePreset(groupIn.AntiDegradePreset).
 		SetRpmLimit(groupIn.RPMLimit).
 		SetMaxReasoningEffort(groupIn.MaxReasoningEffort).
 		SetMaxReasoningEffortOverLimit(groupIn.MaxReasoningEffortOverLimit).
@@ -161,6 +161,10 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetPeakStart(groupIn.PeakStart).
 		SetPeakEnd(groupIn.PeakEnd).
 		SetPeakRateMultiplier(groupIn.PeakRateMultiplier).
+		SetFingerprintMonitor(groupIn.FingerprintMonitor).
+		SetIPRotation(groupIn.IPRotation).
+		SetRefundConcurrencyEnabled(groupIn.RefundConcurrencyEnabled).
+		SetRefundConcurrencyNewRequestPercent(groupIn.RefundConcurrencyPercent()).
 		SetProfitControlEnabled(groupIn.ProfitControlEnabled).
 		SetProfitMinMargin(groupIn.ProfitMinMargin).
 		SetProfitSafetyBuffer(groupIn.ProfitSafetyBuffer)
@@ -175,6 +179,10 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 
 	// 设置支持的模型系列（始终设置，空数组表示不限制）
 	builder = builder.SetSupportedModelScopes(groupIn.SupportedModelScopes)
+
+	if groupIn.I18n != nil {
+		builder = builder.SetI18n(groupIn.I18n)
+	}
 
 	created, err := builder.Save(ctx)
 	if err != nil {
@@ -287,6 +295,13 @@ func (r *groupRepository) GetByIDLite(ctx context.Context, id int64) (*service.G
 }
 
 func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) error {
+	// Some non-admin creators build a Group directly rather than through CreateGroupInput.
+	if groupIn.IPRotation == (domain.GroupIPRotation{}) {
+		groupIn.IPRotation = domain.DefaultGroupIPRotation()
+	}
+	if groupIn.FingerprintMonitor.Models == nil && groupIn.FingerprintMonitor.IntervalMinutes == 0 && !groupIn.FingerprintMonitor.Enabled {
+		groupIn.FingerprintMonitor = domain.DefaultFingerprintMonitor()
+	}
 	modelPricing, err := json.Marshal(groupIn.ModelPricing)
 	if err != nil {
 		return fmt.Errorf("marshal group model pricing: %w", err)
@@ -297,13 +312,6 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetPlatform(groupIn.Platform).
 		SetRateMultiplier(groupIn.RateMultiplier).
 		SetIsExclusive(groupIn.IsExclusive).
-		SetBurstModeEnabled(groupIn.BurstModeEnabled).
-		SetBurstModeThresholdPercent(groupIn.BurstModeThresholdPercent).
-		SetBurstMode429RetryCount(groupIn.BurstMode429RetryCount).
-		SetBurstModeHighUsageEnabled(groupIn.BurstModeHighUsageEnabled).
-		SetSecurityPolicyEnabled(groupIn.SecurityPolicyEnabled).
-		SetSecurityPolicyMode(service.NormalizeSecurityPolicyMode(groupIn.SecurityPolicyMode)).
-		SetSecurityPolicyEmailEnabled(groupIn.SecurityPolicyEmailEnabled).
 		SetStatus(groupIn.Status).
 		SetSubscriptionType(groupIn.SubscriptionType).
 		SetNillableDailyLimitUsd(groupIn.DailyLimitUSD).
@@ -311,6 +319,7 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetNillableMonthlyLimitUsd(groupIn.MonthlyLimitUSD).
 		SetAllowImageGeneration(groupIn.AllowImageGeneration).
 		SetAllowBatchImageGeneration(groupIn.AllowBatchImageGeneration).
+		SetImageCountBilling(groupIn.ImageCountBilling).
 		SetImageRateIndependent(groupIn.ImageRateIndependent).
 		SetImageRateMultiplier(groupIn.ImageRateMultiplier).
 		SetNillableImagePrice1k(groupIn.ImagePrice1K).
@@ -340,7 +349,6 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetMessagesDispatchModelConfig(groupIn.MessagesDispatchModelConfig).
 		SetModelAllowlist(service.DomainGroupModelAllowlist(groupIn.ModelAllowlist)).
 		SetCodexModelsManifestConfig(groupIn.CodexModelsManifestConfig).
-		SetAntiDegradePreset(groupIn.AntiDegradePreset).
 		SetRpmLimit(groupIn.RPMLimit).
 		SetMaxReasoningEffort(groupIn.MaxReasoningEffort).
 		SetMaxReasoningEffortOverLimit(groupIn.MaxReasoningEffortOverLimit).
@@ -349,6 +357,10 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetPeakStart(groupIn.PeakStart).
 		SetPeakEnd(groupIn.PeakEnd).
 		SetPeakRateMultiplier(groupIn.PeakRateMultiplier).
+		SetFingerprintMonitor(groupIn.FingerprintMonitor).
+		SetIPRotation(groupIn.IPRotation).
+		SetRefundConcurrencyEnabled(groupIn.RefundConcurrencyEnabled).
+		SetRefundConcurrencyNewRequestPercent(groupIn.RefundConcurrencyPercent()).
 		SetProfitControlEnabled(groupIn.ProfitControlEnabled).
 		SetProfitMinMargin(groupIn.ProfitMinMargin).
 		SetProfitSafetyBuffer(groupIn.ProfitSafetyBuffer)
@@ -447,6 +459,12 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 
 	// 处理 SupportedModelScopes（始终设置，空数组表示不限制）
 	builder = builder.SetSupportedModelScopes(groupIn.SupportedModelScopes)
+
+	i18n := groupIn.I18n
+	if i18n == nil {
+		i18n = service.GroupI18n{}
+	}
+	builder = builder.SetI18n(i18n)
 
 	updated, err := builder.Save(ctx)
 	if err != nil {
@@ -869,64 +887,6 @@ func (r *groupRepository) DeleteCascade(ctx context.Context, id int64) ([]int64,
 	return r.deleteCascade(ctx, id, false)
 }
 
-// ListAntiDegradePresetCandidates 见 service.GroupRepository 的接口注释。
-// 用一条 JOIN 查出候选，避免按账号逐个回源（大分组有 7000+ 成员）。
-func (r *groupRepository) ListAntiDegradePresetCandidates(ctx context.Context, groupID int64, preset string) ([]int64, error) {
-	if groupID <= 0 {
-		return nil, nil
-	}
-
-	var (
-		query string
-		args  []any
-	)
-	if strings.TrimSpace(preset) != "" {
-		// 应用方向：相同 mode 的禁用标记也需要重启；排除不适用账号，避免耗尽每轮额度。
-		query = `
-SELECT a.id
-FROM accounts a
-JOIN account_groups ag ON ag.account_id = a.id
-WHERE ag.group_id = $1
-  AND a.deleted_at IS NULL
-  AND a.type IN ('oauth', 'setup-token')
-  AND (a.platform = 'openai' OR ($2 = 'legacy' AND a.platform = 'anthropic'))
-  AND a.parent_account_id IS NULL
-  AND LOWER(TRIM(COALESCE(a.extra ->> 'proxy_mode', ''))) <> 'random'
-  AND ((a.extra #>> '{anti_degrade,mode}') IS DISTINCT FROM $2
-    OR (a.extra #>> '{anti_degrade,enabled}') IS DISTINCT FROM 'true')
-ORDER BY a.id`
-		args = []any{groupID, preset}
-	} else {
-		// 回滚方向：只挑"由本分组写入"的成员，避免误伤管理员手工应用的策略。
-		query = `
-SELECT a.id
-FROM accounts a
-JOIN account_groups ag ON ag.account_id = a.id
-WHERE ag.group_id = $1
-  AND a.deleted_at IS NULL
-  AND (a.extra #>> '{anti_degrade,source}') = $2
-  AND (a.extra #>> '{anti_degrade,source_group_id}') = $3
-ORDER BY a.id`
-		args = []any{groupID, service.AntiDegradeSourceGroup, strconv.FormatInt(groupID, 10)}
-	}
-
-	rows, err := r.client.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	ids := make([]int64, 0, 64)
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
-}
-
 func (r *groupRepository) DeleteCascadeIfEmpty(ctx context.Context, id int64) ([]int64, error) {
 	return r.deleteCascade(ctx, id, true)
 }
@@ -1031,6 +991,29 @@ func (r *groupRepository) deleteCascade(ctx context.Context, id int64, requireEm
 	// 5. Soft-delete group itself.
 	if _, err := txClient.Group.Delete().Where(group.IDEQ(id)).Exec(ctx); err != nil {
 		return nil, err
+	}
+	// Lock and validate the text value before using JSONB operators. A legacy
+	// malformed setting must not prevent deletion or be silently replaced.
+	var moderationValue string
+	err = scanSingleRow(ctx, exec, `SELECT value FROM settings WHERE key = $1 FOR UPDATE`,
+		[]any{service.SettingKeyContentModerationConfig}, &moderationValue)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	// Keep the moderation scope in sync in the same transaction. Updating the
+	// setting row in SQL also serializes concurrent group deletions across nodes.
+	if err == nil && json.Valid([]byte(moderationValue)) {
+		if _, err := exec.ExecContext(ctx, `UPDATE settings
+		SET value = jsonb_set(value::jsonb, '{group_ids}',
+			(SELECT COALESCE(jsonb_agg(group_id ORDER BY ord), '[]'::jsonb)
+			 FROM jsonb_array_elements(value::jsonb->'group_ids') WITH ORDINALITY AS ids(group_id, ord)
+			 WHERE group_id <> to_jsonb($2::bigint)))::text,
+			updated_at = NOW()
+		WHERE key = $1 AND jsonb_typeof(value::jsonb->'group_ids') = 'array'
+			AND value::jsonb->'group_ids' @> jsonb_build_array($2::bigint)`,
+			service.SettingKeyContentModerationConfig, id); err != nil {
+			return nil, err
+		}
 	}
 
 	if tx != nil {

@@ -24,12 +24,18 @@ func RegisterUserRoutes(
 	authenticated.Use(panelRateLimiter.Global())
 	// 用户管理面变更类操作入审计（含 TOTP 启用/禁用、step-up 验证、密码修改等安全事件）
 	authenticated.Use(gin.HandlerFunc(auditLog))
-	registerAccountCapabilityRoutes(authenticated, h)
 	{
 		// 用户接口
 		user := authenticated.Group("/user")
 		{
 			user.GET("/profile", h.User.GetProfile)
+			if h.MCPOAuth != nil {
+				user.GET("/mcp/config", h.MCPOAuth.ConnectionConfig)
+				user.GET("/mcp/grants", h.MCPOAuth.ListGrants)
+				user.DELETE("/mcp/grants/:id", h.MCPOAuth.RevokeGrant)
+				user.GET("/mcp/authorize", h.MCPOAuth.Preview)
+				user.POST("/mcp/authorize", h.MCPOAuth.Decide)
+			}
 			user.PUT("/password", h.User.ChangePassword)
 			user.PUT("", h.User.UpdateProfile)
 			user.GET("/aff", h.User.GetAffiliate)
@@ -120,23 +126,6 @@ func RegisterUserRoutes(
 			announcements.POST("/:id/read", h.Announcement.MarkRead)
 		}
 
-		// 工单
-		tickets := authenticated.Group("/tickets")
-		{
-			tickets.GET("", h.Admin.Ticket.ListMine)
-			tickets.POST("", h.Admin.Ticket.Create)
-			tickets.GET("/:id", h.Admin.Ticket.GetMine)
-			tickets.POST("/:id/replies", h.Admin.Ticket.ReplyMine)
-			tickets.POST("/:id/close", h.Admin.Ticket.CloseMine)
-		}
-
-		// 账单：月账单与用量导出
-		billing := authenticated.Group("/billing")
-		{
-			billing.GET("/statement", h.Admin.BillingExport.Statement)
-			billing.GET("/export", h.Admin.BillingExport.Export)
-		}
-
 		// 卡密兑换
 		redeem := authenticated.Group("/redeem")
 		{
@@ -157,7 +146,6 @@ func RegisterUserRoutes(
 		monitors := authenticated.Group("/channel-monitors")
 		{
 			monitors.GET("", h.ChannelMonitor.List)
-			monitors.GET("/capacity-pool", h.ChannelMonitor.CapacityPool)
 			monitors.GET("/:id/status", h.ChannelMonitor.GetStatus)
 		}
 

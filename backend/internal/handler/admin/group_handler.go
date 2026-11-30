@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -27,25 +26,11 @@ type GroupHandler struct {
 	dashboardService     *service.DashboardService
 	groupCapacityService *service.GroupCapacityService
 	cfg                  *config.Config
-	// antiDegradeReconciler 分组预设收敛器；可选。为 nil 时状态接口返回"未启用"，
-	// 分组保存本身不受影响。
-	antiDegradeReconciler *service.GroupAntiDegradeReconciler
-}
-
-// SetAntiDegradeReconciler 注入分组预设收敛器（可选依赖，测试与简单模式可为 nil）。
-func (h *GroupHandler) SetAntiDegradeReconciler(r *service.GroupAntiDegradeReconciler) {
-	if h != nil {
-		h.antiDegradeReconciler = r
-	}
 }
 
 // GetLiveCapability 返回当前服务端是否具备生成 Live attestation 的运行环境。
 func (h *GroupHandler) GetLiveCapability(c *gin.Context) {
 	if h.rejectUnsupportedSimpleModeOperation(c, "live_capability") {
-		return
-	}
-	if !service.LiveBillingAvailable() {
-		response.Success(c, gin.H{"supported": false, "reason": service.ErrLiveBillingUnavailable.Message})
 		return
 	}
 	err := liveattestation.NewProvider().Check(c.Request.Context())
@@ -119,21 +104,6 @@ func NewGroupHandlerWithConfig(adminService service.AdminService, dashboardServi
 	}
 }
 
-// ProvideGroupHandler 在构造分组处理器时顺带注入分组预设收敛器。
-// 收敛器由容器构造即启动，因此这条依赖链同时保证了 worker 会被实例化；
-// 依赖为可选参数，nil 时状态接口会明确回报"未启用"。
-func ProvideGroupHandler(
-	adminService service.AdminService,
-	dashboardService *service.DashboardService,
-	groupCapacityService *service.GroupCapacityService,
-	cfg *config.Config,
-	reconciler *service.GroupAntiDegradeReconciler,
-) *GroupHandler {
-	h := NewGroupHandlerWithConfig(adminService, dashboardService, groupCapacityService, cfg)
-	h.SetAntiDegradeReconciler(reconciler)
-	return h
-}
-
 func (h *GroupHandler) isSimpleMode() bool {
 	return h != nil && h.cfg != nil && h.cfg.RunMode == config.RunModeSimple
 }
@@ -172,6 +142,8 @@ type simpleModeGroupResponse struct {
 	Platform    string `json:"platform"`
 	Status      string `json:"status"`
 
+	I18n service.GroupI18n `json:"i18n,omitempty"`
+
 	AccountCount            int64     `json:"account_count,omitempty"`
 	ActiveAccountCount      int64     `json:"active_account_count,omitempty"`
 	RateLimitedAccountCount int64     `json:"rate_limited_account_count,omitempty"`
@@ -187,6 +159,7 @@ func groupForSimpleMode(group *service.Group) *simpleModeGroupResponse {
 	return &simpleModeGroupResponse{
 		ID: group.ID, Name: group.Name, Description: group.Description, Platform: group.Platform,
 		Status:             group.Status,
+		I18n:               group.I18n,
 		AccountCount:       group.AccountCount,
 		ActiveAccountCount: group.ActiveAccountCount, RateLimitedAccountCount: group.RateLimitedAccountCount,
 		SortOrder: group.SortOrder, CreatedAt: group.CreatedAt, UpdatedAt: group.UpdatedAt,
@@ -197,7 +170,7 @@ func sanitizeCreateGroupRequestForSimpleMode(req *CreateGroupRequest) {
 	if req == nil {
 		return
 	}
-	allowed := CreateGroupRequest{Name: req.Name, Description: req.Description, Platform: req.Platform}
+	allowed := CreateGroupRequest{Name: req.Name, Description: req.Description, I18n: req.I18n, Platform: req.Platform}
 	allowed.RateMultiplier = 1
 	allowed.SubscriptionType = service.SubscriptionTypeStandard
 	*req = allowed
@@ -207,42 +180,44 @@ func sanitizeUpdateGroupRequestForSimpleMode(req *UpdateGroupRequest) {
 	if req == nil {
 		return
 	}
-	*req = UpdateGroupRequest{Name: req.Name, Description: req.Description}
+	*req = UpdateGroupRequest{Name: req.Name, Description: req.Description, I18n: req.I18n}
 }
 
 // CreateGroupRequest represents create group request
 type CreateGroupRequest struct {
-	Name                       string                        `json:"name" binding:"required"`
-	Description                string                        `json:"description"`
-	Platform                   string                        `json:"platform" binding:"omitempty,oneof=anthropic openai gemini antigravity grok kimi zhipu deepseek minimax opencode_go composite"`
-	RateMultiplier             float64                       `json:"rate_multiplier"`
-	IsExclusive                bool                          `json:"is_exclusive"`
-	BurstModeEnabled           bool                          `json:"burst_mode_enabled"`
-	BurstModeThresholdPercent  *int                          `json:"burst_mode_threshold_percent" binding:"omitempty,min=1,max=100"`
-	BurstMode429RetryCount     *int                          `json:"burst_mode_429_retry_count" binding:"omitempty,min=1,max=100"`
-	BurstModeHighUsageEnabled  bool                          `json:"burst_mode_high_usage_enabled"`
-	SubscriptionType           string                        `json:"subscription_type" binding:"omitempty,oneof=standard subscription"`
-	DailyLimitUSD              optionalLimitField            `json:"daily_limit_usd"`
-	WeeklyLimitUSD             optionalLimitField            `json:"weekly_limit_usd"`
-	MonthlyLimitUSD            optionalLimitField            `json:"monthly_limit_usd"`
-	LongContextPricingEnabled  *bool                         `json:"long_context_pricing_enabled"`
-	ModelPricing               []service.ChannelModelPricing `json:"model_pricing"`
-	SecurityPolicyEnabled      bool                          `json:"security_policy_enabled"`
-	SecurityPolicyMode         string                        `json:"security_policy_mode"`
-	SecurityPolicyEmailEnabled *bool                         `json:"security_policy_email_enabled"`
+	Name                      string                        `json:"name" binding:"required"`
+	Description               string                        `json:"description"`
+	I18n                      service.GroupI18n             `json:"i18n"` // 名称与描述的界面语言译文
+	Platform                  string                        `json:"platform" binding:"omitempty,group_platform"`
+	RateMultiplier            float64                       `json:"rate_multiplier"`
+	IsExclusive               bool                          `json:"is_exclusive"`
+	SubscriptionType          string                        `json:"subscription_type" binding:"omitempty,oneof=standard subscription"`
+	DailyLimitUSD             optionalLimitField            `json:"daily_limit_usd"`
+	WeeklyLimitUSD            optionalLimitField            `json:"weekly_limit_usd"`
+	MonthlyLimitUSD           optionalLimitField            `json:"monthly_limit_usd"`
+	LongContextPricingEnabled bool                          `json:"long_context_pricing_enabled"`
+	ModelPricing              []service.ChannelModelPricing `json:"model_pricing"`
 	// 图片生成计费配置（antigravity 和 gemini 平台使用，负数表示清除配置）
-	AllowImageGeneration            bool                          `json:"allow_image_generation"`
-	AllowBatchImageGeneration       bool                          `json:"allow_batch_image_generation"`
-	ImageRateIndependent            bool                          `json:"image_rate_independent"`
-	ImageRateMultiplier             *float64                      `json:"image_rate_multiplier"`
-	BatchImageDiscountMultiplier    *float64                      `json:"batch_image_discount_multiplier"`
-	BatchImageHoldMultiplier        *float64                      `json:"batch_image_hold_multiplier"`
-	VideoRateIndependent            bool                          `json:"video_rate_independent"`
-	VideoRateMultiplier             *float64                      `json:"video_rate_multiplier"`
-	PeakRateEnabled                 bool                          `json:"peak_rate_enabled"`
-	PeakStart                       string                        `json:"peak_start"`
-	PeakEnd                         string                        `json:"peak_end"`
-	PeakRateMultiplier              *float64                      `json:"peak_rate_multiplier"`
+	AllowImageGeneration         bool     `json:"allow_image_generation"`
+	AllowBatchImageGeneration    bool     `json:"allow_batch_image_generation"`
+	ImageCountBilling            bool     `json:"image_count_billing"`
+	ImageRateIndependent         bool     `json:"image_rate_independent"`
+	ImageRateMultiplier          *float64 `json:"image_rate_multiplier"`
+	BatchImageDiscountMultiplier *float64 `json:"batch_image_discount_multiplier"`
+	BatchImageHoldMultiplier     *float64 `json:"batch_image_hold_multiplier"`
+	VideoRateIndependent         bool     `json:"video_rate_independent"`
+	VideoRateMultiplier          *float64 `json:"video_rate_multiplier"`
+	PeakRateEnabled              bool     `json:"peak_rate_enabled"`
+	PeakStart                    string   `json:"peak_start"`
+	PeakEnd                      string   `json:"peak_end"`
+	PeakRateMultiplier           *float64 `json:"peak_rate_multiplier"`
+
+	FingerprintMonitor *service.FingerprintMonitor `json:"fingerprint_monitor"`
+	IPRotation         *service.IPRotation         `json:"ip_rotation"`
+
+	RefundConcurrencyEnabled           bool `json:"refund_concurrency_enabled"`
+	RefundConcurrencyNewRequestPercent *int `json:"refund_concurrency_new_request_percent"`
+
 	ProfitControlEnabled            bool                          `json:"profit_control_enabled"`
 	ProfitMinMargin                 *float64                      `json:"profit_min_margin"`
 	ProfitSafetyBuffer              *float64                      `json:"profit_safety_buffer"`
@@ -293,38 +268,40 @@ type CreateGroupRequest struct {
 
 // UpdateGroupRequest represents update group request
 type UpdateGroupRequest struct {
-	Name                       string                         `json:"name"`
-	Description                *string                        `json:"description"`
-	Platform                   string                         `json:"platform" binding:"omitempty,oneof=anthropic openai gemini antigravity grok kimi zhipu deepseek minimax opencode_go composite"`
-	RateMultiplier             *float64                       `json:"rate_multiplier"`
-	IsExclusive                *bool                          `json:"is_exclusive"`
-	BurstModeEnabled           *bool                          `json:"burst_mode_enabled"`
-	BurstModeThresholdPercent  *int                           `json:"burst_mode_threshold_percent" binding:"omitempty,min=1,max=100"`
-	BurstMode429RetryCount     *int                           `json:"burst_mode_429_retry_count" binding:"omitempty,min=1,max=100"`
-	BurstModeHighUsageEnabled  *bool                          `json:"burst_mode_high_usage_enabled"`
-	Status                     string                         `json:"status" binding:"omitempty,oneof=active inactive"`
-	SubscriptionType           string                         `json:"subscription_type" binding:"omitempty,oneof=standard subscription"`
-	DailyLimitUSD              optionalLimitField             `json:"daily_limit_usd"`
-	WeeklyLimitUSD             optionalLimitField             `json:"weekly_limit_usd"`
-	MonthlyLimitUSD            optionalLimitField             `json:"monthly_limit_usd"`
-	LongContextPricingEnabled  *bool                          `json:"long_context_pricing_enabled"`
-	ModelPricing               *[]service.ChannelModelPricing `json:"model_pricing"`
-	SecurityPolicyEnabled      *bool                          `json:"security_policy_enabled"`
-	SecurityPolicyMode         *string                        `json:"security_policy_mode"`
-	SecurityPolicyEmailEnabled *bool                          `json:"security_policy_email_enabled"`
+	Name                      string                         `json:"name"`
+	Description               *string                        `json:"description"`
+	I18n                      *service.GroupI18n             `json:"i18n"` // 缺省不修改，传入则整体替换
+	Platform                  string                         `json:"platform" binding:"omitempty,group_platform"`
+	RateMultiplier            *float64                       `json:"rate_multiplier"`
+	IsExclusive               *bool                          `json:"is_exclusive"`
+	Status                    string                         `json:"status" binding:"omitempty,oneof=active inactive"`
+	SubscriptionType          string                         `json:"subscription_type" binding:"omitempty,oneof=standard subscription"`
+	DailyLimitUSD             optionalLimitField             `json:"daily_limit_usd"`
+	WeeklyLimitUSD            optionalLimitField             `json:"weekly_limit_usd"`
+	MonthlyLimitUSD           optionalLimitField             `json:"monthly_limit_usd"`
+	LongContextPricingEnabled *bool                          `json:"long_context_pricing_enabled"`
+	ModelPricing              *[]service.ChannelModelPricing `json:"model_pricing"`
 	// 图片生成计费配置（antigravity 和 gemini 平台使用，负数表示清除配置）
-	AllowImageGeneration            *bool                         `json:"allow_image_generation"`
-	AllowBatchImageGeneration       *bool                         `json:"allow_batch_image_generation"`
-	ImageRateIndependent            *bool                         `json:"image_rate_independent"`
-	ImageRateMultiplier             *float64                      `json:"image_rate_multiplier"`
-	BatchImageDiscountMultiplier    *float64                      `json:"batch_image_discount_multiplier"`
-	BatchImageHoldMultiplier        *float64                      `json:"batch_image_hold_multiplier"`
-	VideoRateIndependent            *bool                         `json:"video_rate_independent"`
-	VideoRateMultiplier             *float64                      `json:"video_rate_multiplier"`
-	PeakRateEnabled                 *bool                         `json:"peak_rate_enabled"`
-	PeakStart                       *string                       `json:"peak_start"`
-	PeakEnd                         *string                       `json:"peak_end"`
-	PeakRateMultiplier              *float64                      `json:"peak_rate_multiplier"`
+	AllowImageGeneration         *bool    `json:"allow_image_generation"`
+	AllowBatchImageGeneration    *bool    `json:"allow_batch_image_generation"`
+	ImageCountBilling            *bool    `json:"image_count_billing"`
+	ImageRateIndependent         *bool    `json:"image_rate_independent"`
+	ImageRateMultiplier          *float64 `json:"image_rate_multiplier"`
+	BatchImageDiscountMultiplier *float64 `json:"batch_image_discount_multiplier"`
+	BatchImageHoldMultiplier     *float64 `json:"batch_image_hold_multiplier"`
+	VideoRateIndependent         *bool    `json:"video_rate_independent"`
+	VideoRateMultiplier          *float64 `json:"video_rate_multiplier"`
+	PeakRateEnabled              *bool    `json:"peak_rate_enabled"`
+	PeakStart                    *string  `json:"peak_start"`
+	PeakEnd                      *string  `json:"peak_end"`
+	PeakRateMultiplier           *float64 `json:"peak_rate_multiplier"`
+
+	FingerprintMonitor *service.FingerprintMonitor `json:"fingerprint_monitor"`
+	IPRotation         *service.IPRotation         `json:"ip_rotation"`
+
+	RefundConcurrencyEnabled           *bool `json:"refund_concurrency_enabled"`
+	RefundConcurrencyNewRequestPercent *int  `json:"refund_concurrency_new_request_percent"`
+
 	ProfitControlEnabled            *bool                         `json:"profit_control_enabled"`
 	ProfitMinMargin                 *float64                      `json:"profit_min_margin"`
 	ProfitSafetyBuffer              *float64                      `json:"profit_safety_buffer"`
@@ -361,8 +338,6 @@ type UpdateGroupRequest struct {
 	ModelAllowlist              *service.GroupModelAllowlist               `json:"model_allowlist"`
 	// 固定账号 manifest 配置；nil 表示不修改。
 	CodexModelsManifestConfig *service.GroupCodexModelsManifestConfig `json:"codex_models_manifest_config"`
-	// 分组统一防降智策略预设；nil = 不修改，"" = 关闭（组内账号回滚到自身设置）。
-	AntiDegradePreset *string `json:"anti_degrade_preset"`
 	// 分组 RPM 上限（0 = 不限制）；nil 表示未提供不改动
 	RPMLimit *int `json:"rpm_limit"`
 	// Anthropic/OpenAI 请求推理强度上限；空字符串清除，nil 不修改。
@@ -378,7 +353,7 @@ type UpdateGroupRequest struct {
 type CompositeRouteRequest struct {
 	PublicModel    string `json:"public_model" binding:"required"`
 	MatchType      string `json:"match_type" binding:"omitempty,oneof=exact prefix"`
-	TargetPlatform string `json:"target_platform" binding:"required,oneof=anthropic openai gemini antigravity grok kimi zhipu deepseek minimax opencode_go"`
+	TargetPlatform string `json:"target_platform" binding:"required,concrete_platform"`
 	UpstreamModel  string `json:"upstream_model"`
 	Endpoint       string `json:"endpoint" binding:"omitempty,oneof=any messages count_tokens responses chat_completions embeddings images gemini"`
 	Priority       int    `json:"priority"`
@@ -708,36 +683,37 @@ func (h *GroupHandler) Create(c *gin.Context) {
 	}
 
 	group, err := h.adminService.CreateGroup(c.Request.Context(), &service.CreateGroupInput{
-		Name:                            req.Name,
-		Description:                     req.Description,
-		Platform:                        req.Platform,
-		RateMultiplier:                  req.RateMultiplier,
-		IsExclusive:                     req.IsExclusive,
-		BurstModeEnabled:                req.BurstModeEnabled,
-		BurstModeThresholdPercent:       req.BurstModeThresholdPercent,
-		BurstMode429RetryCount:          req.BurstMode429RetryCount,
-		BurstModeHighUsageEnabled:       req.BurstModeHighUsageEnabled,
-		SecurityPolicyEnabled:           req.SecurityPolicyEnabled,
-		SecurityPolicyMode:              req.SecurityPolicyMode,
-		SecurityPolicyEmailEnabled:      req.SecurityPolicyEmailEnabled,
-		SubscriptionType:                req.SubscriptionType,
-		DailyLimitUSD:                   req.DailyLimitUSD.ToServiceInput(),
-		WeeklyLimitUSD:                  req.WeeklyLimitUSD.ToServiceInput(),
-		MonthlyLimitUSD:                 req.MonthlyLimitUSD.ToServiceInput(),
-		LongContextPricingEnabled:       boolValueOrDefault(req.LongContextPricingEnabled, true),
-		ModelPricing:                    req.ModelPricing,
-		AllowImageGeneration:            req.AllowImageGeneration,
-		AllowBatchImageGeneration:       req.AllowBatchImageGeneration,
-		ImageRateIndependent:            req.ImageRateIndependent,
-		ImageRateMultiplier:             req.ImageRateMultiplier,
-		BatchImageDiscountMultiplier:    req.BatchImageDiscountMultiplier,
-		BatchImageHoldMultiplier:        req.BatchImageHoldMultiplier,
-		VideoRateIndependent:            req.VideoRateIndependent,
-		VideoRateMultiplier:             req.VideoRateMultiplier,
-		PeakRateEnabled:                 req.PeakRateEnabled,
-		PeakStart:                       req.PeakStart,
-		PeakEnd:                         req.PeakEnd,
-		PeakRateMultiplier:              req.PeakRateMultiplier,
+		Name:                         req.Name,
+		Description:                  req.Description,
+		I18n:                         req.I18n,
+		Platform:                     req.Platform,
+		RateMultiplier:               req.RateMultiplier,
+		IsExclusive:                  req.IsExclusive,
+		SubscriptionType:             req.SubscriptionType,
+		DailyLimitUSD:                req.DailyLimitUSD.ToServiceInput(),
+		WeeklyLimitUSD:               req.WeeklyLimitUSD.ToServiceInput(),
+		MonthlyLimitUSD:              req.MonthlyLimitUSD.ToServiceInput(),
+		LongContextPricingEnabled:    req.LongContextPricingEnabled,
+		ModelPricing:                 req.ModelPricing,
+		AllowImageGeneration:         req.AllowImageGeneration,
+		AllowBatchImageGeneration:    req.AllowBatchImageGeneration,
+		ImageCountBilling:            req.ImageCountBilling,
+		ImageRateIndependent:         req.ImageRateIndependent,
+		ImageRateMultiplier:          req.ImageRateMultiplier,
+		BatchImageDiscountMultiplier: req.BatchImageDiscountMultiplier,
+		BatchImageHoldMultiplier:     req.BatchImageHoldMultiplier,
+		VideoRateIndependent:         req.VideoRateIndependent,
+		VideoRateMultiplier:          req.VideoRateMultiplier,
+		PeakRateEnabled:              req.PeakRateEnabled,
+		PeakStart:                    req.PeakStart,
+		PeakEnd:                      req.PeakEnd,
+		PeakRateMultiplier:           req.PeakRateMultiplier,
+
+		FingerprintMonitor:                 req.FingerprintMonitor,
+		IPRotation:                         req.IPRotation,
+		RefundConcurrencyEnabled:           req.RefundConcurrencyEnabled,
+		RefundConcurrencyNewRequestPercent: req.RefundConcurrencyNewRequestPercent,
+
 		ProfitControlEnabled:            req.ProfitControlEnabled,
 		ProfitMinMargin:                 req.ProfitMinMargin,
 		ProfitSafetyBuffer:              req.ProfitSafetyBuffer,
@@ -860,37 +836,38 @@ func (h *GroupHandler) Update(c *gin.Context) {
 	}
 
 	group, err := h.adminService.UpdateGroup(c.Request.Context(), groupID, &service.UpdateGroupInput{
-		Name:                            req.Name,
-		Description:                     req.Description,
-		Platform:                        req.Platform,
-		RateMultiplier:                  req.RateMultiplier,
-		IsExclusive:                     req.IsExclusive,
-		BurstModeEnabled:                req.BurstModeEnabled,
-		BurstModeThresholdPercent:       req.BurstModeThresholdPercent,
-		BurstMode429RetryCount:          req.BurstMode429RetryCount,
-		BurstModeHighUsageEnabled:       req.BurstModeHighUsageEnabled,
-		SecurityPolicyEnabled:           req.SecurityPolicyEnabled,
-		SecurityPolicyMode:              req.SecurityPolicyMode,
-		SecurityPolicyEmailEnabled:      req.SecurityPolicyEmailEnabled,
-		Status:                          req.Status,
-		SubscriptionType:                req.SubscriptionType,
-		DailyLimitUSD:                   req.DailyLimitUSD.ToServiceInput(),
-		WeeklyLimitUSD:                  req.WeeklyLimitUSD.ToServiceInput(),
-		MonthlyLimitUSD:                 req.MonthlyLimitUSD.ToServiceInput(),
-		LongContextPricingEnabled:       req.LongContextPricingEnabled,
-		ModelPricing:                    req.ModelPricing,
-		AllowImageGeneration:            req.AllowImageGeneration,
-		AllowBatchImageGeneration:       req.AllowBatchImageGeneration,
-		ImageRateIndependent:            req.ImageRateIndependent,
-		ImageRateMultiplier:             req.ImageRateMultiplier,
-		BatchImageDiscountMultiplier:    req.BatchImageDiscountMultiplier,
-		BatchImageHoldMultiplier:        req.BatchImageHoldMultiplier,
-		VideoRateIndependent:            req.VideoRateIndependent,
-		VideoRateMultiplier:             req.VideoRateMultiplier,
-		PeakRateEnabled:                 req.PeakRateEnabled,
-		PeakStart:                       req.PeakStart,
-		PeakEnd:                         req.PeakEnd,
-		PeakRateMultiplier:              req.PeakRateMultiplier,
+		Name:                         req.Name,
+		Description:                  req.Description,
+		I18n:                         req.I18n,
+		Platform:                     req.Platform,
+		RateMultiplier:               req.RateMultiplier,
+		IsExclusive:                  req.IsExclusive,
+		Status:                       req.Status,
+		SubscriptionType:             req.SubscriptionType,
+		DailyLimitUSD:                req.DailyLimitUSD.ToServiceInput(),
+		WeeklyLimitUSD:               req.WeeklyLimitUSD.ToServiceInput(),
+		MonthlyLimitUSD:              req.MonthlyLimitUSD.ToServiceInput(),
+		LongContextPricingEnabled:    req.LongContextPricingEnabled,
+		ModelPricing:                 req.ModelPricing,
+		AllowImageGeneration:         req.AllowImageGeneration,
+		AllowBatchImageGeneration:    req.AllowBatchImageGeneration,
+		ImageCountBilling:            req.ImageCountBilling,
+		ImageRateIndependent:         req.ImageRateIndependent,
+		ImageRateMultiplier:          req.ImageRateMultiplier,
+		BatchImageDiscountMultiplier: req.BatchImageDiscountMultiplier,
+		BatchImageHoldMultiplier:     req.BatchImageHoldMultiplier,
+		VideoRateIndependent:         req.VideoRateIndependent,
+		VideoRateMultiplier:          req.VideoRateMultiplier,
+		PeakRateEnabled:              req.PeakRateEnabled,
+		PeakStart:                    req.PeakStart,
+		PeakEnd:                      req.PeakEnd,
+		PeakRateMultiplier:           req.PeakRateMultiplier,
+
+		FingerprintMonitor:                 req.FingerprintMonitor,
+		IPRotation:                         req.IPRotation,
+		RefundConcurrencyEnabled:           req.RefundConcurrencyEnabled,
+		RefundConcurrencyNewRequestPercent: req.RefundConcurrencyNewRequestPercent,
+
 		ProfitControlEnabled:            req.ProfitControlEnabled,
 		ProfitMinMargin:                 req.ProfitMinMargin,
 		ProfitSafetyBuffer:              req.ProfitSafetyBuffer,
@@ -923,7 +900,6 @@ func (h *GroupHandler) Update(c *gin.Context) {
 		MessagesDispatchModelConfig:     req.MessagesDispatchModelConfig,
 		ModelAllowlist:                  req.ModelAllowlist,
 		CodexModelsManifestConfig:       req.CodexModelsManifestConfig,
-		AntiDegradePreset:               req.AntiDegradePreset,
 		RPMLimit:                        req.RPMLimit,
 		MaxReasoningEffort:              req.MaxReasoningEffort,
 		MaxReasoningEffortOverLimit:     req.MaxReasoningEffortOverLimit,
@@ -940,58 +916,6 @@ func (h *GroupHandler) Update(c *gin.Context) {
 		return
 	}
 	response.Success(c, dto.GroupFromServiceAdmin(group))
-}
-
-// AntiDegradeSync 返回分组预设的最近一轮收敛状态。
-// GET /api/v1/admin/groups/:id/anti-degrade-sync
-func (h *GroupHandler) AntiDegradeSync(c *gin.Context) {
-	groupID, ok := parseGroupIDParam(c)
-	if !ok {
-		return
-	}
-	if h.antiDegradeReconciler == nil {
-		response.Success(c, gin.H{
-			"enabled":  false,
-			"group_id": groupID,
-			"message":  "anti-degrade reconciler is not enabled on this instance",
-		})
-		return
-	}
-	response.Success(c, gin.H{
-		"enabled": true,
-		"status":  h.antiDegradeReconciler.GroupStatus(groupID),
-	})
-}
-
-// AntiDegradeSyncTrigger 立即触发该分组的一轮收敛，不等后台轮询。
-// POST /api/v1/admin/groups/:id/anti-degrade-sync
-func (h *GroupHandler) AntiDegradeSyncTrigger(c *gin.Context) {
-	groupID, ok := parseGroupIDParam(c)
-	if !ok {
-		return
-	}
-	if h.antiDegradeReconciler == nil {
-		response.Error(c, http.StatusServiceUnavailable, "anti-degrade reconciler is not enabled on this instance")
-		return
-	}
-	group, err := h.adminService.GetGroup(c.Request.Context(), groupID)
-	if err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	// 同步跑一轮再返回，便于前端点完就能看到结果。单轮有处理上限，
-	// 大分组是多轮收敛，这里只保证"至少推进一轮"。
-	status := h.antiDegradeReconciler.ReconcileGroup(c.Request.Context(), groupID, group.AntiDegradePreset)
-	response.Success(c, gin.H{"enabled": true, "status": status})
-}
-
-func parseGroupIDParam(c *gin.Context) (int64, bool) {
-	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
-	if err != nil || id <= 0 {
-		response.BadRequest(c, "invalid group id")
-		return 0, false
-	}
-	return id, true
 }
 
 // Delete handles deleting a group
@@ -1022,28 +946,23 @@ func (h *GroupHandler) Delete(c *gin.Context) {
 // GetStats handles getting group statistics
 // GET /api/v1/admin/groups/:id/stats
 func (h *GroupHandler) GetStats(c *gin.Context) {
-	c.Header("Cache-Control", "no-store")
+	if h.rejectUnsupportedSimpleModeOperation(c, "stats") {
+		return
+	}
 	groupID, err := strconv.ParseInt(c.Param("id"), 10, 64)
-	if err != nil || groupID < 1 {
+	if err != nil {
 		response.BadRequest(c, "Invalid group ID")
 		return
 	}
 
-	var from, to *time.Time
-	for key, target := range map[string]**time.Time{"from": &from, "to": &to} {
-		if raw := strings.TrimSpace(c.Query(key)); raw != "" {
-			value, parseErr := time.Parse(time.RFC3339, raw)
-			if parseErr != nil {
-				response.BadRequest(c, "时间必须使用 ISO 8601 格式")
-				return
-			}
-			*target = &value
-		}
-	}
-	stats, err := h.dashboardService.GetGroupDetailStats(c.Request.Context(), groupID, from, to)
-	if !response.ErrorFrom(c, err) {
-		response.Success(c, stats)
-	}
+	// Return mock data for now
+	response.Success(c, gin.H{
+		"total_api_keys":  0,
+		"active_api_keys": 0,
+		"total_requests":  0,
+		"total_cost":      0.0,
+	})
+	_ = groupID // TODO: implement actual stats
 }
 
 // GetUsageSummary returns today's, yesterday's, and cumulative cost for all groups.

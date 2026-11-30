@@ -108,13 +108,23 @@ func (h *OpenAIGatewayHandler) Embeddings(c *gin.Context) {
 		return
 	}
 
+	// 余额模式在途预留（与计费同口径估算；计费任务扣减余额缓存后才释放）。
+	inflightDone, inflightErr := reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription, service.InflightEstimateRequest{Model: reqModel, BodyBytes: len(body), MaxTokens: 1, Kind: service.InflightEstimateToken})
+	if inflightErr != nil {
+		status, code, message, retryAfter := billingErrorDetails(inflightErr)
+		if retryAfter > 0 {
+			c.Header("Retry-After", strconv.Itoa(retryAfter))
+		}
+		h.errorResponse(c, status, code, message)
+		return
+	}
+	defer inflightDone()
+
 	profitVetoCount := 0
 	failedAccountIDs := make(map[int64]struct{})
-	sameAccountRetryCount := make(map[int64]int)
-	burstRetryAccountID := int64(0)
 	var lastFailoverErr *service.UpstreamFailoverError
 	switchCount := 0
-	maxAccountSwitches := burstModeMaxSwitches(c.Request.Context(), h.maxAccountSwitches)
+	maxAccountSwitches := h.maxAccountSwitches
 	if maxAccountSwitches <= 0 {
 		maxAccountSwitches = 3
 	}
@@ -126,7 +136,7 @@ func (h *OpenAIGatewayHandler) Embeddings(c *gin.Context) {
 
 	for {
 		selection, _, err := h.gatewayService.SelectAccountWithSchedulerForCapability(
-			service.WithBurstModeRetryAccount(c.Request.Context(), burstRetryAccountID),
+			c.Request.Context(),
 			apiKey.GroupID,
 			"",
 			"",
@@ -226,13 +236,6 @@ func (h *OpenAIGatewayHandler) Embeddings(c *gin.Context) {
 					)
 					return
 				}
-				retryableOnSameAccount, retryLimit := burstModeRetryPolicy(c.Request.Context(), failoverErr, account.GetPoolModeRetryCount())
-				if retryableOnSameAccount && sameAccountRetryCount[account.ID] < retryLimit {
-					sameAccountRetryCount[account.ID]++
-					burstRetryAccountID = account.ID
-					continue
-				}
-				burstRetryAccountID = 0
 				h.gatewayService.RecordOpenAIAccountSwitch()
 				failedAccountIDs[account.ID] = struct{}{}
 				lastFailoverErr = failoverErr

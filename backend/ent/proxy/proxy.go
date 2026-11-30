@@ -21,6 +21,12 @@ const (
 	FieldUpdatedAt = "updated_at"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
 	FieldDeletedAt = "deleted_at"
+	// FieldKind holds the string denoting the kind field in the database.
+	FieldKind = "kind"
+	// FieldLocalIpv6Address holds the string denoting the local_ipv6_address field in the database.
+	FieldLocalIpv6Address = "local_ipv6_address"
+	// FieldLocalIpv6ID holds the string denoting the local_ipv6_id field in the database.
+	FieldLocalIpv6ID = "local_ipv6_id"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
 	// FieldProtocol holds the string denoting the protocol field in the database.
@@ -74,6 +80,9 @@ var Columns = []string{
 	FieldCreatedAt,
 	FieldUpdatedAt,
 	FieldDeletedAt,
+	FieldKind,
+	FieldLocalIpv6Address,
+	FieldLocalIpv6ID,
 	FieldName,
 	FieldProtocol,
 	FieldHost,
@@ -111,6 +120,18 @@ var (
 	DefaultUpdatedAt func() time.Time
 	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
 	UpdateDefaultUpdatedAt func() time.Time
+	// DefaultKind holds the default value on creation for the "kind" field.
+	DefaultKind string
+	// KindValidator is a validator for the "kind" field. It is called by the builders before save.
+	KindValidator func(string) error
+	// DefaultLocalIpv6Address holds the default value on creation for the "local_ipv6_address" field.
+	DefaultLocalIpv6Address string
+	// LocalIpv6AddressValidator is a validator for the "local_ipv6_address" field. It is called by the builders before save.
+	LocalIpv6AddressValidator func(string) error
+	// DefaultLocalIpv6ID holds the default value on creation for the "local_ipv6_id" field.
+	DefaultLocalIpv6ID string
+	// LocalIpv6IDValidator is a validator for the "local_ipv6_id" field. It is called by the builders before save.
+	LocalIpv6IDValidator func(string) error
 	// NameValidator is a validator for the "name" field. It is called by the builders before save.
 	NameValidator func(string) error
 	// ProtocolValidator is a validator for the "protocol" field. It is called by the builders before save.
@@ -154,6 +175,21 @@ func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByDeletedAt orders the results by the deleted_at field.
 func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDeletedAt, opts...).ToFunc()
+}
+
+// ByKind orders the results by the kind field.
+func ByKind(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldKind, opts...).ToFunc()
+}
+
+// ByLocalIpv6Address orders the results by the local_ipv6_address field.
+func ByLocalIpv6Address(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLocalIpv6Address, opts...).ToFunc()
+}
+
+// ByLocalIpv6ID orders the results by the local_ipv6_id field.
+func ByLocalIpv6ID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLocalIpv6ID, opts...).ToFunc()
 }
 
 // ByName orders the results by the name field.

@@ -65,6 +65,48 @@ func (_c *ProxyCreate) SetNillableDeletedAt(v *time.Time) *ProxyCreate {
 	return _c
 }
 
+// SetKind sets the "kind" field.
+func (_c *ProxyCreate) SetKind(v string) *ProxyCreate {
+	_c.mutation.SetKind(v)
+	return _c
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_c *ProxyCreate) SetNillableKind(v *string) *ProxyCreate {
+	if v != nil {
+		_c.SetKind(*v)
+	}
+	return _c
+}
+
+// SetLocalIpv6Address sets the "local_ipv6_address" field.
+func (_c *ProxyCreate) SetLocalIpv6Address(v string) *ProxyCreate {
+	_c.mutation.SetLocalIpv6Address(v)
+	return _c
+}
+
+// SetNillableLocalIpv6Address sets the "local_ipv6_address" field if the given value is not nil.
+func (_c *ProxyCreate) SetNillableLocalIpv6Address(v *string) *ProxyCreate {
+	if v != nil {
+		_c.SetLocalIpv6Address(*v)
+	}
+	return _c
+}
+
+// SetLocalIpv6ID sets the "local_ipv6_id" field.
+func (_c *ProxyCreate) SetLocalIpv6ID(v string) *ProxyCreate {
+	_c.mutation.SetLocalIpv6ID(v)
+	return _c
+}
+
+// SetNillableLocalIpv6ID sets the "local_ipv6_id" field if the given value is not nil.
+func (_c *ProxyCreate) SetNillableLocalIpv6ID(v *string) *ProxyCreate {
+	if v != nil {
+		_c.SetLocalIpv6ID(*v)
+	}
+	return _c
+}
+
 // SetName sets the "name" field.
 func (_c *ProxyCreate) SetName(v string) *ProxyCreate {
 	_c.mutation.SetName(v)
@@ -273,6 +315,18 @@ func (_c *ProxyCreate) defaults() error {
 		v := proxy.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	if _, ok := _c.mutation.Kind(); !ok {
+		v := proxy.DefaultKind
+		_c.mutation.SetKind(v)
+	}
+	if _, ok := _c.mutation.LocalIpv6Address(); !ok {
+		v := proxy.DefaultLocalIpv6Address
+		_c.mutation.SetLocalIpv6Address(v)
+	}
+	if _, ok := _c.mutation.LocalIpv6ID(); !ok {
+		v := proxy.DefaultLocalIpv6ID
+		_c.mutation.SetLocalIpv6ID(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := proxy.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -295,6 +349,30 @@ func (_c *ProxyCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "Proxy.updated_at"`)}
+	}
+	if _, ok := _c.mutation.Kind(); !ok {
+		return &ValidationError{Name: "kind", err: errors.New(`ent: missing required field "Proxy.kind"`)}
+	}
+	if v, ok := _c.mutation.Kind(); ok {
+		if err := proxy.KindValidator(v); err != nil {
+			return &ValidationError{Name: "kind", err: fmt.Errorf(`ent: validator failed for field "Proxy.kind": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.LocalIpv6Address(); !ok {
+		return &ValidationError{Name: "local_ipv6_address", err: errors.New(`ent: missing required field "Proxy.local_ipv6_address"`)}
+	}
+	if v, ok := _c.mutation.LocalIpv6Address(); ok {
+		if err := proxy.LocalIpv6AddressValidator(v); err != nil {
+			return &ValidationError{Name: "local_ipv6_address", err: fmt.Errorf(`ent: validator failed for field "Proxy.local_ipv6_address": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.LocalIpv6ID(); !ok {
+		return &ValidationError{Name: "local_ipv6_id", err: errors.New(`ent: missing required field "Proxy.local_ipv6_id"`)}
+	}
+	if v, ok := _c.mutation.LocalIpv6ID(); ok {
+		if err := proxy.LocalIpv6IDValidator(v); err != nil {
+			return &ValidationError{Name: "local_ipv6_id", err: fmt.Errorf(`ent: validator failed for field "Proxy.local_ipv6_id": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.Name(); !ok {
 		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "Proxy.name"`)}
@@ -390,6 +468,18 @@ func (_c *ProxyCreate) createSpec() (*Proxy, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(proxy.FieldDeletedAt, field.TypeTime, value)
 		_node.DeletedAt = &value
+	}
+	if value, ok := _c.mutation.Kind(); ok {
+		_spec.SetField(proxy.FieldKind, field.TypeString, value)
+		_node.Kind = value
+	}
+	if value, ok := _c.mutation.LocalIpv6Address(); ok {
+		_spec.SetField(proxy.FieldLocalIpv6Address, field.TypeString, value)
+		_node.LocalIpv6Address = value
+	}
+	if value, ok := _c.mutation.LocalIpv6ID(); ok {
+		_spec.SetField(proxy.FieldLocalIpv6ID, field.TypeString, value)
+		_node.LocalIpv6ID = value
 	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(proxy.FieldName, field.TypeString, value)
@@ -559,6 +649,42 @@ func (u *ProxyUpsert) UpdateDeletedAt() *ProxyUpsert {
 // ClearDeletedAt clears the value of the "deleted_at" field.
 func (u *ProxyUpsert) ClearDeletedAt() *ProxyUpsert {
 	u.SetNull(proxy.FieldDeletedAt)
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *ProxyUpsert) SetKind(v string) *ProxyUpsert {
+	u.Set(proxy.FieldKind, v)
+	return u
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *ProxyUpsert) UpdateKind() *ProxyUpsert {
+	u.SetExcluded(proxy.FieldKind)
+	return u
+}
+
+// SetLocalIpv6Address sets the "local_ipv6_address" field.
+func (u *ProxyUpsert) SetLocalIpv6Address(v string) *ProxyUpsert {
+	u.Set(proxy.FieldLocalIpv6Address, v)
+	return u
+}
+
+// UpdateLocalIpv6Address sets the "local_ipv6_address" field to the value that was provided on create.
+func (u *ProxyUpsert) UpdateLocalIpv6Address() *ProxyUpsert {
+	u.SetExcluded(proxy.FieldLocalIpv6Address)
+	return u
+}
+
+// SetLocalIpv6ID sets the "local_ipv6_id" field.
+func (u *ProxyUpsert) SetLocalIpv6ID(v string) *ProxyUpsert {
+	u.Set(proxy.FieldLocalIpv6ID, v)
+	return u
+}
+
+// UpdateLocalIpv6ID sets the "local_ipv6_id" field to the value that was provided on create.
+func (u *ProxyUpsert) UpdateLocalIpv6ID() *ProxyUpsert {
+	u.SetExcluded(proxy.FieldLocalIpv6ID)
 	return u
 }
 
@@ -807,6 +933,48 @@ func (u *ProxyUpsertOne) UpdateDeletedAt() *ProxyUpsertOne {
 func (u *ProxyUpsertOne) ClearDeletedAt() *ProxyUpsertOne {
 	return u.Update(func(s *ProxyUpsert) {
 		s.ClearDeletedAt()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *ProxyUpsertOne) SetKind(v string) *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *ProxyUpsertOne) UpdateKind() *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetLocalIpv6Address sets the "local_ipv6_address" field.
+func (u *ProxyUpsertOne) SetLocalIpv6Address(v string) *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetLocalIpv6Address(v)
+	})
+}
+
+// UpdateLocalIpv6Address sets the "local_ipv6_address" field to the value that was provided on create.
+func (u *ProxyUpsertOne) UpdateLocalIpv6Address() *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateLocalIpv6Address()
+	})
+}
+
+// SetLocalIpv6ID sets the "local_ipv6_id" field.
+func (u *ProxyUpsertOne) SetLocalIpv6ID(v string) *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetLocalIpv6ID(v)
+	})
+}
+
+// UpdateLocalIpv6ID sets the "local_ipv6_id" field to the value that was provided on create.
+func (u *ProxyUpsertOne) UpdateLocalIpv6ID() *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateLocalIpv6ID()
 	})
 }
 
@@ -1249,6 +1417,48 @@ func (u *ProxyUpsertBulk) UpdateDeletedAt() *ProxyUpsertBulk {
 func (u *ProxyUpsertBulk) ClearDeletedAt() *ProxyUpsertBulk {
 	return u.Update(func(s *ProxyUpsert) {
 		s.ClearDeletedAt()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *ProxyUpsertBulk) SetKind(v string) *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *ProxyUpsertBulk) UpdateKind() *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetLocalIpv6Address sets the "local_ipv6_address" field.
+func (u *ProxyUpsertBulk) SetLocalIpv6Address(v string) *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetLocalIpv6Address(v)
+	})
+}
+
+// UpdateLocalIpv6Address sets the "local_ipv6_address" field to the value that was provided on create.
+func (u *ProxyUpsertBulk) UpdateLocalIpv6Address() *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateLocalIpv6Address()
+	})
+}
+
+// SetLocalIpv6ID sets the "local_ipv6_id" field.
+func (u *ProxyUpsertBulk) SetLocalIpv6ID(v string) *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetLocalIpv6ID(v)
+	})
+}
+
+// UpdateLocalIpv6ID sets the "local_ipv6_id" field to the value that was provided on create.
+func (u *ProxyUpsertBulk) UpdateLocalIpv6ID() *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateLocalIpv6ID()
 	})
 }
 

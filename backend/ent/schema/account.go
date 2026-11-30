@@ -145,6 +145,7 @@ func (Account) Fields() []ent.Field {
 
 		// schedulable: 是否可被调度器选中
 		// false 表示账户暂时不参与请求分配（如正在刷新 token）
+		field.Int("fingerprint_hold_count").Default(0).NonNegative().Comment("Independent group/model fingerprint scheduling holds"),
 		field.Bool("schedulable").
 			Default(true),
 

@@ -36,11 +36,6 @@ type GroupRepository interface {
 	BindAccountsToGroup(ctx context.Context, groupID int64, accountIDs []int64) error
 	// UpdateSortOrders 批量更新分组排序
 	UpdateSortOrders(ctx context.Context, updates []GroupSortOrderUpdate) error
-	// ListAntiDegradePresetCandidates 返回分组内防降智标记与目标预设不一致的账号 ID。
-	// preset 非空：返回标记 mode 不等于 preset（或没有标记）的成员，供收敛器套用。
-	// preset 为空：返回标记溯源为"由该分组写入"的成员，供关闭分组预设时回滚。
-	// 每次调用都基于当前成员关系，不缓存 ID —— WishTeam5X 复活会换账号 ID。
-	ListAntiDegradePresetCandidates(ctx context.Context, groupID int64, preset string) ([]int64, error)
 }
 
 type GroupDuplicateRepository interface {
@@ -78,6 +73,7 @@ type CreateGroupRequest struct {
 	RateMultiplier       float64  `json:"rate_multiplier"`
 	IsExclusive          bool     `json:"is_exclusive"`
 	AllowImageGeneration bool     `json:"allow_image_generation"`
+	ImageCountBilling    bool     `json:"image_count_billing"`
 	ImageRateIndependent bool     `json:"image_rate_independent"`
 	ImageRateMultiplier  *float64 `json:"image_rate_multiplier"`
 }
@@ -90,6 +86,7 @@ type UpdateGroupRequest struct {
 	IsExclusive          *bool    `json:"is_exclusive"`
 	Status               *string  `json:"status"`
 	AllowImageGeneration *bool    `json:"allow_image_generation"`
+	ImageCountBilling    *bool    `json:"image_count_billing"`
 	ImageRateIndependent *bool    `json:"image_rate_independent"`
 	ImageRateMultiplier  *float64 `json:"image_rate_multiplier"`
 }
@@ -110,6 +107,11 @@ func NewGroupService(groupRepo GroupRepository, authCacheInvalidator APIKeyAuthC
 
 // Create 创建分组
 func (s *GroupService) Create(ctx context.Context, req CreateGroupRequest) (*Group, error) {
+	// 该入口固定创建 Anthropic 分组，而按张计费只支持 composite / openai 平台，
+	// 必须拒绝，避免写入永远不生效的开关。
+	if req.ImageCountBilling {
+		return nil, fmt.Errorf("image_count_billing is only supported for composite or openai groups with image generation enabled")
+	}
 	imageRateMultiplier := 1.0
 	if req.ImageRateMultiplier != nil {
 		if *req.ImageRateMultiplier < 0 {
@@ -136,6 +138,7 @@ func (s *GroupService) Create(ctx context.Context, req CreateGroupRequest) (*Gro
 		Status:               StatusActive,
 		SubscriptionType:     SubscriptionTypeStandard,
 		AllowImageGeneration: req.AllowImageGeneration,
+		ImageCountBilling:    req.ImageCountBilling,
 		ImageRateIndependent: req.ImageRateIndependent,
 		ImageRateMultiplier:  imageRateMultiplier,
 	}
@@ -211,6 +214,16 @@ func (s *GroupService) Update(ctx context.Context, id int64, req UpdateGroupRequ
 	}
 	if req.AllowImageGeneration != nil {
 		group.AllowImageGeneration = *req.AllowImageGeneration
+	}
+	if req.ImageCountBilling != nil {
+		if *req.ImageCountBilling &&
+			(!group.AllowImageGeneration || (group.Platform != PlatformComposite && group.Platform != PlatformOpenAI)) {
+			return nil, fmt.Errorf("image_count_billing requires image generation enabled on composite or openai groups")
+		}
+		group.ImageCountBilling = *req.ImageCountBilling
+	}
+	if !group.AllowImageGeneration || (group.Platform != PlatformComposite && group.Platform != PlatformOpenAI) {
+		group.ImageCountBilling = false
 	}
 	if req.ImageRateIndependent != nil {
 		group.ImageRateIndependent = *req.ImageRateIndependent

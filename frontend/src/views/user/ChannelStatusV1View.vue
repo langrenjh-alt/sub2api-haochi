@@ -7,12 +7,7 @@
       :loading="loading"
       :auto-refresh="autoRefresh"
       @update:window="handleWindowChange"
-      @refresh="manualReload"
-    />
-
-    <ChannelCapacityPoolCard
-      :pool="capacityPoolData"
-      :loading="capacityLoading"
+      @refresh="refresh()"
     />
 
     <MonitorCardGrid
@@ -41,10 +36,8 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import {
   list as listChannelMonitorViews,
   status as fetchChannelMonitorDetail,
-  capacityPool as fetchCapacityPool,
   type UserMonitorView,
   type UserMonitorDetail,
-  type CapacityPoolResponse,
 } from '@/api/channelMonitor'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import MonitorHero, {
@@ -52,7 +45,6 @@ import MonitorHero, {
   type OverallStatus,
 } from '@/components/user/monitor/MonitorHero.vue'
 import MonitorCardGrid from '@/components/user/monitor/MonitorCardGrid.vue'
-import ChannelCapacityPoolCard from '@/components/user/monitor/ChannelCapacityPoolCard.vue'
 import MonitorDetailDialog from '@/components/user/MonitorDetailDialog.vue'
 import { DEFAULT_INTERVAL_SECONDS, STATUS_OPERATIONAL } from '@/constants/channelMonitor'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
@@ -63,8 +55,6 @@ const appStore = useAppStore()
 // ── State ──
 const items = ref<UserMonitorView[]>([])
 const loading = ref(false)
-const capacityPoolData = ref<CapacityPoolResponse | null>(null)
-const capacityLoading = ref(false)
 const currentWindow = ref<MonitorWindow>('7d')
 const detailCache = reactive<Record<number, UserMonitorDetail>>({})
 const showDetail = ref(false)
@@ -76,7 +66,8 @@ const autoRefresh = useAutoRefresh({
   storageKey: 'channel-status-auto-refresh',
   intervals: [30, 60, 120] as const,
   defaultInterval: DEFAULT_INTERVAL_SECONDS,
-  onRefresh: () => reload(true),
+  defaultEnabled: true,
+  onRefresh: () => refresh(true),
   shouldPause: () => document.hidden || loading.value,
 })
 const countdown = autoRefresh.countdown
@@ -101,15 +92,10 @@ async function reload(silent = false) {
   const ctrl = new AbortController()
   abortController = ctrl
   if (!silent) loading.value = true
-  if (!silent) capacityLoading.value = true
   try {
-    const [res, pool] = await Promise.all([
-      listChannelMonitorViews({ signal: ctrl.signal }),
-      fetchCapacityPool({ signal: ctrl.signal }),
-    ])
+    const res = await listChannelMonitorViews({ signal: ctrl.signal })
     if (ctrl.signal.aborted || abortController !== ctrl) return
     items.value = res.items || []
-    capacityPoolData.value = pool
   } catch (err: unknown) {
     const e = err as { name?: string; code?: string }
     if (e?.name === 'AbortError' || e?.code === 'ERR_CANCELED') return
@@ -117,15 +103,14 @@ async function reload(silent = false) {
   } finally {
     if (abortController === ctrl) {
       if (!silent) loading.value = false
-      if (!silent) capacityLoading.value = false
       autoRefresh.resetCountdown()
       abortController = null
     }
   }
 }
 
-async function manualReload() {
-  await reload(false)
+async function refresh(silent = false) {
+  await reload(silent)
   // After base reload, refresh any cached detail records so non-7d availability
   // values stay in sync without forcing the user to switch tabs again.
   if (currentWindow.value !== '7d') {
@@ -178,7 +163,7 @@ watch(
 onMounted(() => {
   void reload(false)
   if (appStore.cachedPublicSettings?.channel_monitor_enabled !== false) {
-    autoRefresh.setEnabled(true)
+    autoRefresh.setEnabled(autoRefresh.enabled.value)
   }
 })
 

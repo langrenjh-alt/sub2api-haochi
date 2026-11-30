@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 26 // v26: v25 fork burst-mode snapshot fields plus third-party security-policy snapshot fields
+const apiKeyAuthSnapshotVersion = 26 // v26: group refund-flow concurrency policy
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int
@@ -383,13 +383,6 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			Name:                            apiKey.Group.Name,
 			Platform:                        apiKey.Group.Platform,
 			IsExclusive:                     apiKey.Group.IsExclusive,
-			BurstModeEnabled:                apiKey.Group.BurstModeEnabled,
-			BurstModeThresholdPercent:       apiKey.Group.BurstModeThresholdPercent,
-			BurstMode429RetryCount:          burstMode429RetryCount(apiKey.Group),
-			BurstModeHighUsageEnabled:       apiKey.Group.BurstModeHighUsageEnabled,
-			SecurityPolicyEnabled:           apiKey.Group.SecurityPolicyEnabled,
-			SecurityPolicyMode:              apiKey.Group.SecurityPolicyMode,
-			SecurityPolicyEmailEnabled:      apiKey.Group.SecurityPolicyEmailEnabled,
 			Status:                          apiKey.Group.Status,
 			SubscriptionType:                apiKey.Group.SubscriptionType,
 			RateMultiplier:                  apiKey.Group.RateMultiplier,
@@ -398,6 +391,7 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			MonthlyLimitUSD:                 apiKey.Group.MonthlyLimitUSD,
 			AllowImageGeneration:            apiKey.Group.AllowImageGeneration,
 			AllowBatchImageGeneration:       apiKey.Group.AllowBatchImageGeneration,
+			ImageCountBilling:               apiKey.Group.ImageCountBilling,
 			ImageRateIndependent:            apiKey.Group.ImageRateIndependent,
 			ImageRateMultiplier:             apiKey.Group.ImageRateMultiplier,
 			ImagePrice1K:                    apiKey.Group.ImagePrice1K,
@@ -415,7 +409,7 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			AudioTTSPricePerMillionChars:    apiKey.Group.AudioTTSPricePerMillionChars,
 			AudioSTTPricePerHour:            apiKey.Group.AudioSTTPricePerHour,
 			LongContextPricingEnabled:       apiKey.Group.LongContextPricingEnabled,
-			ModelPricing:                    cloneGroupModelPricing(apiKey.Group.ModelPricing),
+			ModelPricing:                    apiKey.Group.ModelPricing,
 			ClaudeCodeOnly:                  apiKey.Group.ClaudeCodeOnly,
 			FallbackGroupID:                 apiKey.Group.FallbackGroupID,
 			FallbackGroupIDOnInvalidRequest: apiKey.Group.FallbackGroupIDOnInvalidRequest,
@@ -439,9 +433,13 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			PeakStart:                       apiKey.Group.PeakStart,
 			PeakEnd:                         apiKey.Group.PeakEnd,
 			PeakRateMultiplier:              apiKey.Group.PeakRateMultiplier,
-			ProfitControlEnabled:            apiKey.Group.ProfitControlEnabled,
-			ProfitMinMargin:                 apiKey.Group.ProfitMinMargin,
-			ProfitSafetyBuffer:              apiKey.Group.ProfitSafetyBuffer,
+
+			RefundConcurrencyEnabled:           apiKey.Group.RefundConcurrencyEnabled,
+			RefundConcurrencyNewRequestPercent: apiKey.Group.RefundConcurrencyNewRequestPercent,
+
+			ProfitControlEnabled: apiKey.Group.ProfitControlEnabled,
+			ProfitMinMargin:      apiKey.Group.ProfitMinMargin,
+			ProfitSafetyBuffer:   apiKey.Group.ProfitSafetyBuffer,
 		}
 	}
 	return snapshot
@@ -491,13 +489,6 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			Name:                            snapshot.Group.Name,
 			Platform:                        snapshot.Group.Platform,
 			IsExclusive:                     snapshot.Group.IsExclusive,
-			BurstModeEnabled:                snapshot.Group.BurstModeEnabled,
-			BurstModeThresholdPercent:       snapshot.Group.BurstModeThresholdPercent,
-			BurstMode429RetryCount:          snapshot.Group.BurstMode429RetryCount,
-			BurstModeHighUsageEnabled:       snapshot.Group.BurstModeHighUsageEnabled,
-			SecurityPolicyEnabled:           snapshot.Group.SecurityPolicyEnabled,
-			SecurityPolicyMode:              snapshot.Group.SecurityPolicyMode,
-			SecurityPolicyEmailEnabled:      snapshot.Group.SecurityPolicyEmailEnabled,
 			Status:                          snapshot.Group.Status,
 			Hydrated:                        true,
 			SubscriptionType:                snapshot.Group.SubscriptionType,
@@ -507,6 +498,7 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			MonthlyLimitUSD:                 snapshot.Group.MonthlyLimitUSD,
 			AllowImageGeneration:            snapshot.Group.AllowImageGeneration,
 			AllowBatchImageGeneration:       snapshot.Group.AllowBatchImageGeneration,
+			ImageCountBilling:               snapshot.Group.ImageCountBilling,
 			ImageRateIndependent:            snapshot.Group.ImageRateIndependent,
 			ImageRateMultiplier:             snapshot.Group.ImageRateMultiplier,
 			ImagePrice1K:                    snapshot.Group.ImagePrice1K,
@@ -524,7 +516,7 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			AudioTTSPricePerMillionChars:    snapshot.Group.AudioTTSPricePerMillionChars,
 			AudioSTTPricePerHour:            snapshot.Group.AudioSTTPricePerHour,
 			LongContextPricingEnabled:       snapshot.Group.LongContextPricingEnabled,
-			ModelPricing:                    cloneGroupModelPricing(snapshot.Group.ModelPricing),
+			ModelPricing:                    snapshot.Group.ModelPricing,
 			ClaudeCodeOnly:                  snapshot.Group.ClaudeCodeOnly,
 			FallbackGroupID:                 snapshot.Group.FallbackGroupID,
 			FallbackGroupIDOnInvalidRequest: snapshot.Group.FallbackGroupIDOnInvalidRequest,
@@ -548,9 +540,13 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			PeakStart:                       snapshot.Group.PeakStart,
 			PeakEnd:                         snapshot.Group.PeakEnd,
 			PeakRateMultiplier:              snapshot.Group.PeakRateMultiplier,
-			ProfitControlEnabled:            snapshot.Group.ProfitControlEnabled,
-			ProfitMinMargin:                 snapshot.Group.ProfitMinMargin,
-			ProfitSafetyBuffer:              snapshot.Group.ProfitSafetyBuffer,
+
+			RefundConcurrencyEnabled:           snapshot.Group.RefundConcurrencyEnabled,
+			RefundConcurrencyNewRequestPercent: snapshot.Group.RefundConcurrencyNewRequestPercent,
+
+			ProfitControlEnabled: snapshot.Group.ProfitControlEnabled,
+			ProfitMinMargin:      snapshot.Group.ProfitMinMargin,
+			ProfitSafetyBuffer:   snapshot.Group.ProfitSafetyBuffer,
 		}
 	}
 	s.compileAPIKeyIPRules(apiKey)

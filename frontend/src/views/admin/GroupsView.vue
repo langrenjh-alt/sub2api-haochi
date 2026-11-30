@@ -162,7 +162,7 @@
               ]"
             >
               <PlatformIcon :platform="value" size="xs" />
-              {{ t("admin.groups.platforms." + value) }}
+              {{ t("admin.groups.platforms." + value, platformLabel(value)) }}
             </span>
           </template>
 
@@ -368,6 +368,16 @@
             </div>
           </template>
 
+          <template #cell-ip_rotation="{ row }">
+            <IPRotationControl
+              :model-value="row.ip_rotation ?? ipRotationDefaults()"
+              :prefix="'group-ip-rotation-' + row.id"
+              :group-name="row.name"
+              :pending="rotatingGroupIds.has(row.id)"
+              @save="saveIPRotation(row, $event)"
+            />
+          </template>
+
           <template #cell-status="{ value }">
             <span
               :class="[
@@ -488,26 +498,26 @@
         class="space-y-5"
       >
         <div>
-          <label class="input-label">{{ t("admin.groups.form.name") }}</label>
-          <input
+          <GroupI18nField
             v-model="createForm.name"
-            type="text"
+            v-model:i18n="createForm.i18n"
+            :label="t('admin.groups.form.name')"
+            field="name"
             required
-            class="input"
             :placeholder="t('admin.groups.enterGroupName')"
             data-tour="group-form-name"
           />
         </div>
         <div>
-          <label class="input-label">{{
-            t("admin.groups.form.description")
-          }}</label>
-          <textarea
+          <GroupI18nField
             v-model="createForm.description"
+            v-model:i18n="createForm.i18n"
+            :label="t('admin.groups.form.description')"
+            field="description"
+            multiline
             rows="3"
-            class="input"
             :placeholder="t('admin.groups.optionalDescription')"
-          ></textarea>
+          />
         </div>
         <div>
           <label class="input-label">{{
@@ -706,58 +716,6 @@
           </div>
         </div>
 
-        <div class="space-y-3 border-t border-gray-200 pt-4 dark:border-dark-600">
-          <div class="flex items-center justify-between gap-4">
-            <div>
-              <label class="input-label mb-0">{{ t("admin.groups.form.burstMode") }}</label>
-              <p class="input-hint">{{ t("admin.groups.form.burstModeHint") }}</p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="createForm.burst_mode_enabled"
-              @click="createForm.burst_mode_enabled = !createForm.burst_mode_enabled"
-              :class="[
-                'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors',
-                createForm.burst_mode_enabled ? 'bg-primary-500' : 'bg-gray-300 dark:bg-dark-600',
-              ]"
-            >
-              <span :class="['inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform', createForm.burst_mode_enabled ? 'translate-x-6' : 'translate-x-1']" />
-            </button>
-          </div>
-          <div v-if="createForm.burst_mode_enabled">
-            <label class="input-label">{{ t("admin.groups.form.burstModeThreshold") }}</label>
-            <div class="relative">
-              <input v-model.number="createForm.burst_mode_threshold_percent" type="number" min="1" max="100" step="1" required class="input pr-9" />
-              <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">%</span>
-            </div>
-            <p class="input-hint">{{ t("admin.groups.form.burstModeThresholdHint") }}</p>
-            <div class="mt-3">
-              <label class="input-label">{{ t("admin.groups.form.burstMode429RetryCount") }}</label>
-              <input v-model.number="createForm.burst_mode_429_retry_count" type="number" min="1" max="100" step="1" required class="input" />
-              <p class="input-hint">{{ t("admin.groups.form.burstMode429RetryCountHint") }}</p>
-            </div>
-            <div v-if="createForm.platform === 'openai'" class="mt-3 flex items-center justify-between gap-4">
-              <div>
-                <label class="input-label mb-0">{{ t("admin.groups.form.burstModeHighUsage") }}</label>
-                <p class="input-hint">{{ t("admin.groups.form.burstModeHighUsageHint") }}</p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                :aria-checked="createForm.burst_mode_high_usage_enabled"
-                @click="createForm.burst_mode_high_usage_enabled = !createForm.burst_mode_high_usage_enabled"
-                :class="[
-                  'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors',
-                  createForm.burst_mode_high_usage_enabled ? 'bg-primary-500' : 'bg-gray-300 dark:bg-dark-600',
-                ]"
-              >
-                <span :class="['inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform', createForm.burst_mode_high_usage_enabled ? 'translate-x-6' : 'translate-x-1']" />
-              </button>
-            </div>
-          </div>
-        </div>
-
         <!-- Subscription Configuration -->
         <div class="mt-4 border-t pt-4">
           <div>
@@ -890,7 +848,7 @@
                 <span class="min-w-0 flex-1 break-all text-sm text-gray-700 dark:text-gray-300">
                   {{ item.id }}
                   <span
-                    v-if="item.id.endsWith('*')"
+                    v-if="item.id.includes('*')"
                     class="ml-1 rounded bg-primary-50 px-1.5 py-0.5 text-[10px] font-medium text-primary-600 dark:bg-primary-900/30 dark:text-primary-400"
                   >
                     {{ t("admin.groups.modelAllowlist.wildcardTag") }}
@@ -970,6 +928,20 @@
                 class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
               {{ t(imagePricingI18nKey(createForm.platform, "independentMultiplier")) }}
+            </label>
+            <label
+              v-if="
+                createForm.allow_image_generation &&
+                (createForm.platform === 'composite' || createForm.platform === 'openai')
+              "
+              class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+            >
+              <input
+                v-model="createForm.image_count_billing"
+                type="checkbox"
+                class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              />
+              {{ t("admin.groups.imagePricing.perImageBilling") }}
             </label>
           </div>
           <div
@@ -1272,6 +1244,13 @@
         </div>
 
         <!-- 分组利润控制（五个平台 token 请求） -->
+        <IPRotationFields prefix="create-ip-rotation" v-model="createForm.ip_rotation" />
+        <FingerprintMonitorFields prefix="create-fingerprint" v-model="createForm.fingerprint_monitor" />
+        <RefundConcurrencyFields
+          id-prefix="create-refund-concurrency"
+          v-model:enabled="createForm.refund_concurrency_enabled"
+          v-model:percent="createForm.refund_concurrency_new_request_percent"
+        />
         <div v-if="isProfitControlPlatform(createForm.platform)" class="border-t pt-4">
           <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
             <input
@@ -2179,75 +2158,24 @@
         class="space-y-5"
       >
         <div>
-          <label class="input-label">{{ t("admin.groups.form.name") }}</label>
-          <input
+          <GroupI18nField
             v-model="editForm.name"
-            type="text"
+            v-model:i18n="editForm.i18n"
+            :label="t('admin.groups.form.name')"
+            field="name"
             required
-            class="input"
             data-tour="edit-group-form-name"
           />
         </div>
-        <div class="space-y-3 border-t border-gray-200 pt-4 dark:border-dark-600">
-          <div class="flex items-center justify-between gap-4">
-            <div>
-              <label class="input-label mb-0">{{ t("admin.groups.form.burstMode") }}</label>
-              <p class="input-hint">{{ t("admin.groups.form.burstModeHint") }}</p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="editForm.burst_mode_enabled"
-              @click="editForm.burst_mode_enabled = !editForm.burst_mode_enabled"
-              :class="[
-                'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors',
-                editForm.burst_mode_enabled ? 'bg-primary-500' : 'bg-gray-300 dark:bg-dark-600',
-              ]"
-            >
-              <span :class="['inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform', editForm.burst_mode_enabled ? 'translate-x-6' : 'translate-x-1']" />
-            </button>
-          </div>
-          <div v-if="editForm.burst_mode_enabled">
-            <label class="input-label">{{ t("admin.groups.form.burstModeThreshold") }}</label>
-            <div class="relative">
-              <input v-model.number="editForm.burst_mode_threshold_percent" type="number" min="1" max="100" step="1" required class="input pr-9" />
-              <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">%</span>
-            </div>
-            <p class="input-hint">{{ t("admin.groups.form.burstModeThresholdHint") }}</p>
-            <div class="mt-3">
-              <label class="input-label">{{ t("admin.groups.form.burstMode429RetryCount") }}</label>
-              <input v-model.number="editForm.burst_mode_429_retry_count" type="number" min="1" max="100" step="1" required class="input" />
-              <p class="input-hint">{{ t("admin.groups.form.burstMode429RetryCountHint") }}</p>
-            </div>
-            <div v-if="editForm.platform === 'openai'" class="mt-3 flex items-center justify-between gap-4">
-              <div>
-                <label class="input-label mb-0">{{ t("admin.groups.form.burstModeHighUsage") }}</label>
-                <p class="input-hint">{{ t("admin.groups.form.burstModeHighUsageHint") }}</p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                :aria-checked="editForm.burst_mode_high_usage_enabled"
-                @click="editForm.burst_mode_high_usage_enabled = !editForm.burst_mode_high_usage_enabled"
-                :class="[
-                  'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors',
-                  editForm.burst_mode_high_usage_enabled ? 'bg-primary-500' : 'bg-gray-300 dark:bg-dark-600',
-                ]"
-              >
-                <span :class="['inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform', editForm.burst_mode_high_usage_enabled ? 'translate-x-6' : 'translate-x-1']" />
-              </button>
-            </div>
-          </div>
-        </div>
         <div>
-          <label class="input-label">{{
-            t("admin.groups.form.description")
-          }}</label>
-          <textarea
+          <GroupI18nField
             v-model="editForm.description"
+            v-model:i18n="editForm.i18n"
+            :label="t('admin.groups.form.description')"
+            field="description"
+            multiline
             rows="3"
-            class="input"
-          ></textarea>
+          />
         </div>
         <div>
           <label class="input-label">{{
@@ -2581,7 +2509,7 @@
                 <span class="min-w-0 flex-1 break-all text-sm text-gray-700 dark:text-gray-300">
                   {{ item.id }}
                   <span
-                    v-if="item.id.endsWith('*')"
+                    v-if="item.id.includes('*')"
                     class="ml-1 rounded bg-primary-50 px-1.5 py-0.5 text-[10px] font-medium text-primary-600 dark:bg-primary-900/30 dark:text-primary-400"
                   >
                     {{ t("admin.groups.modelAllowlist.wildcardTag") }}
@@ -2661,6 +2589,20 @@
                 class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
               {{ t(imagePricingI18nKey(editForm.platform, "independentMultiplier")) }}
+            </label>
+            <label
+              v-if="
+                editForm.allow_image_generation &&
+                (editForm.platform === 'composite' || editForm.platform === 'openai')
+              "
+              class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+            >
+              <input
+                v-model="editForm.image_count_billing"
+                type="checkbox"
+                class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              />
+              {{ t("admin.groups.imagePricing.perImageBilling") }}
             </label>
           </div>
           <div
@@ -2963,6 +2905,13 @@
         </div>
 
         <!-- 分组利润控制（五个平台 token 请求） -->
+        <IPRotationFields prefix="edit-ip-rotation" v-model="editForm.ip_rotation" />
+        <FingerprintMonitorFields prefix="edit-fingerprint" v-model="editForm.fingerprint_monitor" />
+        <RefundConcurrencyFields
+          id-prefix="edit-refund-concurrency"
+          v-model:enabled="editForm.refund_concurrency_enabled"
+          v-model:percent="editForm.refund_concurrency_new_request_percent"
+        />
         <div v-if="isProfitControlPlatform(editForm.platform)" class="border-t pt-4">
           <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
             <input
@@ -3227,69 +3176,6 @@
           @update:model-value="Object.assign(editCodexManifestConfig, $event)"
           :account-names="editCodexManifestAccountNames"
         />
-
-        <!-- 降智检测：分组级开关与探测参数（自带保存，独立于本表单） -->
-        <DegradationDetectionCard v-if="editingGroup" ref="degradationCard" :key="editingGroup.id" :group-id="editingGroup.id" />
-
-        <!-- 分组统一防降智策略预设：随本表单一起保存，收敛由后端后台任务完成 -->
-        <div class="border-t border-gray-200 pt-4 dark:border-dark-400">
-          <div class="flex items-start justify-between gap-4">
-            <div class="min-w-0">
-              <label class="input-label mb-0">{{ t("admin.groups.antiDegrade.label") }}</label>
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {{ t("admin.groups.antiDegrade.hint") }}
-              </p>
-            </div>
-            <div class="w-60 flex-shrink-0">
-              <Select v-model="editForm.anti_degrade_preset" data-testid="group-anti-degrade-preset" :options="antiDegradeOptions" :disabled="submitting || antiDegradeSyncBusy || !antiDegradeStrategies.length" />
-            </div>
-          </div>
-
-          <p v-if="antiDegradeSelected" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            {{ antiDegradeSelected.description }}
-            <span v-if="antiDegradeSelected.risk">· {{ t("admin.groups.antiDegrade.risk") }}：{{ antiDegradeSelected.risk }}</span>
-          </p>
-          <p v-else class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            {{ t("admin.groups.antiDegrade.offHint") }}
-          </p>
-
-          <!-- 收敛状态：只在保存后/手动触发后才有数据，取不到就不显示 -->
-          <div v-if="editingGroup" class="mt-3 rounded-lg bg-gray-50 p-3 text-xs dark:bg-dark-900">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-gray-500 dark:text-gray-400">
-                <template v-if="antiDegradeSync && antiDegradeSync.enabled">
-                  {{ t("admin.groups.antiDegrade.syncTitle") }}：{{ antiDegradeSync.status?.preset || "—" }}
-                </template>
-                <template v-else>{{ t("admin.groups.antiDegrade.syncUnavailable") }}</template>
-              </span>
-              <span v-if="antiDegradeSync?.status" class="tabular-nums text-gray-600 dark:text-gray-300">
-                {{ t("admin.groups.antiDegrade.syncCounts", {
-                  total: antiDegradeSync.status.total,
-                  applied: antiDegradeSync.status.applied,
-                  reverted: antiDegradeSync.status.reverted,
-                  skipped: antiDegradeSync.status.skipped,
-                  failed: antiDegradeSync.status.failed,
-                }) }}
-              </span>
-              <button
-                type="button"
-                class="btn btn-secondary btn-sm"
-                :disabled="submitting || antiDegradeSyncBusy || !antiDegradeSync?.enabled || editForm.anti_degrade_preset !== (editingGroup?.anti_degrade_preset ?? '')"
-                @click="runAntiDegradeSyncNow"
-              >
-                <Icon v-if="antiDegradeSyncBusy" name="refresh" size="sm" class="mr-1 animate-spin" />
-                {{ t("admin.groups.antiDegrade.syncNow") }}
-              </button>
-            </div>
-            <p v-if="antiDegradeSync?.status?.last_run_at" class="mt-1 text-gray-400">
-              {{ t("admin.groups.antiDegrade.syncLastRun", { at: formatAntiDegradeSyncTime(antiDegradeSync.status.last_run_at) }) }}
-              <span v-if="antiDegradeSync.status.running">· {{ t("admin.groups.antiDegrade.syncRunning") }}</span>
-            </p>
-            <p v-if="antiDegradeSync?.status?.failures?.length" class="mt-1 text-red-600 dark:text-red-400">
-              {{ t("admin.groups.antiDegrade.syncFailures", { first: antiDegradeSync.status.failures[0].account_id, reason: antiDegradeSync.status.failures[0].reason }) }}
-            </p>
-          </div>
-        </div>
 
 
         <div class="border-t border-gray-200 pt-4 mt-4 dark:border-dark-400">
@@ -4004,7 +3890,7 @@
                                     : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
                   ]"
                 >
-                  {{ t("admin.groups.platforms." + group.platform) }}
+                  {{ t("admin.groups.platforms." + group.platform, platformLabel(group.platform)) }}
                 </span>
               </div>
             </div>
@@ -4439,17 +4325,16 @@ import { useOnboardingStore } from "@/stores/onboarding";
 import { adminAPI } from "@/api/admin";
 import type {
   AdminGroup,
-  AntiDegradeStrategy,
   CodexModelsManifestConfig,
   CompositeModelRoute,
   CompositeModelRouteInput,
   CompositeRouteDecision,
   CompositeRouteEndpoint,
   CompositeRouteMatchType,
+  GroupI18n,
   GroupPlatform,
   SubscriptionType,
 } from "@/types";
-import type { GroupAntiDegradeSyncResponse } from "@/api/admin/groups";
 import {
   CONCRETE_PLATFORM_OPTIONS,
   GROUP_PLATFORM_OPTIONS,
@@ -4465,22 +4350,33 @@ import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import EmptyState from "@/components/common/EmptyState.vue";
 import Select from "@/components/common/Select.vue";
 import PlatformIcon from "@/components/common/PlatformIcon.vue";
+import { platformLabel } from "@/utils/platformColors";
 import Icon from "@/components/icons/Icon.vue";
+import GroupI18nField from "@/components/admin/group/GroupI18nField.vue";
 import GroupRateMultipliersModal from "@/components/admin/group/GroupRateMultipliersModal.vue";
 import GroupRPMOverridesModal from "@/components/admin/group/GroupRPMOverridesModal.vue";
 import GroupCapacityBadge from "@/components/common/GroupCapacityBadge.vue";
+import IPRotationFields from "@/components/admin/group/IPRotationFields.vue";
+import IPRotationControl from "@/components/admin/group/IPRotationControl.vue";
+import { ipRotationDefaults, ipRotationPayload } from "@/views/admin/groupIPRotation";
+import type { IPRotation } from "@/types";
+import FingerprintMonitorFields from "@/components/admin/group/FingerprintMonitorFields.vue";
+import { fingerprintDefaults, fingerprintPayload } from "@/views/admin/groupFingerprint";
+import RefundConcurrencyFields from "@/components/admin/group/RefundConcurrencyFields.vue";
+import { isValidRefundConcurrencyPercent } from "@/views/admin/groupsRefundConcurrency";
 import ReasoningEffortPolicyFields from "@/components/admin/group/ReasoningEffortPolicyFields.vue";
 import CodexManifestAccountsField from "@/components/admin/group/CodexManifestAccountsField.vue";
-import DegradationDetectionCard from "@/views/admin/DegradationDetectionCard.vue";
 import PricingEntryCard from "@/components/admin/channel/PricingEntryCard.vue";
 import type { PricingFormEntry } from "@/components/admin/channel/types";
 import {
   apiIntervalsToForm,
   createDefaultTimePricingForm,
   formIntervalsToAPI,
+  formReasoningEffortMultipliersToAPI,
   mTokToPerToken,
   perTokenToMTok,
   toNullableNumber,
+  validateReasoningEffortMultipliers,
 } from "@/components/admin/channel/types";
 import type { ChannelModelPricing } from "@/api/admin/channels";
 import { VueDraggable } from "vue-draggable-plus";
@@ -4528,6 +4424,7 @@ import {
   type ReasoningEffortMappingRow,
 } from "./groupsReasoningEffort";
 import {
+  defaultAllowImageGenerationForPlatform,
   getDefaultImagePreviewPrice,
   getDefaultVideoPreviewPrice,
   getImagePricePlaceholder,
@@ -4555,6 +4452,7 @@ const emptyGroupPricing = (): PricingFormEntry => ({
   cache_write_price: null,
   cache_write_1h_price: null,
   cache_read_price: null,
+  reasoning_effort_multipliers: null,
   image_input_price: null,
   image_output_price: null,
   per_request_price: null,
@@ -4576,6 +4474,9 @@ const groupPricingFromAPI = (
     cache_write_price: perTokenToMTok(entry.cache_write_price),
     cache_write_1h_price: perTokenToMTok(entry.cache_write_1h_price),
     cache_read_price: perTokenToMTok(entry.cache_read_price),
+    reasoning_effort_multipliers: entry.reasoning_effort_multipliers
+      ? { ...entry.reasoning_effort_multipliers }
+      : null,
     image_input_price: perTokenToMTok(entry.image_input_price),
     image_output_price: perTokenToMTok(entry.image_output_price),
     per_request_price: entry.per_request_price,
@@ -4598,6 +4499,9 @@ const groupPricingToAPI = (
       cache_write_price: mTokToPerToken(entry.cache_write_price),
       cache_write_1h_price: mTokToPerToken(entry.cache_write_1h_price),
       cache_read_price: mTokToPerToken(entry.cache_read_price),
+      reasoning_effort_multipliers: formReasoningEffortMultipliersToAPI(
+        entry.reasoning_effort_multipliers,
+      ),
       image_input_price: mTokToPerToken(entry.image_input_price),
       image_output_price: mTokToPerToken(entry.image_output_price),
       per_request_price: toNullableNumber(entry.per_request_price),
@@ -4630,6 +4534,7 @@ const allColumns = computed<Column[]>(() => {
     { key: "id", label: t("admin.groups.columns.id"), sortable: true },
     { key: "platform", label: t("admin.groups.columns.platform"), sortable: true },
     { key: "account_count", label: t("admin.groups.columns.accounts"), sortable: true },
+    { key: "ip_rotation", label: t("admin.groups.ipRotation.title"), sortable: false },
     { key: "status", label: t("admin.groups.columns.status"), sortable: true },
     { key: "actions", label: t("admin.groups.columns.actions"), sortable: false },
   ];
@@ -4906,7 +4811,7 @@ const canCopyAccountsFromGroup = (targetPlatform: GroupPlatform, sourcePlatform:
 
 const copyAccountsGroupLabel = (g: AdminGroup) => {
   const count = g.account_count || 0;
-  const platform = t("admin.groups.platforms." + g.platform);
+  const platform = t("admin.groups.platforms." + g.platform, platformLabel(g.platform));
   return `${g.name} - ${platform} (${t("admin.groups.accountsCount", { count })})`;
 };
 
@@ -4996,9 +4901,9 @@ const showSortModal = ref(false);
 const submitting = ref(false);
 const sortSubmitting = ref(false);
 const editingGroup = ref<AdminGroup | null>(null);
-const degradationCard = ref<InstanceType<typeof DegradationDetectionCard> | null>(null);
 const deletingGroup = ref<AdminGroup | null>(null);
 const duplicatingGroupIds = reactive(new Set<number>());
+const rotatingGroupIds = reactive(new Set<number>());
 const showRateMultipliersModal = ref(false);
 const rateMultipliersGroup = ref<AdminGroup | null>(null);
 const showRPMOverridesModal = ref(false);
@@ -5055,68 +4960,6 @@ type CodexManifestAccountsFieldExpose = {
   resetValidation: () => void;
 };
 const editCodexManifestRef = ref<CodexManifestAccountsFieldExpose | null>(null);
-
-// ---- 分组统一防降智策略预设 ----
-// 预设清单来自服务端注册表（与账号弹窗共用同一接口），此处不硬编码策略。
-const antiDegradeStrategies = ref<AntiDegradeStrategy[]>([]);
-const antiDegradeSync = ref<GroupAntiDegradeSyncResponse | null>(null);
-const antiDegradeSyncBusy = ref(false);
-const antiDegradeOptions = computed(() => [
-  { value: "", label: t("admin.groups.antiDegrade.off") },
-  ...antiDegradeStrategies.value.filter((s) => s.apply_supported && (!s.requires_openai_oauth || editForm.platform === "openai")).map((s) => ({
-    value: s.id,
-    label: s.name,
-  })),
-]);
-const antiDegradeSelected = computed(
-  () => antiDegradeStrategies.value.find((s) => s.id === editForm.anti_degrade_preset) || null
-);
-
-if (typeof adminAPI.accounts?.listAntiDegradeStrategies === "function") {
-  adminAPI.accounts
-    .listAntiDegradeStrategies()
-    .then((list) => {
-      antiDegradeStrategies.value = list;
-    })
-    .catch(() => {
-      antiDegradeStrategies.value = [];
-    });
-}
-
-const formatAntiDegradeSyncTime = (iso: string): string => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
-};
-
-let antiDegradeSyncRequest = 0;
-const loadAntiDegradeSync = async (groupId: number) => {
-  const request = ++antiDegradeSyncRequest;
-  antiDegradeSync.value = null;
-  try {
-    const result = await adminAPI.groups.getAntiDegradeSync(groupId);
-    if (request === antiDegradeSyncRequest && editingGroup.value?.id === groupId) antiDegradeSync.value = result;
-  } catch {
-    if (request === antiDegradeSyncRequest && editingGroup.value?.id === groupId) antiDegradeSync.value = null;
-  }
-};
-
-const runAntiDegradeSyncNow = async () => {
-  const id = editingGroup.value?.id;
-  if (!id || submitting.value || antiDegradeSyncBusy.value || editForm.anti_degrade_preset !== (editingGroup.value?.anti_degrade_preset ?? "")) return;
-  const request = ++antiDegradeSyncRequest;
-  antiDegradeSyncBusy.value = true;
-  try {
-    const result = await adminAPI.groups.triggerAntiDegradeSync(id);
-    if (request !== antiDegradeSyncRequest || editingGroup.value?.id !== id) return;
-    antiDegradeSync.value = result;
-    appStore.showSuccess(t("admin.groups.antiDegrade.syncTriggered"));
-  } catch (error: any) {
-    if (request === antiDegradeSyncRequest && editingGroup.value?.id === id) appStore.showError(extractApiErrorMessage(error, t("admin.groups.antiDegrade.syncFailed")));
-  } finally {
-    if (request === antiDegradeSyncRequest) antiDegradeSyncBusy.value = false;
-  }
-};
-
 const createCodexManifestDefaults = (): CodexModelsManifestConfig => ({
   enabled: false,
   account_ids: [],
@@ -5163,13 +5006,10 @@ const submitEditAllowlistCustomEntry = () => {
 const createForm = reactive({
   name: "",
   description: "",
+  i18n: {} as GroupI18n,
   platform: "anthropic" as GroupPlatform,
   rate_multiplier: 1.0,
   is_exclusive: false,
-  burst_mode_enabled: false,
-  burst_mode_threshold_percent: 90,
-  burst_mode_429_retry_count: 10,
-  burst_mode_high_usage_enabled: false,
   subscription_type: "standard" as SubscriptionType,
   daily_limit_usd: null as number | null,
   weekly_limit_usd: null as number | null,
@@ -5181,6 +5021,7 @@ const createForm = reactive({
   // 图片生成计费配置
   allow_image_generation: false,
   allow_batch_image_generation: false,
+  image_count_billing: false,
   image_rate_independent: false,
   image_rate_multiplier: 1,
   batch_image_discount_multiplier: 0.5,
@@ -5207,6 +5048,10 @@ const createForm = reactive({
   peak_end: "",
   peak_rate_multiplier: 1.0,
   // 分组利润控制（五个 token 平台）；界面按百分比输入，提交时转小数
+  ip_rotation: ipRotationDefaults(),
+  fingerprint_monitor: fingerprintDefaults(),
+  refund_concurrency_enabled: false,
+  refund_concurrency_new_request_percent: 90 as number | string,
   profit_control_enabled: false,
   profit_min_margin_percent: 0,
   profit_safety_buffer_percent: 0,
@@ -5531,13 +5376,10 @@ const convertApiFormatToRoutingRules = async (
 const editForm = reactive({
   name: "",
   description: "",
+  i18n: {} as GroupI18n,
   platform: "anthropic" as GroupPlatform,
   rate_multiplier: 1.0,
   is_exclusive: false,
-  burst_mode_enabled: false,
-  burst_mode_threshold_percent: 90,
-  burst_mode_429_retry_count: 10,
-  burst_mode_high_usage_enabled: false,
   status: "active" as "active" | "inactive",
   subscription_type: "standard" as SubscriptionType,
   daily_limit_usd: null as number | null,
@@ -5550,6 +5392,7 @@ const editForm = reactive({
   // 图片生成计费配置
   allow_image_generation: false,
   allow_batch_image_generation: false,
+  image_count_billing: false,
   image_rate_independent: false,
   image_rate_multiplier: 1,
   batch_image_discount_multiplier: 0.5,
@@ -5576,6 +5419,10 @@ const editForm = reactive({
   peak_end: "",
   peak_rate_multiplier: 1.0,
   // 分组利润控制（五个 token 平台）；界面按百分比输入，提交时转小数
+  ip_rotation: ipRotationDefaults(),
+  fingerprint_monitor: fingerprintDefaults(),
+  refund_concurrency_enabled: false,
+  refund_concurrency_new_request_percent: 90 as number | string,
   profit_control_enabled: false,
   profit_min_margin_percent: 0,
   profit_safety_buffer_percent: 0,
@@ -5604,8 +5451,6 @@ const editForm = reactive({
   copy_accounts_from_group_ids: [] as number[],
   // 分组级 RPM 限制（每用户每分钟最大请求数；0 = 不限制）
   rpm_limit: 0 as number,
-  // 分组统一防降智策略预设（策略注册表 ID）；'' = 不干预，各账号用自己的设置。
-  anti_degrade_preset: "",
   max_reasoning_effort: "",
   max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade,
   reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
@@ -5615,6 +5460,7 @@ type ImagePricingFormState = {
   platform: GroupPlatform;
   allow_image_generation: boolean;
   allow_batch_image_generation: boolean;
+  image_count_billing: boolean;
   rate_multiplier: number;
   image_rate_independent: boolean;
   image_rate_multiplier: number;
@@ -5761,7 +5607,12 @@ const editWebSearchFinalPricePreview = computed(() =>
 const resetDisabledBatchImagePricing = (
   form: Pick<
     ImagePricingFormState,
-    "platform" | "allow_image_generation" | "allow_batch_image_generation" | "batch_image_discount_multiplier" | "batch_image_hold_multiplier"
+    | "platform"
+    | "allow_image_generation"
+    | "allow_batch_image_generation"
+    | "image_count_billing"
+    | "batch_image_discount_multiplier"
+    | "batch_image_hold_multiplier"
   >,
 ) => {
   if (form.platform !== "gemini" || !form.allow_image_generation) {
@@ -5770,6 +5621,12 @@ const resetDisabledBatchImagePricing = (
   if (!form.allow_batch_image_generation) {
     form.batch_image_discount_multiplier = 0.5;
     form.batch_image_hold_multiplier = 0.6;
+  }
+  if (
+    !form.allow_image_generation ||
+    (form.platform !== "composite" && form.platform !== "openai")
+  ) {
+    form.image_count_billing = false;
   }
 };
 
@@ -6000,6 +5857,7 @@ const closeCreateModal = () => {
   clearAllAccountSearchState();
   createForm.name = "";
   createForm.description = "";
+  createForm.i18n = {};
   createForm.platform = "anthropic";
   createForm.rate_multiplier = 1.0;
   createForm.is_exclusive = false;
@@ -6009,6 +5867,7 @@ const closeCreateModal = () => {
   createForm.monthly_limit_usd = null;
   createForm.allow_image_generation = false;
   createForm.allow_batch_image_generation = false;
+  createForm.image_count_billing = false;
   createForm.image_rate_independent = false;
   createForm.image_rate_multiplier = 1;
   createForm.batch_image_discount_multiplier = 0.5;
@@ -6035,10 +5894,10 @@ const closeCreateModal = () => {
   createForm.peak_start = "";
   createForm.peak_end = "";
   createForm.peak_rate_multiplier = 1.0;
-  createForm.burst_mode_enabled = false;
-  createForm.burst_mode_threshold_percent = 90;
-  createForm.burst_mode_429_retry_count = 10;
-  createForm.burst_mode_high_usage_enabled = false;
+  createForm.ip_rotation = ipRotationDefaults();
+  createForm.fingerprint_monitor = fingerprintDefaults();
+  createForm.refund_concurrency_enabled = false;
+  createForm.refund_concurrency_new_request_percent = 90;
   createForm.profit_control_enabled = false;
   createForm.profit_min_margin_percent = 0;
   createForm.profit_safety_buffer_percent = 0;
@@ -6103,23 +5962,13 @@ const validateProfitControlForm = (form: ProfitControlFormState): boolean => {
   return true;
 };
 
-const validateBurstModeThreshold = (form: {
-  burst_mode_enabled: boolean;
-  burst_mode_threshold_percent: number;
-  burst_mode_429_retry_count: number;
-}) => {
-  if (!form.burst_mode_enabled) {
-    return true;
-  }
-  const threshold = Number(form.burst_mode_threshold_percent);
-  if (!Number.isInteger(threshold) || threshold < 1 || threshold > 100) {
-    appStore.showError(t("admin.groups.form.burstModeThresholdRange"));
-    return false;
-  }
-  const retryCount = Number(form.burst_mode_429_retry_count);
-  if (!Number.isInteger(retryCount) || retryCount < 1 || retryCount > 100) {
-    appStore.showError(t("admin.groups.form.burstMode429RetryCountRange"));
-    return false;
+const validateGroupReasoningMultipliers = (pricing: PricingFormEntry[]): boolean => {
+  for (const entry of pricing) {
+    const error = validateReasoningEffortMultipliers(entry.reasoning_effort_multipliers, t);
+    if (error) {
+      appStore.showError(`${entry.models.join(", ") || t("admin.channels.form.unnamed")}: ${error}`);
+      return false;
+    }
   }
   return true;
 };
@@ -6136,12 +5985,21 @@ const handleCreateGroup = async () => {
   ) {
     return;
   }
+  const ipRotation = ipRotationPayload(createForm.ip_rotation);
+  if (!ipRotation) { appStore.showError(t("admin.groups.ipRotation.invalid")); return; }
+  const monitor = fingerprintPayload(createForm.fingerprint_monitor);
+  if (!monitor) { appStore.showError(t("admin.groups.fingerprint.invalid")); return; }
+  if (!createForm.refund_concurrency_enabled && !isValidRefundConcurrencyPercent(createForm.refund_concurrency_new_request_percent)) {
+    createForm.refund_concurrency_new_request_percent = 90;
+  }
+  if (!isValidRefundConcurrencyPercent(createForm.refund_concurrency_new_request_percent)) {
+    appStore.showError(t("admin.groups.refundConcurrency.invalidPercent"));
+    return;
+  }
   if (!validateProfitControlForm(createForm)) {
     return;
   }
-  if (!validateBurstModeThreshold(createForm)) {
-    return;
-  }
+  if (!validateGroupReasoningMultipliers(createForm.model_pricing)) return;
   // 模型白名单：开启且没有任何条目时阻止提交，与后端 400 对齐。
   if (
     createModelAllowlistState.enabled &&
@@ -6162,9 +6020,6 @@ const handleCreateGroup = async () => {
     // 构建请求数据，包含模型路由配置
     const requestData = {
       ...createGroupForm,
-      burst_mode_high_usage_enabled:
-        createForm.platform === "openai" &&
-        createForm.burst_mode_high_usage_enabled,
       force_openai_fast: normalizeGroupOpenAIFast(
         createForm.platform,
         createForm.force_openai_fast,
@@ -6213,6 +6068,10 @@ const handleCreateGroup = async () => {
         createForm.reasoning_effort_mappings,
       ),
       // 利润控制：界面百分比转小数提交；仅五个 token 平台可启用
+      ip_rotation: ipRotation,
+      fingerprint_monitor: monitor,
+      refund_concurrency_enabled: createForm.refund_concurrency_enabled,
+      refund_concurrency_new_request_percent: Number(createForm.refund_concurrency_new_request_percent),
       profit_control_enabled:
         isProfitControlPlatform(createForm.platform) &&
         createForm.profit_control_enabled,
@@ -6274,6 +6133,7 @@ const handleCreateGroup = async () => {
       ? {
           name: createForm.name,
           description: createForm.description,
+          i18n: createForm.i18n,
           platform: createForm.platform,
         }
       : requestData;
@@ -6300,13 +6160,15 @@ const handleEdit = async (group: AdminGroup) => {
   editingGroup.value = group;
   editForm.name = group.name;
   editForm.description = group.description || "";
+  editForm.i18n = Object.fromEntries(
+    Object.entries(group.i18n ?? {}).map(([locale, text]) => [
+      locale,
+      { ...text },
+    ]),
+  );
   editForm.platform = group.platform;
   editForm.rate_multiplier = group.rate_multiplier;
   editForm.is_exclusive = group.is_exclusive;
-  editForm.burst_mode_enabled = group.burst_mode_enabled ?? false;
-  editForm.burst_mode_threshold_percent = group.burst_mode_threshold_percent ?? 90;
-  editForm.burst_mode_429_retry_count = group.burst_mode_429_retry_count ?? 10;
-  editForm.burst_mode_high_usage_enabled = group.burst_mode_high_usage_enabled ?? false;
   editForm.status = group.status;
   editForm.subscription_type = group.subscription_type || "standard";
   editForm.daily_limit_usd = group.daily_limit_usd;
@@ -6320,6 +6182,7 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.allow_image_generation = group.allow_image_generation ?? false;
   editForm.allow_batch_image_generation =
     group.allow_batch_image_generation ?? false;
+  editForm.image_count_billing = group.image_count_billing ?? false;
   editForm.image_rate_independent = group.image_rate_independent ?? false;
   editForm.image_rate_multiplier = group.image_rate_multiplier ?? 1;
   editForm.batch_image_discount_multiplier =
@@ -6345,6 +6208,10 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.peak_start = group.peak_start ?? "";
   editForm.peak_end = group.peak_end ?? "";
   editForm.peak_rate_multiplier = group.peak_rate_multiplier ?? 1.0;
+  editForm.ip_rotation = group.ip_rotation ? { ...group.ip_rotation } : ipRotationDefaults();
+  editForm.fingerprint_monitor = group.fingerprint_monitor ? { ...group.fingerprint_monitor, models: [...group.fingerprint_monitor.models] } : fingerprintDefaults();
+  editForm.refund_concurrency_enabled = group.refund_concurrency_enabled ?? false;
+  editForm.refund_concurrency_new_request_percent = group.refund_concurrency_new_request_percent ?? 90;
   editForm.profit_control_enabled = group.profit_control_enabled ?? false;
   editForm.profit_min_margin_percent = decimalToPercent(
     group.profit_min_margin ?? 0,
@@ -6418,15 +6285,10 @@ const handleEdit = async (group: AdminGroup) => {
     group.model_routing,
   );
   loadModelAllowlistCandidates("edit", group.id, group.platform);
-  // 防降智预设：回填当前值并拉一次收敛状态（拿不到就显示"不可用"）。
-  editForm.anti_degrade_preset = group.anti_degrade_preset ?? "";
-  void loadAntiDegradeSync(group.id);
   showEditModal.value = true;
 };
 
 const closeEditModal = () => {
-  ++antiDegradeSyncRequest;
-  antiDegradeSyncBusy.value = false;
   editModelRoutingRules.value.forEach((rule) => {
     accountSearchRunner.clearKey(getEditRuleSearchKey(rule));
   });
@@ -6443,10 +6305,10 @@ const closeEditModal = () => {
   editForm.peak_start = "";
   editForm.peak_end = "";
   editForm.peak_rate_multiplier = 1.0;
-  editForm.burst_mode_enabled = false;
-  editForm.burst_mode_threshold_percent = 90;
-  editForm.burst_mode_429_retry_count = 10;
-  editForm.burst_mode_high_usage_enabled = false;
+  editForm.ip_rotation = ipRotationDefaults();
+  editForm.fingerprint_monitor = fingerprintDefaults();
+  editForm.refund_concurrency_enabled = false;
+  editForm.refund_concurrency_new_request_percent = 90;
   editForm.profit_control_enabled = false;
   editForm.profit_min_margin_percent = 0;
   editForm.profit_safety_buffer_percent = 0;
@@ -6471,8 +6333,6 @@ const closeEditModal = () => {
   editCodexManifestConfig.value = createCodexManifestDefaults();
   editCodexManifestAccountNames.value = {};
   editCodexManifestRef.value?.resetValidation?.();
-  editForm.anti_degrade_preset = "";
-  antiDegradeSync.value = null;
 };
 
 const handleUpdateGroup = async () => {
@@ -6488,12 +6348,21 @@ const handleUpdateGroup = async () => {
   ) {
     return;
   }
+  const ipRotation = ipRotationPayload(editForm.ip_rotation);
+  if (!ipRotation) { appStore.showError(t("admin.groups.ipRotation.invalid")); return; }
+  const monitor = fingerprintPayload(editForm.fingerprint_monitor);
+  if (!monitor) { appStore.showError(t("admin.groups.fingerprint.invalid")); return; }
+  if (!editForm.refund_concurrency_enabled && !isValidRefundConcurrencyPercent(editForm.refund_concurrency_new_request_percent)) {
+    editForm.refund_concurrency_new_request_percent = 90;
+  }
+  if (!isValidRefundConcurrencyPercent(editForm.refund_concurrency_new_request_percent)) {
+    appStore.showError(t("admin.groups.refundConcurrency.invalidPercent"));
+    return;
+  }
   if (!validateProfitControlForm(editForm)) {
     return;
   }
-  if (!validateBurstModeThreshold(editForm)) {
-    return;
-  }
+  if (!validateGroupReasoningMultipliers(editForm.model_pricing)) return;
   // 模型白名单：开启且没有任何条目时阻止提交，与后端 400 对齐。
   if (
     editModelAllowlistState.enabled &&
@@ -6518,9 +6387,6 @@ const handleUpdateGroup = async () => {
     // 转换 fallback_group_id: null -> 0 (后端使用 0 表示清除)
     const payload = {
       ...editForm,
-      burst_mode_high_usage_enabled:
-        editForm.platform === "openai" &&
-        editForm.burst_mode_high_usage_enabled,
       force_openai_fast: normalizeGroupOpenAIFast(
         editForm.platform,
         editForm.force_openai_fast,
@@ -6582,6 +6448,10 @@ const handleUpdateGroup = async () => {
         editForm.reasoning_effort_mappings,
       ),
       // 利润控制：界面百分比转小数提交；仅五个 token 平台可启用
+      ip_rotation: ipRotation,
+      fingerprint_monitor: monitor,
+      refund_concurrency_enabled: editForm.refund_concurrency_enabled,
+      refund_concurrency_new_request_percent: Number(editForm.refund_concurrency_new_request_percent),
       profit_control_enabled:
         isProfitControlPlatform(editForm.platform) &&
         editForm.profit_control_enabled,
@@ -6645,15 +6515,10 @@ const handleUpdateGroup = async () => {
       ? {
           name: editForm.name,
           description: editForm.description,
+          i18n: editForm.i18n,
         }
       : payload;
     await adminAPI.groups.update(editingGroup.value.id, requestData);
-    if (degradationCard.value && !(await degradationCard.value.save())) {
-      appStore.showError(
-        "分组基本信息已保存；降智检测设置未同步，原因见弹窗内「降智检测」卡片提示",
-      );
-      return;
-    }
     appStore.showSuccess(t("admin.groups.groupUpdated"));
     closeEditModal();
     loadGroups();
@@ -6701,6 +6566,23 @@ const handleRPMOverrides = (group: AdminGroup) => {
   showRPMOverridesModal.value = true;
 };
 
+const saveIPRotation = async (group: AdminGroup, value: IPRotation) => {
+  if (rotatingGroupIds.has(group.id)) return;
+  const policy = ipRotationPayload(value);
+  if (!policy) { appStore.showError(t("admin.groups.ipRotation.invalid")); return; }
+  rotatingGroupIds.add(group.id);
+  try {
+    const saved = await adminAPI.groups.update(group.id, { ip_rotation: policy });
+    const index = groups.value.findIndex(item => item.id === group.id);
+    if (index !== -1) groups.value[index] = saved;
+    appStore.showSuccess(t("admin.groups.ipRotation.saved"));
+  } catch (error: unknown) {
+    appStore.showError(extractApiErrorMessage(error, t("admin.groups.failedToUpdate")));
+  } finally {
+    rotatingGroupIds.delete(group.id);
+  }
+};
+
 const handleDuplicate = async (group: AdminGroup) => {
   if (duplicatingGroupIds.has(group.id)) return;
 
@@ -6730,7 +6612,7 @@ const formatCompositeEndpoint = (endpoint: CompositeRouteEndpoint) =>
 
 const formatCompositePlatform = (platform: string) => {
   if (!platform) return "—";
-  return t(`admin.groups.platforms.${platform}`);
+  return t(`admin.groups.platforms.${platform}`, platformLabel(platform));
 };
 
 const compositeRouteSourceLabel = (source: string) => {
@@ -6964,7 +6846,6 @@ watch(
     }
     if (!supportsLivePlatform(newVal)) {
       createForm.allow_live = false;
-      createForm.burst_mode_high_usage_enabled = false;
     }
     if (!isProfitControlPlatform(newVal)) {
       createForm.profit_control_enabled = false;
@@ -6991,6 +6872,7 @@ watch(
       createForm.require_oauth_only = false;
       createForm.require_privacy_set = false;
     }
+    createForm.allow_image_generation = defaultAllowImageGenerationForPlatform(newVal);
     resetDisabledBatchImagePricing(createForm);
     resetModelAllowlistState(createModelAllowlistState);
     loadModelAllowlistCandidates("create", 0, newVal);
@@ -7022,7 +6904,6 @@ watch(
     }
     if (!supportsLivePlatform(newVal)) {
       editForm.allow_live = false;
-      editForm.burst_mode_high_usage_enabled = false;
     }
     if (!isProfitControlPlatform(newVal)) {
       editForm.profit_control_enabled = false;

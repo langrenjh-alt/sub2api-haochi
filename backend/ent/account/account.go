@@ -56,6 +56,8 @@ const (
 	FieldExpiresAt = "expires_at"
 	// FieldAutoPauseOnExpired holds the string denoting the auto_pause_on_expired field in the database.
 	FieldAutoPauseOnExpired = "auto_pause_on_expired"
+	// FieldFingerprintHoldCount holds the string denoting the fingerprint_hold_count field in the database.
+	FieldFingerprintHoldCount = "fingerprint_hold_count"
 	// FieldSchedulable holds the string denoting the schedulable field in the database.
 	FieldSchedulable = "schedulable"
 	// FieldRateLimitedAt holds the string denoting the rate_limited_at field in the database.
@@ -151,6 +153,7 @@ var Columns = []string{
 	FieldLastUsedAt,
 	FieldExpiresAt,
 	FieldAutoPauseOnExpired,
+	FieldFingerprintHoldCount,
 	FieldSchedulable,
 	FieldRateLimitedAt,
 	FieldRateLimitResetAt,
@@ -216,6 +219,10 @@ var (
 	StatusValidator func(string) error
 	// DefaultAutoPauseOnExpired holds the default value on creation for the "auto_pause_on_expired" field.
 	DefaultAutoPauseOnExpired bool
+	// DefaultFingerprintHoldCount holds the default value on creation for the "fingerprint_hold_count" field.
+	DefaultFingerprintHoldCount int
+	// FingerprintHoldCountValidator is a validator for the "fingerprint_hold_count" field. It is called by the builders before save.
+	FingerprintHoldCountValidator func(int) error
 	// DefaultSchedulable holds the default value on creation for the "schedulable" field.
 	DefaultSchedulable bool
 	// SessionWindowStatusValidator is a validator for the "session_window_status" field. It is called by the builders before save.
@@ -344,6 +351,11 @@ func ByExpiresAt(opts ...sql.OrderTermOption) OrderOption {
 // ByAutoPauseOnExpired orders the results by the auto_pause_on_expired field.
 func ByAutoPauseOnExpired(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAutoPauseOnExpired, opts...).ToFunc()
+}
+
+// ByFingerprintHoldCount orders the results by the fingerprint_hold_count field.
+func ByFingerprintHoldCount(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFingerprintHoldCount, opts...).ToFunc()
 }
 
 // BySchedulable orders the results by the schedulable field.

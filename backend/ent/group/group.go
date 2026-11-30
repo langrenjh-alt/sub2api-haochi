@@ -26,8 +26,14 @@ const (
 	FieldName = "name"
 	// FieldDescription holds the string denoting the description field in the database.
 	FieldDescription = "description"
+	// FieldI18n holds the string denoting the i18n field in the database.
+	FieldI18n = "i18n"
 	// FieldRateMultiplier holds the string denoting the rate_multiplier field in the database.
 	FieldRateMultiplier = "rate_multiplier"
+	// FieldFingerprintMonitor holds the string denoting the fingerprint_monitor field in the database.
+	FieldFingerprintMonitor = "fingerprint_monitor"
+	// FieldIPRotation holds the string denoting the ip_rotation field in the database.
+	FieldIPRotation = "ip_rotation"
 	// FieldPeakRateEnabled holds the string denoting the peak_rate_enabled field in the database.
 	FieldPeakRateEnabled = "peak_rate_enabled"
 	// FieldPeakStart holds the string denoting the peak_start field in the database.
@@ -38,20 +44,6 @@ const (
 	FieldPeakRateMultiplier = "peak_rate_multiplier"
 	// FieldIsExclusive holds the string denoting the is_exclusive field in the database.
 	FieldIsExclusive = "is_exclusive"
-	// FieldBurstModeEnabled holds the string denoting the burst_mode_enabled field in the database.
-	FieldBurstModeEnabled = "burst_mode_enabled"
-	// FieldBurstModeThresholdPercent holds the string denoting the burst_mode_threshold_percent field in the database.
-	FieldBurstModeThresholdPercent = "burst_mode_threshold_percent"
-	// FieldBurstMode429RetryCount holds the string denoting the burst_mode_429_retry_count field in the database.
-	FieldBurstMode429RetryCount = "burst_mode_429_retry_count"
-	// FieldBurstModeHighUsageEnabled holds the string denoting the burst_mode_high_usage_enabled field in the database.
-	FieldBurstModeHighUsageEnabled = "burst_mode_high_usage_enabled"
-	// FieldSecurityPolicyEnabled holds the string denoting the security_policy_enabled field in the database.
-	FieldSecurityPolicyEnabled = "security_policy_enabled"
-	// FieldSecurityPolicyMode holds the string denoting the security_policy_mode field in the database.
-	FieldSecurityPolicyMode = "security_policy_mode"
-	// FieldSecurityPolicyEmailEnabled holds the string denoting the security_policy_email_enabled field in the database.
-	FieldSecurityPolicyEmailEnabled = "security_policy_email_enabled"
 	// FieldStatus holds the string denoting the status field in the database.
 	FieldStatus = "status"
 	// FieldDuplicateOperationID holds the string denoting the duplicate_operation_id field in the database.
@@ -72,6 +64,8 @@ const (
 	FieldAllowImageGeneration = "allow_image_generation"
 	// FieldAllowBatchImageGeneration holds the string denoting the allow_batch_image_generation field in the database.
 	FieldAllowBatchImageGeneration = "allow_batch_image_generation"
+	// FieldImageCountBilling holds the string denoting the image_count_billing field in the database.
+	FieldImageCountBilling = "image_count_billing"
 	// FieldImageRateIndependent holds the string denoting the image_rate_independent field in the database.
 	FieldImageRateIndependent = "image_rate_independent"
 	// FieldImageRateMultiplier holds the string denoting the image_rate_multiplier field in the database.
@@ -148,8 +142,6 @@ const (
 	FieldModelAllowlist = "model_allowlist"
 	// FieldCodexModelsManifestConfig holds the string denoting the codex_models_manifest_config field in the database.
 	FieldCodexModelsManifestConfig = "codex_models_manifest_config"
-	// FieldAntiDegradePreset holds the string denoting the anti_degrade_preset field in the database.
-	FieldAntiDegradePreset = "anti_degrade_preset"
 	// FieldRpmLimit holds the string denoting the rpm_limit field in the database.
 	FieldRpmLimit = "rpm_limit"
 	// FieldMaxReasoningEffort holds the string denoting the max_reasoning_effort field in the database.
@@ -158,6 +150,10 @@ const (
 	FieldMaxReasoningEffortOverLimit = "max_reasoning_effort_over_limit"
 	// FieldReasoningEffortMappings holds the string denoting the reasoning_effort_mappings field in the database.
 	FieldReasoningEffortMappings = "reasoning_effort_mappings"
+	// FieldRefundConcurrencyEnabled holds the string denoting the refund_concurrency_enabled field in the database.
+	FieldRefundConcurrencyEnabled = "refund_concurrency_enabled"
+	// FieldRefundConcurrencyNewRequestPercent holds the string denoting the refund_concurrency_new_request_percent field in the database.
+	FieldRefundConcurrencyNewRequestPercent = "refund_concurrency_new_request_percent"
 	// FieldProfitControlEnabled holds the string denoting the profit_control_enabled field in the database.
 	FieldProfitControlEnabled = "profit_control_enabled"
 	// FieldProfitMinMargin holds the string denoting the profit_min_margin field in the database.
@@ -244,19 +240,15 @@ var Columns = []string{
 	FieldDeletedAt,
 	FieldName,
 	FieldDescription,
+	FieldI18n,
 	FieldRateMultiplier,
+	FieldFingerprintMonitor,
+	FieldIPRotation,
 	FieldPeakRateEnabled,
 	FieldPeakStart,
 	FieldPeakEnd,
 	FieldPeakRateMultiplier,
 	FieldIsExclusive,
-	FieldBurstModeEnabled,
-	FieldBurstModeThresholdPercent,
-	FieldBurstMode429RetryCount,
-	FieldBurstModeHighUsageEnabled,
-	FieldSecurityPolicyEnabled,
-	FieldSecurityPolicyMode,
-	FieldSecurityPolicyEmailEnabled,
 	FieldStatus,
 	FieldDuplicateOperationID,
 	FieldPlatform,
@@ -267,6 +259,7 @@ var Columns = []string{
 	FieldDefaultValidityDays,
 	FieldAllowImageGeneration,
 	FieldAllowBatchImageGeneration,
+	FieldImageCountBilling,
 	FieldImageRateIndependent,
 	FieldImageRateMultiplier,
 	FieldImagePrice1k,
@@ -305,11 +298,12 @@ var Columns = []string{
 	FieldMessagesDispatchModelConfig,
 	FieldModelAllowlist,
 	FieldCodexModelsManifestConfig,
-	FieldAntiDegradePreset,
 	FieldRpmLimit,
 	FieldMaxReasoningEffort,
 	FieldMaxReasoningEffortOverLimit,
 	FieldReasoningEffortMappings,
+	FieldRefundConcurrencyEnabled,
+	FieldRefundConcurrencyNewRequestPercent,
 	FieldProfitControlEnabled,
 	FieldProfitMinMargin,
 	FieldProfitSafetyBuffer,
@@ -350,8 +344,14 @@ var (
 	UpdateDefaultUpdatedAt func() time.Time
 	// NameValidator is a validator for the "name" field. It is called by the builders before save.
 	NameValidator func(string) error
+	// DefaultI18n holds the default value on creation for the "i18n" field.
+	DefaultI18n domain.GroupI18n
 	// DefaultRateMultiplier holds the default value on creation for the "rate_multiplier" field.
 	DefaultRateMultiplier float64
+	// DefaultFingerprintMonitor holds the default value on creation for the "fingerprint_monitor" field.
+	DefaultFingerprintMonitor domain.FingerprintMonitor
+	// DefaultIPRotation holds the default value on creation for the "ip_rotation" field.
+	DefaultIPRotation domain.GroupIPRotation
 	// DefaultPeakRateEnabled holds the default value on creation for the "peak_rate_enabled" field.
 	DefaultPeakRateEnabled bool
 	// DefaultPeakStart holds the default value on creation for the "peak_start" field.
@@ -366,26 +366,6 @@ var (
 	DefaultPeakRateMultiplier float64
 	// DefaultIsExclusive holds the default value on creation for the "is_exclusive" field.
 	DefaultIsExclusive bool
-	// DefaultBurstModeEnabled holds the default value on creation for the "burst_mode_enabled" field.
-	DefaultBurstModeEnabled bool
-	// DefaultBurstModeThresholdPercent holds the default value on creation for the "burst_mode_threshold_percent" field.
-	DefaultBurstModeThresholdPercent int
-	// BurstModeThresholdPercentValidator is a validator for the "burst_mode_threshold_percent" field. It is called by the builders before save.
-	BurstModeThresholdPercentValidator func(int) error
-	// DefaultBurstMode429RetryCount holds the default value on creation for the "burst_mode_429_retry_count" field.
-	DefaultBurstMode429RetryCount int
-	// BurstMode429RetryCountValidator is a validator for the "burst_mode_429_retry_count" field. It is called by the builders before save.
-	BurstMode429RetryCountValidator func(int) error
-	// DefaultBurstModeHighUsageEnabled holds the default value on creation for the "burst_mode_high_usage_enabled" field.
-	DefaultBurstModeHighUsageEnabled bool
-	// DefaultSecurityPolicyEnabled holds the default value on creation for the "security_policy_enabled" field.
-	DefaultSecurityPolicyEnabled bool
-	// DefaultSecurityPolicyMode holds the default value on creation for the "security_policy_mode" field.
-	DefaultSecurityPolicyMode string
-	// SecurityPolicyModeValidator is a validator for the "security_policy_mode" field. It is called by the builders before save.
-	SecurityPolicyModeValidator func(string) error
-	// DefaultSecurityPolicyEmailEnabled holds the default value on creation for the "security_policy_email_enabled" field.
-	DefaultSecurityPolicyEmailEnabled bool
 	// DefaultStatus holds the default value on creation for the "status" field.
 	DefaultStatus string
 	// StatusValidator is a validator for the "status" field. It is called by the builders before save.
@@ -406,6 +386,8 @@ var (
 	DefaultAllowImageGeneration bool
 	// DefaultAllowBatchImageGeneration holds the default value on creation for the "allow_batch_image_generation" field.
 	DefaultAllowBatchImageGeneration bool
+	// DefaultImageCountBilling holds the default value on creation for the "image_count_billing" field.
+	DefaultImageCountBilling bool
 	// DefaultImageRateIndependent holds the default value on creation for the "image_rate_independent" field.
 	DefaultImageRateIndependent bool
 	// DefaultImageRateMultiplier holds the default value on creation for the "image_rate_multiplier" field.
@@ -460,10 +442,6 @@ var (
 	DefaultModelAllowlist domain.GroupModelAllowlist
 	// DefaultCodexModelsManifestConfig holds the default value on creation for the "codex_models_manifest_config" field.
 	DefaultCodexModelsManifestConfig domain.GroupCodexModelsManifestConfig
-	// DefaultAntiDegradePreset holds the default value on creation for the "anti_degrade_preset" field.
-	DefaultAntiDegradePreset string
-	// AntiDegradePresetValidator is a validator for the "anti_degrade_preset" field. It is called by the builders before save.
-	AntiDegradePresetValidator func(string) error
 	// DefaultRpmLimit holds the default value on creation for the "rpm_limit" field.
 	DefaultRpmLimit int
 	// DefaultMaxReasoningEffort holds the default value on creation for the "max_reasoning_effort" field.
@@ -476,6 +454,12 @@ var (
 	MaxReasoningEffortOverLimitValidator func(string) error
 	// DefaultReasoningEffortMappings holds the default value on creation for the "reasoning_effort_mappings" field.
 	DefaultReasoningEffortMappings []domain.ReasoningEffortMapping
+	// DefaultRefundConcurrencyEnabled holds the default value on creation for the "refund_concurrency_enabled" field.
+	DefaultRefundConcurrencyEnabled bool
+	// DefaultRefundConcurrencyNewRequestPercent holds the default value on creation for the "refund_concurrency_new_request_percent" field.
+	DefaultRefundConcurrencyNewRequestPercent int
+	// RefundConcurrencyNewRequestPercentValidator is a validator for the "refund_concurrency_new_request_percent" field. It is called by the builders before save.
+	RefundConcurrencyNewRequestPercentValidator func(int) error
 	// DefaultProfitControlEnabled holds the default value on creation for the "profit_control_enabled" field.
 	DefaultProfitControlEnabled bool
 	// DefaultProfitMinMargin holds the default value on creation for the "profit_min_margin" field.
@@ -547,41 +531,6 @@ func ByIsExclusive(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldIsExclusive, opts...).ToFunc()
 }
 
-// ByBurstModeEnabled orders the results by the burst_mode_enabled field.
-func ByBurstModeEnabled(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldBurstModeEnabled, opts...).ToFunc()
-}
-
-// ByBurstModeThresholdPercent orders the results by the burst_mode_threshold_percent field.
-func ByBurstModeThresholdPercent(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldBurstModeThresholdPercent, opts...).ToFunc()
-}
-
-// ByBurstMode429RetryCount orders the results by the burst_mode_429_retry_count field.
-func ByBurstMode429RetryCount(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldBurstMode429RetryCount, opts...).ToFunc()
-}
-
-// ByBurstModeHighUsageEnabled orders the results by the burst_mode_high_usage_enabled field.
-func ByBurstModeHighUsageEnabled(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldBurstModeHighUsageEnabled, opts...).ToFunc()
-}
-
-// BySecurityPolicyEnabled orders the results by the security_policy_enabled field.
-func BySecurityPolicyEnabled(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSecurityPolicyEnabled, opts...).ToFunc()
-}
-
-// BySecurityPolicyMode orders the results by the security_policy_mode field.
-func BySecurityPolicyMode(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSecurityPolicyMode, opts...).ToFunc()
-}
-
-// BySecurityPolicyEmailEnabled orders the results by the security_policy_email_enabled field.
-func BySecurityPolicyEmailEnabled(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSecurityPolicyEmailEnabled, opts...).ToFunc()
-}
-
 // ByStatus orders the results by the status field.
 func ByStatus(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldStatus, opts...).ToFunc()
@@ -630,6 +579,11 @@ func ByAllowImageGeneration(opts ...sql.OrderTermOption) OrderOption {
 // ByAllowBatchImageGeneration orders the results by the allow_batch_image_generation field.
 func ByAllowBatchImageGeneration(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAllowBatchImageGeneration, opts...).ToFunc()
+}
+
+// ByImageCountBilling orders the results by the image_count_billing field.
+func ByImageCountBilling(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageCountBilling, opts...).ToFunc()
 }
 
 // ByImageRateIndependent orders the results by the image_rate_independent field.
@@ -787,11 +741,6 @@ func ByDefaultMappedModel(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDefaultMappedModel, opts...).ToFunc()
 }
 
-// ByAntiDegradePreset orders the results by the anti_degrade_preset field.
-func ByAntiDegradePreset(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldAntiDegradePreset, opts...).ToFunc()
-}
-
 // ByRpmLimit orders the results by the rpm_limit field.
 func ByRpmLimit(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRpmLimit, opts...).ToFunc()
@@ -805,6 +754,16 @@ func ByMaxReasoningEffort(opts ...sql.OrderTermOption) OrderOption {
 // ByMaxReasoningEffortOverLimit orders the results by the max_reasoning_effort_over_limit field.
 func ByMaxReasoningEffortOverLimit(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMaxReasoningEffortOverLimit, opts...).ToFunc()
+}
+
+// ByRefundConcurrencyEnabled orders the results by the refund_concurrency_enabled field.
+func ByRefundConcurrencyEnabled(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRefundConcurrencyEnabled, opts...).ToFunc()
+}
+
+// ByRefundConcurrencyNewRequestPercent orders the results by the refund_concurrency_new_request_percent field.
+func ByRefundConcurrencyNewRequestPercent(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRefundConcurrencyNewRequestPercent, opts...).ToFunc()
 }
 
 // ByProfitControlEnabled orders the results by the profit_control_enabled field.

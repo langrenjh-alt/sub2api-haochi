@@ -145,6 +145,11 @@ func AutoPauseOnExpired(v bool) predicate.Account {
 	return predicate.Account(sql.FieldEQ(FieldAutoPauseOnExpired, v))
 }
 
+// FingerprintHoldCount applies equality check predicate on the "fingerprint_hold_count" field. It's identical to FingerprintHoldCountEQ.
+func FingerprintHoldCount(v int) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldFingerprintHoldCount, v))
+}
+
 // Schedulable applies equality check predicate on the "schedulable" field. It's identical to SchedulableEQ.
 func Schedulable(v bool) predicate.Account {
 	return predicate.Account(sql.FieldEQ(FieldSchedulable, v))
@@ -1093,6 +1098,46 @@ func AutoPauseOnExpiredEQ(v bool) predicate.Account {
 // AutoPauseOnExpiredNEQ applies the NEQ predicate on the "auto_pause_on_expired" field.
 func AutoPauseOnExpiredNEQ(v bool) predicate.Account {
 	return predicate.Account(sql.FieldNEQ(FieldAutoPauseOnExpired, v))
+}
+
+// FingerprintHoldCountEQ applies the EQ predicate on the "fingerprint_hold_count" field.
+func FingerprintHoldCountEQ(v int) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldFingerprintHoldCount, v))
+}
+
+// FingerprintHoldCountNEQ applies the NEQ predicate on the "fingerprint_hold_count" field.
+func FingerprintHoldCountNEQ(v int) predicate.Account {
+	return predicate.Account(sql.FieldNEQ(FieldFingerprintHoldCount, v))
+}
+
+// FingerprintHoldCountIn applies the In predicate on the "fingerprint_hold_count" field.
+func FingerprintHoldCountIn(vs ...int) predicate.Account {
+	return predicate.Account(sql.FieldIn(FieldFingerprintHoldCount, vs...))
+}
+
+// FingerprintHoldCountNotIn applies the NotIn predicate on the "fingerprint_hold_count" field.
+func FingerprintHoldCountNotIn(vs ...int) predicate.Account {
+	return predicate.Account(sql.FieldNotIn(FieldFingerprintHoldCount, vs...))
+}
+
+// FingerprintHoldCountGT applies the GT predicate on the "fingerprint_hold_count" field.
+func FingerprintHoldCountGT(v int) predicate.Account {
+	return predicate.Account(sql.FieldGT(FieldFingerprintHoldCount, v))
+}
+
+// FingerprintHoldCountGTE applies the GTE predicate on the "fingerprint_hold_count" field.
+func FingerprintHoldCountGTE(v int) predicate.Account {
+	return predicate.Account(sql.FieldGTE(FieldFingerprintHoldCount, v))
+}
+
+// FingerprintHoldCountLT applies the LT predicate on the "fingerprint_hold_count" field.
+func FingerprintHoldCountLT(v int) predicate.Account {
+	return predicate.Account(sql.FieldLT(FieldFingerprintHoldCount, v))
+}
+
+// FingerprintHoldCountLTE applies the LTE predicate on the "fingerprint_hold_count" field.
+func FingerprintHoldCountLTE(v int) predicate.Account {
+	return predicate.Account(sql.FieldLTE(FieldFingerprintHoldCount, v))
 }
 
 // SchedulableEQ applies the EQ predicate on the "schedulable" field.

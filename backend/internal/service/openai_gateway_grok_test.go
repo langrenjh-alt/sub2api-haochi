@@ -661,8 +661,7 @@ func TestForwardGrokResponsesCodexAdditionalToolsUsesMixedCacheIntent(t *testing
 	require.Len(t, tools, 4)
 	require.Equal(t, "function", tools[0].Get("type").String())
 	require.Equal(t, "lookup", tools[0].Get("name").String())
-	require.Equal(t, "function", tools[1].Get("type").String())
-	require.Equal(t, "web_search", tools[1].Get("name").String())
+	require.Equal(t, "web_search", tools[1].Get("type").String())
 	require.Equal(t, "function", tools[2].Get("type").String())
 	require.Equal(t, "apply_patch", tools[2].Get("name").String())
 	require.Equal(t, "x_search", tools[3].Get("type").String())
@@ -673,71 +672,6 @@ func TestForwardGrokResponsesCodexAdditionalToolsUsesMixedCacheIntent(t *testing
 	require.NotEmpty(t, identity)
 	require.Equal(t, identity, upstream.lastReq.Header.Get(grokConversationIDHeader))
 	require.Empty(t, upstream.lastReq.Header.Get(grokClientToolCacheOptInHeader))
-}
-
-func TestForwardGrokResponsesRefreshUsesCurrentJWTTierForFirstRequest(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-
-	tests := []struct {
-		name          string
-		storedTier    string
-		storedJWT     int
-		refreshedTier string
-		refreshedJWT  int
-		wantTools     int
-	}{
-		{name: "paid to free", storedTier: "supergrok", storedJWT: 1, refreshedTier: "free", refreshedJWT: 0, wantTools: 3},
-		{name: "free to paid", storedTier: "free", storedJWT: 0, refreshedTier: "supergrok", refreshedJWT: 1, wantTools: 1},
-	}
-
-	for index, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			accountID := int64(4510 + index)
-			storedToken := grokCacheJWT(t, tt.storedJWT)
-			refreshedToken := grokCacheJWT(t, tt.refreshedJWT)
-			durable := healthyGrokOAuthGatewayTestAccount(accountID, storedToken)
-			durable.Credentials["subscription_tier"] = tt.storedTier
-			durable.Credentials["expires_at"] = time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)
-			selected := snapshotOAuthRefreshAccount(durable)
-
-			repo := &tokenRefreshAccountRepo{snapshotReads: true}
-			repo.accountsByID = map[int64]*Account{accountID: durable}
-			cache := &grokTokenCacheForProviderTest{lockResult: true}
-			provider := NewGrokTokenProvider(repo, cache)
-			provider.SetRefreshAPI(NewOAuthRefreshAPI(repo, cache), &tokenRefresherStub{credentials: map[string]any{
-				"access_token":      refreshedToken,
-				"refresh_token":     "refreshed-token",
-				"expires_at":        time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
-				"base_url":          xai.DefaultCLIBaseURL,
-				"subscription_tier": tt.refreshedTier,
-			}})
-
-			body := []byte(`{"model":"grok","input":"hi","stream":false,"prompt_cache_key":"refresh-session","tools":[{"type":"function","name":"lookup","parameters":{"type":"object"}}],"tool_choice":"auto"}`)
-			recorder := httptest.NewRecorder()
-			c, _ := gin.CreateTestContext(recorder)
-			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(body))
-			c.Set("api_key", &APIKey{ID: accountID})
-			upstream := &httpUpstreamRecorder{resp: &http.Response{
-				StatusCode: http.StatusOK,
-				Header:     http.Header{"Content-Type": []string{"application/json"}},
-				Body:       io.NopCloser(strings.NewReader(`{"id":"resp_refresh_tier","object":"response","model":"grok-4.5","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1}}`)),
-			}}
-			svc := &OpenAIGatewayService{
-				httpUpstream:      upstream,
-				grokTokenProvider: provider,
-				accountRepo:       repo,
-			}
-
-			result, err := svc.forwardGrokResponses(context.Background(), c, selected, body, "grok", false, time.Now())
-
-			require.NoError(t, err)
-			require.NotNil(t, result)
-			require.Equal(t, "Bearer "+refreshedToken, upstream.lastReq.Header.Get("Authorization"))
-			require.Len(t, gjson.GetBytes(upstream.lastBody, "tools").Array(), tt.wantTools)
-			require.Equal(t, storedToken, selected.GetGrokAccessToken(), "scheduler snapshot must remain unchanged")
-			require.Equal(t, refreshedToken, repo.accountsByID[accountID].GetGrokAccessToken())
-		})
-	}
 }
 
 func TestForwardGrokResponsesClaudeDesktopClientToolsUseCacheRoute(t *testing.T) {
@@ -1990,7 +1924,7 @@ func healthyGrokOAuthGatewayTestAccount(id int64, token string) *Account {
 	}
 }
 
-func TestForwardAsChatCompletionsForGrokStopUsesRawFallback(t *testing.T) {
+func TestForwardAsChatCompletionsForGrokStopFallsBackToXAIChatCompletions(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	recorder := httptest.NewRecorder()
@@ -2007,10 +1941,15 @@ func TestForwardAsChatCompletionsForGrokStopUsesRawFallback(t *testing.T) {
 	}
 	upstream := &httpUpstreamRecorder{resp: &http.Response{
 		StatusCode: http.StatusOK,
-		Header:     http.Header{"Content-Type": []string{"application/json"}},
-		Body: io.NopCloser(strings.NewReader(
-			`{"id":"chat_stop","object":"chat.completion","model":"grok-4.5","choices":[{"index":0,"message":{"role":"assistant","content":"raw stop ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":2,"total_tokens":5}}`,
-		)),
+		Header: http.Header{
+			"Content-Type":                   []string{"application/json"},
+			"Xai-Request-Id":                 []string{"xai-req"},
+			"X-Ratelimit-Limit-Requests":     []string{"10"},
+			"X-Ratelimit-Remaining-Requests": []string{"9"},
+			"X-Ratelimit-Limit-Tokens":       []string{"1000"},
+			"X-Ratelimit-Remaining-Tokens":   []string{"990"},
+		},
+		Body: io.NopCloser(strings.NewReader(`{"id":"chatcmpl","object":"chat.completion","model":"grok-4.3","choices":[],"usage":{"prompt_tokens":1,"completion_tokens":2,"prompt_tokens_details":{"cached_tokens":1}}}`)),
 	}}
 	svc := &OpenAIGatewayService{
 		httpUpstream:      upstream,
@@ -2026,12 +1965,12 @@ func TestForwardAsChatCompletionsForGrokStopUsesRawFallback(t *testing.T) {
 	require.NotEqual(t, "raw-client-cache-key", upstream.lastReq.Header.Get(grokConversationIDHeader))
 	require.Equal(t, "grok-4.6", gjson.GetBytes(upstream.lastBody, "model").String())
 	require.False(t, gjson.GetBytes(upstream.lastBody, "prompt_cache_key").Exists())
-	require.Equal(t, "done", gjson.GetBytes(upstream.lastBody, "stop").String())
 	require.Equal(t, "grok", result.Model)
 	require.Equal(t, "grok-4.6", result.UpstreamModel)
-	require.Equal(t, 3, result.Usage.InputTokens)
+	require.Equal(t, 1, result.Usage.InputTokens)
 	require.Equal(t, 2, result.Usage.OutputTokens)
-	require.Zero(t, result.Usage.CacheReadInputTokens)
+	require.Equal(t, 1, result.Usage.CacheReadInputTokens)
+	require.NotNil(t, repo.updates[51][grokQuotaSnapshotExtraKey])
 	require.Equal(t, http.StatusOK, recorder.Code)
 }
 
@@ -2440,7 +2379,7 @@ func TestForwardGrokResponsesInvalidEncryptedContentRetryFailureIsTerminal(t *te
 	require.Equal(t, http.StatusBadRequest, c.GetInt(OpsUpstreamStatusCodeKey))
 }
 
-func TestForwardAsChatCompletionsForGrokAPIKeyUsesConfiguredResponsesEndpoint(t *testing.T) {
+func TestForwardAsChatCompletionsForGrokAPIKeyUsesConfiguredRawEndpointWithoutOAuthIdentity(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
@@ -2457,17 +2396,19 @@ func TestForwardAsChatCompletionsForGrokAPIKeyUsesConfiguredResponsesEndpoint(t 
 			"base_url": "https://grok.example.test/v1",
 		},
 	}
-	upstream := &httpUpstreamRecorder{resp: grokChatBridgeCompletedResponse("resp_api_key_responses", 0)}
+	upstream := &httpUpstreamRecorder{resp: &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(`{"id":"chatcmpl","object":"chat.completion","model":"grok-4.5","choices":[],"usage":{"prompt_tokens":1,"completion_tokens":1}}`)),
+	}}
 	svc := &OpenAIGatewayService{cfg: rawChatCompletionsTestConfig(), httpUpstream: upstream}
 
 	_, err := svc.ForwardAsChatCompletions(context.Background(), c, account, body, "", "")
 	require.NoError(t, err)
-	require.Equal(t, "https://grok.example.test/v1/responses", upstream.lastReq.URL.String())
+	require.Equal(t, "https://grok.example.test/v1/chat/completions", upstream.lastReq.URL.String())
 	require.Equal(t, "Bearer third-party-key", upstream.lastReq.Header.Get("Authorization"))
 	require.Empty(t, upstream.lastReq.Header.Get("X-Grok-Client-Version"))
 	require.NotEqual(t, defaultGrokUpstreamUserAgent(), upstream.lastReq.Header.Get("User-Agent"))
-	require.False(t, gjson.GetBytes(upstream.lastBody, "prompt_cache_key").Exists())
-	require.False(t, gjson.GetBytes(upstream.lastBody, "tools").Exists())
 }
 
 func TestForwardAsChatCompletionsForGrokAPIKeyRejectsNonStreamingResponseWithoutUsage(t *testing.T) {
@@ -2489,20 +2430,16 @@ func TestForwardAsChatCompletionsForGrokAPIKeyRejectsNonStreamingResponseWithout
 	}
 	upstream := &httpUpstreamRecorder{resp: &http.Response{
 		StatusCode: http.StatusOK,
-		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
-		Body: io.NopCloser(strings.NewReader(strings.Join([]string{
-			`data: {"type":"response.output_text.delta","sequence_number":0,"delta":"ok"}`,
-			"",
-			`data: {"type":"response.completed","sequence_number":1,"response":{"id":"resp_missing_usage","object":"response","model":"grok-4.5","status":"completed","output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ok"}]}]}}`,
-			"",
-		}, "\n"))),
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
+		Body: io.NopCloser(strings.NewReader(
+			`{"id":"resp_missing_usage","object":"chat.completion","model":"grok-4.5","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`,
+		)),
 	}}
 	svc := &OpenAIGatewayService{cfg: rawChatCompletionsTestConfig(), httpUpstream: upstream}
 
 	result, err := svc.ForwardAsChatCompletions(context.Background(), c, account, body, "", "")
 
 	require.Nil(t, result)
-	require.Equal(t, "https://grok.example.test/v1/responses", upstream.lastReq.URL.String())
 	var failoverErr *UpstreamFailoverError
 	require.ErrorAs(t, err, &failoverErr)
 	require.Equal(t, http.StatusBadGateway, failoverErr.StatusCode)
@@ -2611,7 +2548,7 @@ func TestAccountTestServiceGrokOAuthPaymentRequiredTemporarilyUnschedulesAccount
 	require.Contains(t, recorder.Body.String(), "Grok Responses API returned 402")
 }
 
-func TestForwardAsChatCompletionsForGrokStreamingUsesXAIResponses(t *testing.T) {
+func TestForwardAsChatCompletionsForGrokStreamingUsesRawXAIChatCompletions(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	recorder := httptest.NewRecorder()
@@ -2626,7 +2563,24 @@ func TestForwardAsChatCompletionsForGrokStreamingUsesXAIResponses(t *testing.T) 
 			accountsByID: map[int64]*Account{53: account},
 		},
 	}
-	upstream := &httpUpstreamRecorder{resp: grokChatBridgeCompletedResponse("resp_stream_responses", 1)}
+	upstreamBody := strings.Join([]string{
+		`data: {"id":"chatcmpl_grok","object":"chat.completion.chunk","model":"grok-4.3","choices":[{"index":0,"delta":{"content":"ok"}}]}`,
+		"",
+		`data: {"id":"chatcmpl_grok","object":"chat.completion.chunk","model":"grok-4.3","choices":[],"usage":{"prompt_tokens":6,"completion_tokens":4,"total_tokens":10,"prompt_tokens_details":{"cached_tokens":1}}}`,
+		"",
+		"data: [DONE]",
+		"",
+	}, "\n")
+	upstream := &httpUpstreamRecorder{resp: &http.Response{
+		StatusCode: http.StatusOK,
+		Header: http.Header{
+			"Content-Type":                   []string{"text/event-stream"},
+			"X-Request-Id":                   []string{"chat-stream-req"},
+			"X-Ratelimit-Limit-Requests":     []string{"10"},
+			"X-Ratelimit-Remaining-Requests": []string{"7"},
+		},
+		Body: io.NopCloser(strings.NewReader(upstreamBody)),
+	}}
 	svc := &OpenAIGatewayService{
 		cfg:               rawChatCompletionsTestConfig(),
 		httpUpstream:      upstream,
@@ -2636,15 +2590,15 @@ func TestForwardAsChatCompletionsForGrokStreamingUsesXAIResponses(t *testing.T) 
 
 	result, err := svc.ForwardAsChatCompletions(context.Background(), c, account, body, "", "")
 	require.NoError(t, err)
-	require.Equal(t, xai.DefaultCLIBaseURL+"/responses", upstream.lastReq.URL.String())
+	require.Equal(t, xai.DefaultCLIBaseURL+"/chat/completions", upstream.lastReq.URL.String())
 	require.Equal(t, "Bearer access-token", upstream.lastReq.Header.Get("Authorization"))
-	require.Equal(t, "application/json, text/event-stream", upstream.lastReq.Header.Get("Accept"))
+	require.Equal(t, "text/event-stream", upstream.lastReq.Header.Get("Accept"))
 	require.Equal(t, xai.CLIUserAgent(xai.CLIClientVersion), upstream.lastReq.Header.Get("User-Agent"))
 	require.Equal(t, "grok-4.6", gjson.GetBytes(upstream.lastBody, "model").String())
-	require.True(t, gjson.GetBytes(upstream.lastBody, "stream").Bool())
+	require.True(t, gjson.GetBytes(upstream.lastBody, "stream_options.include_usage").Bool())
 	require.True(t, result.Stream)
-	require.Equal(t, 9908, result.Usage.InputTokens)
-	require.Equal(t, 12, result.Usage.OutputTokens)
+	require.Equal(t, 6, result.Usage.InputTokens)
+	require.Equal(t, 4, result.Usage.OutputTokens)
 	require.Equal(t, 1, result.Usage.CacheReadInputTokens)
 	require.Contains(t, recorder.Body.String(), "data: [DONE]")
 	require.NotNil(t, repo.updates[53][grokQuotaSnapshotExtraKey])
@@ -2765,7 +2719,7 @@ func TestForwardGrokResponsesFailoverKeepsCacheIdentityAcrossAccounts(t *testing
 	require.Equal(t, "Bearer access-token-b", upstream.requests[1].Header.Get("Authorization"))
 }
 
-func TestForwardAsChatCompletionsForGrokStreamingStopUsesRawFallback(t *testing.T) {
+func TestForwardAsChatCompletionsForGrokStreamingStopFallsBackToRawXAIChatCompletions(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	recorder := httptest.NewRecorder()
@@ -2783,17 +2737,22 @@ func TestForwardAsChatCompletionsForGrokStreamingStopUsesRawFallback(t *testing.
 		},
 	}
 	upstreamBody := strings.Join([]string{
-		`data: {"id":"chat_stream_stop","object":"chat.completion.chunk","model":"grok-4.5","choices":[{"index":0,"delta":{"content":"raw"}}]}`,
+		`data: {"id":"chatcmpl_grok","object":"chat.completion.chunk","model":"grok-4.3","choices":[{"index":0,"delta":{"content":"ok"}}]}`,
 		"",
-		`data: {"id":"chat_stream_stop","object":"chat.completion.chunk","model":"grok-4.5","choices":[],"usage":{"prompt_tokens":3,"completion_tokens":2,"total_tokens":5}}`,
+		`data: {"id":"chatcmpl_grok","object":"chat.completion.chunk","model":"grok-4.3","choices":[],"usage":{"prompt_tokens":6,"completion_tokens":4,"total_tokens":10,"prompt_tokens_details":{"cached_tokens":1}}}`,
 		"",
 		"data: [DONE]",
 		"",
 	}, "\n")
 	upstream := &httpUpstreamRecorder{resp: &http.Response{
 		StatusCode: http.StatusOK,
-		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
-		Body:       io.NopCloser(strings.NewReader(upstreamBody)),
+		Header: http.Header{
+			"Content-Type":                   []string{"text/event-stream"},
+			"X-Request-Id":                   []string{"chat-stream-req"},
+			"X-Ratelimit-Limit-Requests":     []string{"10"},
+			"X-Ratelimit-Remaining-Requests": []string{"7"},
+		},
+		Body: io.NopCloser(strings.NewReader(upstreamBody)),
 	}}
 	svc := &OpenAIGatewayService{
 		cfg:               rawChatCompletionsTestConfig(),
@@ -2812,14 +2771,13 @@ func TestForwardAsChatCompletionsForGrokStreamingStopUsesRawFallback(t *testing.
 	require.NotEmpty(t, upstream.lastReq.Header.Get(grokConversationIDHeader))
 	require.NotEqual(t, "native-client-conversation", upstream.lastReq.Header.Get(grokConversationIDHeader))
 	require.Equal(t, "grok-4.6", gjson.GetBytes(upstream.lastBody, "model").String())
-	require.True(t, gjson.GetBytes(upstream.lastBody, "stream").Bool())
-	require.Equal(t, "done", gjson.GetBytes(upstream.lastBody, "stop").String())
 	require.True(t, gjson.GetBytes(upstream.lastBody, "stream_options.include_usage").Bool())
 	require.True(t, result.Stream)
-	require.Equal(t, 3, result.Usage.InputTokens)
-	require.Equal(t, 2, result.Usage.OutputTokens)
-	require.Zero(t, result.Usage.CacheReadInputTokens)
+	require.Equal(t, 6, result.Usage.InputTokens)
+	require.Equal(t, 4, result.Usage.OutputTokens)
+	require.Equal(t, 1, result.Usage.CacheReadInputTokens)
 	require.Contains(t, recorder.Body.String(), "data: [DONE]")
+	require.NotNil(t, repo.updates[53][grokQuotaSnapshotExtraKey])
 }
 
 func TestForwardAsChatCompletionsForGrokComposerBridgesImageInput(t *testing.T) {
@@ -2992,8 +2950,7 @@ func TestForwardAsAnthropicForGrokFunctionToolUsesCacheCapableMixedRoute(t *test
 	require.Equal(t, "function", tools[0].Get("type").String())
 	require.Equal(t, "lookup", tools[0].Get("name").String())
 	require.Equal(t, "object", tools[0].Get("parameters.type").String())
-	require.Equal(t, "function", tools[1].Get("type").String())
-	require.Equal(t, "web_search", tools[1].Get("name").String())
+	require.Equal(t, "web_search", tools[1].Get("type").String())
 	require.Equal(t, "x_search", tools[2].Get("type").String())
 	require.Equal(t, "auto", gjson.GetBytes(upstream.lastBody, "tool_choice").String())
 

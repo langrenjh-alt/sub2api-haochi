@@ -4,6 +4,29 @@
  */
 
 import { apiClient } from '../client'
+
+export interface LocalIPv6Status {
+  enabled: boolean
+  prefix: string
+  excluded: string[]
+  interface: string
+  entries: number
+  bound: number
+  max_batch: number
+  proxy_host: string
+  proxy_port: number
+}
+
+export async function localIPv6Status(): Promise<LocalIPv6Status> {
+  const { data } = await apiClient.get<LocalIPv6Status>('/admin/proxies/local-ipv6/status')
+  return data
+}
+
+export async function createLocalIPv6Batch(count: number, namePrefix: string, key: string): Promise<Proxy[]> {
+  const { data } = await apiClient.post<Proxy[]>('/admin/proxies/local-ipv6/batch', { count, name_prefix: namePrefix }, { timeout: 120000, headers: { 'Idempotency-Key': key } })
+  assertProxyArray(data)
+  return data
+}
 import type {
   Proxy,
   ProxyAccountSummary,
@@ -265,6 +288,8 @@ export async function importData(payload: {
 }
 
 export const proxiesAPI = {
+  localIPv6Status,
+  createLocalIPv6Batch,
   list,
   getAll,
   getAllWithCount,

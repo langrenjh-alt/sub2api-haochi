@@ -42,6 +42,27 @@ export default {
 
     // Proxies Management
     proxies: {
+      localIPv6: {
+        "title": "本机IPv6",
+        "fixedTitle": "固定 IPv6 出口",
+        "description": "自动配置本机 IPv6 地址并创建专属 HTTP 代理。每条代理固定一个出口，重启后仍保持不变，不影响其他服务的地址。",
+        "managed": "条已管理",
+        "unavailable": "本机 IPv6 管理服务尚未就绪。",
+        "addressOptional": "指定 IPv6 地址（可选）",
+        "address": "本机 IPv6 地址",
+        "addressHint": "留空时跨可用 /64 子网随机分配；已有服务使用的子网会自动排除。填写地址时仅创建一条。",
+        "count": "创建数量（1–10,000）",
+        "namePrefix": "名称前缀（可选）",
+        "progress": "已创建 {done} / {total} 条",
+        "createHint": "分批创建；停止后保留已经创建的条目。创建完成后可使用连接测试检查实际出口。",
+        "stopAfterBatch": "完成本批后停止",
+        "create": "创建固定 IPv6 代理",
+        "partial": "本批返回数量不完整，请刷新列表核对",
+        "created": "已创建 {count} 条本机 IPv6 代理",
+        "editHint": "保存会同步更换本机地址；代理入口和凭据保持不变。有连接进行时请等待结束再改。删除仅清理本功能创建的地址，已绑定账号的代理先解绑再删。",
+        "invalid": "请输入完整 IPv6 地址，不要填写网段、方括号或端口"
+},
+
       title: 'IP管理',
       description: '管理代理服务器配置',
       createProxy: '添加代理',
@@ -527,6 +548,8 @@ export default {
       allTypes: '全部类型',
       inputCost: '输入费用',
       outputCost: '输出费用',
+      longContext: '长上下文',
+      longContextPricingTooltip: '已应用长上下文计费。输入和输出费率取决于定价档位，并非统一倍率。',
       cacheCreationCost: '缓存创建费用',
       cacheReadCost: '缓存读取费用',
       inputTokens: '输入 Token',

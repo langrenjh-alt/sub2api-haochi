@@ -3,11 +3,13 @@ package service
 import (
 	"context"
 	"net/http"
+	"sync"
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/localipv6"
 )
 
 // AdminService interface defines admin management operations
@@ -233,27 +235,22 @@ type AdminBoundAuthIdentityChannel struct {
 }
 
 type CreateGroupInput struct {
-	Name                       string
-	Description                string
-	Platform                   string
-	RateMultiplier             float64
-	IsExclusive                bool
-	BurstModeEnabled           bool
-	BurstModeThresholdPercent  *int
-	BurstMode429RetryCount     *int
-	BurstModeHighUsageEnabled  bool
-	SubscriptionType           string   // standard/subscription
-	DailyLimitUSD              *float64 // 日限额 (USD)
-	WeeklyLimitUSD             *float64 // 周限额 (USD)
-	MonthlyLimitUSD            *float64 // 月限额 (USD)
-	LongContextPricingEnabled  bool
-	ModelPricing               []ChannelModelPricing
-	SecurityPolicyEnabled      bool
-	SecurityPolicyMode         string
-	SecurityPolicyEmailEnabled *bool
+	Name                      string
+	Description               string
+	I18n                      GroupI18n // 名称与描述的界面语言译文
+	Platform                  string
+	RateMultiplier            float64
+	IsExclusive               bool
+	SubscriptionType          string   // standard/subscription
+	DailyLimitUSD             *float64 // 日限额 (USD)
+	WeeklyLimitUSD            *float64 // 周限额 (USD)
+	MonthlyLimitUSD           *float64 // 月限额 (USD)
+	LongContextPricingEnabled bool
+	ModelPricing              []ChannelModelPricing
 	// 图片生成计费配置（仅 antigravity 平台使用）
 	AllowImageGeneration         bool
 	AllowBatchImageGeneration    bool
+	ImageCountBilling            bool
 	ImageRateIndependent         bool
 	ImageRateMultiplier          *float64
 	BatchImageDiscountMultiplier *float64
@@ -303,9 +300,6 @@ type CreateGroupInput struct {
 	ModelAllowlist              GroupModelAllowlist
 	// CodexModelsManifestConfig 固定账号 manifest 配置；创建路径禁止开启，仅编辑可配置。
 	CodexModelsManifestConfig GroupCodexModelsManifestConfig
-	// AntiDegradePreset 分组统一防降智策略预设；创建路径同样禁止设置，
-	// 账号绑定发生在创建之后，创建时无可收敛的成员。
-	AntiDegradePreset string
 	// RPMLimit 分组 RPM 上限（0 = 不限制）
 	RPMLimit int
 	// MaxReasoningEffort Anthropic/OpenAI 请求的推理强度上限，空字符串表示不限制。
@@ -315,6 +309,12 @@ type CreateGroupInput struct {
 	// ReasoningEffortMappings Anthropic/OpenAI 推理强度映射，可按模型精确名、前缀或后缀限定。
 	ReasoningEffortMappings []ReasoningEffortMapping
 	// 分组利润控制（五个 token 平台分组可启用；margin/buffer 为小数，nil 按 0 处理）
+
+	FingerprintMonitor                 *FingerprintMonitor
+	IPRotation                         *IPRotation
+	RefundConcurrencyEnabled           bool
+	RefundConcurrencyNewRequestPercent *int
+
 	ProfitControlEnabled bool
 	ProfitMinMargin      *float64
 	ProfitSafetyBuffer   *float64
@@ -323,28 +323,23 @@ type CreateGroupInput struct {
 }
 
 type UpdateGroupInput struct {
-	Name                       string
-	Description                *string
-	Platform                   string
-	RateMultiplier             *float64 // 使用指针以支持设置为0
-	IsExclusive                *bool
-	BurstModeEnabled           *bool
-	BurstModeThresholdPercent  *int
-	BurstMode429RetryCount     *int
-	BurstModeHighUsageEnabled  *bool
-	Status                     string
-	SubscriptionType           string   // standard/subscription
-	DailyLimitUSD              *float64 // 日限额 (USD)
-	WeeklyLimitUSD             *float64 // 周限额 (USD)
-	MonthlyLimitUSD            *float64 // 月限额 (USD)
-	LongContextPricingEnabled  *bool
-	ModelPricing               *[]ChannelModelPricing
-	SecurityPolicyEnabled      *bool
-	SecurityPolicyMode         *string
-	SecurityPolicyEmailEnabled *bool
+	Name                      string
+	Description               *string
+	I18n                      *GroupI18n // nil 表示不修改；非 nil 整体替换
+	Platform                  string
+	RateMultiplier            *float64 // 使用指针以支持设置为0
+	IsExclusive               *bool
+	Status                    string
+	SubscriptionType          string   // standard/subscription
+	DailyLimitUSD             *float64 // 日限额 (USD)
+	WeeklyLimitUSD            *float64 // 周限额 (USD)
+	MonthlyLimitUSD           *float64 // 月限额 (USD)
+	LongContextPricingEnabled *bool
+	ModelPricing              *[]ChannelModelPricing
 	// 图片生成计费配置（仅 antigravity 平台使用）
 	AllowImageGeneration         *bool
 	AllowBatchImageGeneration    *bool
+	ImageCountBilling            *bool
 	ImageRateIndependent         *bool
 	ImageRateMultiplier          *float64
 	BatchImageDiscountMultiplier *float64
@@ -394,8 +389,6 @@ type UpdateGroupInput struct {
 	ModelAllowlist              *GroupModelAllowlist
 	// CodexModelsManifestConfig nil 表示不修改；非 openai 平台会被归一化为关闭。
 	CodexModelsManifestConfig *GroupCodexModelsManifestConfig
-	// AntiDegradePreset nil 表示不修改；空字符串表示关闭分组预设（组内账号回滚到自身设置）。
-	AntiDegradePreset *string
 	// RPMLimit 分组 RPM 上限（0 = 不限制），nil 表示未提供不改动。
 	RPMLimit *int
 	// MaxReasoningEffort 空字符串表示清除上限；nil 表示未提供不改动。
@@ -405,6 +398,12 @@ type UpdateGroupInput struct {
 	// ReasoningEffortMappings nil 表示不修改，空数组表示清空，非空数组表示替换。
 	ReasoningEffortMappings *[]ReasoningEffortMapping
 	// 分组利润控制（nil 表示不修改；margin/buffer 为小数）
+
+	FingerprintMonitor                 *FingerprintMonitor
+	IPRotation                         *IPRotation
+	RefundConcurrencyEnabled           *bool
+	RefundConcurrencyNewRequestPercent *int
+
 	ProfitControlEnabled *bool
 	ProfitMinMargin      *float64
 	ProfitSafetyBuffer   *float64
@@ -413,6 +412,7 @@ type UpdateGroupInput struct {
 }
 
 type CreateAccountInput struct {
+	ProxyMode          string // 受限写入在验权后选择代理。
 	Name               string
 	Notes              *string
 	Platform           string
@@ -445,6 +445,7 @@ type ShadowOptions struct {
 }
 
 type UpdateAccountInput struct {
+	ProxyMode             string // 受限写入在验权后选择代理。
 	Name                  string
 	Notes                 *string
 	Type                  string // Account type: oauth, setup-token, apikey
@@ -541,6 +542,10 @@ type BulkUpdateAccountsResult struct {
 }
 
 type CreateProxyInput struct {
+	Kind                string
+	LocalIPv6Address    string
+	LocalIPv6NamePrefix string
+
 	Name           string
 	Protocol       string
 	Host           string
@@ -556,6 +561,8 @@ type CreateProxyInput struct {
 // UpdateProxyInput preserves omitted expiry/backup values; Clear flags explicitly
 // remove them. A nil ExpiryWarnDays preserves the current warning period.
 type UpdateProxyInput struct {
+	LocalIPv6Address *string
+
 	Name           string
 	Protocol       string
 	Host           string
@@ -702,6 +709,9 @@ var ErrRPMStatusUnavailable = infraerrors.New(http.StatusNotImplemented, "RPM_ST
 
 // adminServiceImpl implements AdminService
 type adminServiceImpl struct {
+	localIPv6   localipv6.Manager
+	localIPv6Mu sync.Mutex
+
 	cfg                  *config.Config
 	userRepo             UserRepository
 	groupRepo            GroupRepository
@@ -772,7 +782,8 @@ func NewAdminService(
 	compositeResolver *CompositeRouteResolver,
 	channelCacheInvalidator ChannelCacheInvalidator,
 ) AdminService {
-	return &adminServiceImpl{
+	impl := &adminServiceImpl{
+		localIPv6:            localipv6.FromEnvironment(),
 		cfg:                  cfg,
 		userRepo:             userRepo,
 		groupRepo:            groupRepo,
@@ -802,4 +813,6 @@ func NewAdminService(
 
 		channelCacheInvalidator: channelCacheInvalidator,
 	}
+	impl.startLocalIPv6Reconciler()
+	return impl
 }

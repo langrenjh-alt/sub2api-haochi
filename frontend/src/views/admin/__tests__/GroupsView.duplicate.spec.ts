@@ -142,7 +142,7 @@ const DataTableStub = defineComponent({
     columns: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false }
   },
-  template: '<div><div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div></div>'
+  template: '<div><div v-for="row in data" :key="row.id"><slot name="cell-ip_rotation" :row="row" /><slot name="cell-actions" :row="row" /></div></div>'
 })
 
 const BaseDialogStub = defineComponent({
@@ -215,6 +215,114 @@ describe('GroupsView duplicate action', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('saves list IP rotation settings and changes enabled state without altering its policy', async () => {
+    const stored = { ...sourceGroup, ip_rotation: { enabled: false, interval_minutes: 30, strategy: 'random' as const } }
+    listGroups.mockResolvedValue({ items: [stored], total: 1, page: 1, page_size: 20, pages: 1 })
+    updateGroup.mockImplementation((_id, payload) => Promise.resolve({ ...stored, ...payload }))
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.get('#group-ip-rotation-42-toggle').attributes('aria-checked')).toBe('false')
+    await wrapper.get('#group-ip-rotation-42-settings-interval').setValue('7')
+    await wrapper.get('#group-ip-rotation-42-settings-strategy').setValue('least_used')
+    await wrapper.get('details button').trigger('click')
+    await flushPromises()
+    expect(updateGroup).toHaveBeenLastCalledWith(42, { ip_rotation: { enabled: false, interval_minutes: 7, strategy: 'least_used' } })
+    await wrapper.get('#group-ip-rotation-42-toggle').trigger('click')
+    await flushPromises()
+    expect(updateGroup).toHaveBeenLastCalledWith(42, { ip_rotation: { enabled: true, interval_minutes: 7, strategy: 'least_used' } })
+    expect(wrapper.get('#group-ip-rotation-42-toggle').attributes('aria-checked')).toBe('true')
+    wrapper.unmount()
+  })
+
+  it('locks the list switch during save and preserves its previous state on failure', async () => {
+    let rejectUpdate!: (reason: Error) => void
+    updateGroup.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectUpdate = reject }))
+    const wrapper = mountView()
+    await flushPromises()
+    const toggle = wrapper.get('#group-ip-rotation-42-toggle')
+    void toggle.trigger('click')
+    void toggle.trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(updateGroup).toHaveBeenCalledTimes(1)
+    expect(toggle.attributes('disabled')).toBeDefined()
+    rejectUpdate(new Error('pool unavailable'))
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('pool unavailable')
+    expect(toggle.attributes('disabled')).toBeUndefined()
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    wrapper.unmount()
+  })
+
+  it('submits custom IP rotation configuration from edit and rejects invalid intervals', async () => {
+    updateGroup.mockResolvedValue(sourceGroup)
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find(b => b.text() === 'common.edit')!.trigger('click')
+    await flushPromises()
+    await wrapper.get('#edit-ip-rotation-toggle').trigger('click')
+    await wrapper.get('#edit-ip-rotation-strategy').setValue('least_used')
+    for (const value of ['', '0', '1.5', '10081']) {
+      await wrapper.get('#edit-ip-rotation-interval').setValue(value)
+      await wrapper.get('#edit-group-form').trigger('submit')
+      await flushPromises()
+      expect(updateGroup).not.toHaveBeenCalled()
+      expect(showError).toHaveBeenLastCalledWith('admin.groups.ipRotation.invalid')
+    }
+    await wrapper.get('#edit-ip-rotation-interval').setValue('15')
+    await wrapper.get('#edit-group-form').trigger('submit')
+    await flushPromises()
+    expect(updateGroup).toHaveBeenCalledWith(42, expect.objectContaining({ ip_rotation: { enabled: true, interval_minutes: 15, strategy: 'least_used' } }))
+    wrapper.unmount()
+  })
+
+  it('enables refund coordination with default 90, saves a custom ratio and reloads it', async () => {
+    updateGroup.mockResolvedValue(sourceGroup)
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find(b => b.text() === 'common.edit')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('#edit-refund-concurrency-percent').exists()).toBe(false)
+    await wrapper.get('#edit-refund-concurrency-toggle').trigger('click')
+    expect(wrapper.get<HTMLInputElement>('#edit-refund-concurrency-percent').element.value).toBe('90')
+    await wrapper.get('#edit-refund-concurrency-percent').setValue('75')
+    await wrapper.get('#edit-group-form').trigger('submit')
+    await flushPromises()
+    expect(updateGroup).toHaveBeenCalledWith(42, expect.objectContaining({
+      refund_concurrency_enabled: true, refund_concurrency_new_request_percent: 75,
+    }))
+    wrapper.unmount()
+    const stored = { ...sourceGroup, refund_concurrency_enabled: true, refund_concurrency_new_request_percent: 75 }
+    listGroups.mockResolvedValue({ items: [stored], total: 1, page: 1, page_size: 20, pages: 1 })
+    const reopened = mountView()
+    await flushPromises()
+    await reopened.findAll('button').find(b => b.text() === 'common.edit')!.trigger('click')
+    await flushPromises()
+    expect(reopened.get<HTMLInputElement>('#edit-refund-concurrency-percent').element.value).toBe('75')
+    await reopened.get('#edit-refund-concurrency-toggle').trigger('click')
+    await reopened.get('#edit-group-form').trigger('submit')
+    await flushPromises()
+    expect(updateGroup).toHaveBeenLastCalledWith(42, expect.objectContaining({
+      refund_concurrency_enabled: false, refund_concurrency_new_request_percent: 75,
+    }))
+    reopened.unmount()
+  })
+
+  it('blocks invalid refund coordination ratios before sending an update', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find(b => b.text() === 'common.edit')!.trigger('click')
+    await flushPromises()
+    await wrapper.get('#edit-refund-concurrency-toggle').trigger('click')
+    for (const value of ['', '0', '101', '90.5']) {
+      await wrapper.get('#edit-refund-concurrency-percent').setValue(value)
+      await wrapper.get('#edit-group-form').trigger('submit')
+      await flushPromises()
+      expect(updateGroup).not.toHaveBeenCalled()
+      expect(showError).toHaveBeenLastCalledWith('admin.groups.refundConcurrency.invalidPercent')
+    }
+    wrapper.unmount()
   })
 
   it('duplicates the selected group, reports success, and refreshes the list', async () => {
@@ -322,6 +430,65 @@ describe('GroupsView duplicate action', () => {
 
     expect(updateGroup).toHaveBeenCalledTimes(1)
     expect(showError).toHaveBeenCalledWith('group name already exists')
+    wrapper.unmount()
+  })
+
+  it('loads, edits, and saves custom reasoning multipliers for group pricing', async () => {
+    const group = {
+      ...sourceGroup,
+      model_pricing: [{
+        platform: 'openai', models: ['example-model'], billing_mode: 'token',
+        input_price: 3e-6, output_price: 15e-6, cache_write_price: null, cache_read_price: null,
+        image_input_price: null, image_output_price: null, per_request_price: null,
+        reasoning_effort_multipliers: { high: 1.5, max: 3 }, intervals: [], time_pricing: null,
+      }],
+    }
+    listGroups.mockResolvedValue({ items: [group], total: 1, page: 1, page_size: 20, pages: 1 })
+    updateGroup.mockResolvedValue(group)
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === 'common.edit')!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get<HTMLInputElement>('[data-reasoning-effort="high"]').element.value).toBe('1.5')
+    await wrapper.get('[data-reasoning-effort="high"]').setValue('0.5')
+    await wrapper.get('[data-reasoning-effort="max"]').setValue('')
+    await wrapper.get('#edit-group-form').trigger('submit')
+    await flushPromises()
+    expect(updateGroup).toHaveBeenCalledWith(42, expect.objectContaining({
+      model_pricing: [expect.objectContaining({ reasoning_effort_multipliers: { high: 0.5 } })],
+    }))
+    wrapper.unmount()
+  })
+
+  it('blocks saving an invalid group reasoning multiplier and allows clearing it', async () => {
+    const group = {
+      ...sourceGroup,
+      model_pricing: [{
+        platform: 'openai', models: ['example-model'], billing_mode: 'token',
+        input_price: 3e-6, output_price: 15e-6, cache_write_price: null, cache_read_price: null,
+        image_input_price: null, image_output_price: null, per_request_price: null,
+        reasoning_effort_multipliers: { high: 1.5 }, intervals: [], time_pricing: null,
+      }],
+    }
+    listGroups.mockResolvedValue({ items: [group], total: 1, page: 1, page_size: 20, pages: 1 })
+    updateGroup.mockResolvedValue(group)
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === 'common.edit')!.trigger('click')
+    await flushPromises()
+
+    await wrapper.get('[data-reasoning-effort="high"]').setValue('0')
+    await wrapper.get('#edit-group-form').trigger('submit')
+    expect(updateGroup).not.toHaveBeenCalled()
+    expect(showError).toHaveBeenCalledWith(expect.stringContaining('reasoningEffortMultiplierPositive'))
+
+    await wrapper.get('[data-testid="reasoning-effort-multipliers"] button').trigger('click')
+    await wrapper.get('#edit-group-form').trigger('submit')
+    await flushPromises()
+    expect(updateGroup).toHaveBeenCalledWith(42, expect.objectContaining({
+      model_pricing: [expect.objectContaining({ reasoning_effort_multipliers: null })],
+    }))
     wrapper.unmount()
   })
 

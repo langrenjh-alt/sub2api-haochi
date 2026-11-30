@@ -30,6 +30,8 @@ func RegisterAdminRoutes(
 	// 审计中间件挂在认证之后：所有管理面变更类操作 + 敏感读取入审计日志
 	admin.Use(gin.HandlerFunc(auditLog))
 	admin.Use(middleware.AdminComplianceGuard(settingService))
+	// 受限密钥的账户操作走独立资源校验，普通管理员保持原处理器。
+	admin.Use(h.Admin.Account.ScopedAdminKeyAccounts)
 	{
 		// 部署与运营合规确认
 		registerAdminComplianceRoutes(admin, h)
@@ -39,16 +41,12 @@ func RegisterAdminRoutes(
 
 		// 用户管理
 		registerUserManagementRoutes(admin, h)
-		registerRelayManagementRoutes(admin, h)
 
 		// 分组管理
 		registerGroupRoutes(admin, h)
 
 		// 账号管理
 		registerAccountRoutes(admin, h, stepUpAuth)
-		registerWishTeamRoutes(admin, h)
-		registerPoolRunwayRoutes(admin, h)
-		registerCodexTurnStateRoutes(admin, h)
 
 		// 公告管理
 		registerAnnouncementRoutes(admin, h)
@@ -78,7 +76,7 @@ func RegisterAdminRoutes(
 		registerPromoCodeRoutes(admin, h)
 
 		// 系统设置
-		registerSettingsRoutes(admin, h)
+		registerSettingsRoutes(admin, h, stepUpAuth)
 
 		// 数据管理
 		registerDataManagementRoutes(admin, h, stepUpAuth)
@@ -90,7 +88,7 @@ func RegisterAdminRoutes(
 		registerOpsRoutes(admin, h)
 
 		// 系统管理
-		registerSystemRoutes(admin, h, stepUpAuth)
+		registerSystemRoutes(admin, h)
 
 		// 订阅管理
 		registerSubscriptionRoutes(admin, h)
@@ -125,27 +123,6 @@ func RegisterAdminRoutes(
 
 		// 风控中心
 		registerContentModerationRoutes(admin, h)
-		registerSecurityPolicyRoutes(admin, h)
-
-		// 分组安全策略（自定义词包 + 会话解封）
-
-		// 全站模型定价覆盖
-		registerGlobalPricingRoutes(admin, h)
-
-		// 毛利看板与熔断
-		registerMarginRoutes(admin, h)
-
-		// 分级路由
-		registerTieredRoutingRoutes(admin, h)
-
-		// 烧钱防护
-		registerSpendGuardRoutes(admin, h)
-
-		// 工单系统
-		registerTicketAdminRoutes(admin, h)
-
-		// 账单导出
-		registerBillingExportAdminRoutes(admin, h)
 
 		// 独立提示词输入审计
 		registerPromptAuditRoutes(admin, h)
@@ -203,18 +180,6 @@ func registerContentModerationRoutes(admin *gin.RouterGroup, h *handler.Handlers
 		risk.POST("/users/:user_id/unban", h.Admin.ContentModeration.UnbanUser)
 		risk.DELETE("/hashes", h.Admin.ContentModeration.DeleteFlaggedHash)
 		risk.DELETE("/hashes/all", h.Admin.ContentModeration.ClearFlaggedHashes)
-	}
-}
-
-func registerSecurityPolicyRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
-	secpol := admin.Group("/security-policy")
-	{
-		secpol.GET("/keywords/builtin", h.Admin.SecurityPolicy.ListBuiltin)
-		secpol.GET("/keywords", h.Admin.SecurityPolicy.ListKeywords)
-		secpol.POST("/keywords", h.Admin.SecurityPolicy.CreateKeyword)
-		secpol.PUT("/keywords/:id", h.Admin.SecurityPolicy.UpdateKeyword)
-		secpol.DELETE("/keywords/:id", h.Admin.SecurityPolicy.DeleteKeyword)
-		secpol.POST("/sessions/unblock", h.Admin.SecurityPolicy.UnblockSession)
 	}
 }
 
@@ -363,6 +328,7 @@ func registerUserManagementRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 
 func registerGroupRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	groups := admin.Group("/groups")
+	groups.Use(h.Admin.Group.ScopedAdminKeyGroupModels)
 	{
 		groups.GET("", h.Admin.Group.List)
 		groups.GET("/all", h.Admin.Group.GetAll)
@@ -370,6 +336,7 @@ func registerGroupRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		groups.GET("/capacity-summary", h.Admin.Group.GetCapacitySummary)
 		groups.GET("/live-capability", h.Admin.Group.GetLiveCapability)
 		groups.PUT("/sort-order", h.Admin.Group.UpdateSortOrder)
+		groups.GET("/:id/model-allowlist-candidates", h.Admin.Group.GetGroupModelAllowlistCandidates)
 		groups.GET("/:id/composite-routes", h.Admin.Group.ListCompositeRoutes)
 		groups.POST("/:id/composite-routes", h.Admin.Group.CreateCompositeRoute)
 		groups.POST("/:id/composite-routes/preview", h.Admin.Group.PreviewCompositeRoute)
@@ -387,9 +354,6 @@ func registerGroupRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		groups.PUT("/:id/rpm-overrides", h.Admin.Group.BatchSetGroupRPMOverrides)
 		groups.DELETE("/:id/rpm-overrides", h.Admin.Group.ClearGroupRPMOverrides)
 		groups.GET("/:id/api-keys", h.Admin.Group.GetGroupAPIKeys)
-		// 分组统一防降智预设的收敛状态与手动触发。
-		groups.GET("/:id/anti-degrade-sync", h.Admin.Group.AntiDegradeSync)
-		groups.POST("/:id/anti-degrade-sync", h.Admin.Group.AntiDegradeSyncTrigger)
 	}
 }
 
@@ -397,16 +361,18 @@ func registerAccountRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAu
 	accounts := admin.Group("/accounts")
 	{
 		accounts.GET("", h.Admin.Account.List)
-		// Keep the registry route ahead of the dynamic /:id routes so clients can
-		// always discover the available strategy profiles without ambiguity.
-		accounts.GET("/anti-degrade/strategies", h.Admin.AntiDegrade.Strategies)
 		accounts.GET("/upstream-billing-rates", h.Admin.Account.GetUpstreamBillingRates)
 		accounts.GET("/upstream-billing-probe/settings", h.Admin.Account.GetUpstreamBillingProbeSettings)
 		accounts.PUT("/upstream-billing-probe/settings", h.Admin.Account.UpdateUpstreamBillingProbeSettings)
 		accounts.POST("/upstream-billing-probe/batch", h.Admin.Account.ProbeUpstreamBillingBatch)
 		accounts.GET("/ollama-cloud-usage/settings", h.Admin.Account.GetOllamaCloudUsageSettings)
 		accounts.PUT("/ollama-cloud-usage/settings", h.Admin.Account.UpdateOllamaCloudUsageSettings)
+		accounts.GET("/opencode-go-usage/settings", h.Admin.Account.GetOpenCodeGoUsageSettings)
+		accounts.PUT("/opencode-go-usage/settings", h.Admin.Account.UpdateOpenCodeGoUsageSettings)
 		accounts.GET("/:id", h.Admin.Account.GetByID)
+		accounts.GET("/:id/claude/reset-credits", h.Admin.Account.ClaudeResetCredits)
+		// Same protection as the Codex reset-quota route (admin auth, audit, compliance guard).
+		accounts.POST("/:id/claude/reset-credits/redeem", h.Admin.Account.RedeemClaudeResetCredit)
 		accounts.POST("", h.Admin.Account.Create)
 		accounts.POST("/:id/duplicate", h.Admin.Account.Duplicate)
 		accounts.POST("/check-mixed-channel", h.Admin.Account.CheckMixedChannel)
@@ -423,6 +389,9 @@ func registerAccountRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAu
 		accounts.DELETE("/:id/ollama-cloud-usage/session", h.Admin.Account.DeleteOllamaCloudUsageSession)
 		accounts.PUT("/:id/ollama-cloud-usage/auto-refresh", h.Admin.Account.SetOllamaCloudUsageAutoRefresh)
 		accounts.POST("/:id/ollama-cloud-usage/refresh", h.Admin.Account.RefreshOllamaCloudUsage)
+		accounts.GET("/:id/opencode-go-usage", h.Admin.Account.GetOpenCodeGoUsage)
+		accounts.PUT("/:id/opencode-go-usage/auto-refresh", h.Admin.Account.SetOpenCodeGoUsageAutoRefresh)
+		accounts.POST("/:id/opencode-go-usage/refresh", h.Admin.Account.RefreshOpenCodeGoUsage)
 		accounts.DELETE("/:id", h.Admin.Account.Delete)
 		accounts.POST("/:id/test", h.Admin.Account.Test)
 		accounts.POST("/:id/recover-state", h.Admin.Account.RecoverState)
@@ -433,9 +402,6 @@ func registerAccountRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAu
 		accounts.GET("/:id/stats", h.Admin.Account.GetStats)
 		accounts.POST("/:id/clear-error", h.Admin.Account.ClearError)
 		accounts.POST("/:id/revert-proxy-fallback", h.Admin.Account.RevertProxyFallback)
-		accounts.GET("/:id/anti-degrade", h.Admin.AntiDegrade.Preview)
-		accounts.POST("/:id/anti-degrade/apply", h.Admin.AntiDegrade.Apply)
-		accounts.POST("/:id/anti-degrade/revert", h.Admin.AntiDegrade.Revert)
 		accounts.GET("/:id/usage", h.Admin.Account.GetUsage)
 		accounts.GET("/:id/today-stats", h.Admin.Account.GetTodayStats)
 		accounts.POST("/usage/batch", h.Admin.Account.GetBatchUsage)
@@ -458,7 +424,6 @@ func registerAccountRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAu
 		accounts.POST("/batch-delete", h.Admin.Account.BatchDelete)
 		accounts.POST("/batch-clear-error", h.Admin.Account.BatchClearError)
 		accounts.POST("/batch-refresh", h.Admin.Account.BatchRefresh)
-		// 历史明文凭据加密回填（幂等；未启用凭据加密时返回 0）
 
 		// Antigravity 默认模型映射
 		accounts.GET("/antigravity/default-model-mapping", h.Admin.Account.GetAntigravityDefaultModelMapping)
@@ -500,6 +465,8 @@ func registerOpenAIOAuthRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		openai.GET("/accounts/:id/quota", h.Admin.OpenAIOAuth.QueryQuota)
 		openai.POST("/accounts/:id/quota/refresh", h.Admin.OpenAIOAuth.RefreshQuota)
 		openai.POST("/accounts/:id/reset-quota", h.Admin.OpenAIOAuth.ResetQuota)
+		openai.POST("/accounts/:id/referrals/refresh", h.Admin.OpenAIOAuth.RefreshReferrals)
+		openai.POST("/accounts/:id/referrals/invite", h.Admin.OpenAIOAuth.SendReferralInvite)
 	}
 }
 
@@ -556,6 +523,8 @@ func registerProxyRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAuth
 	{
 		proxies.GET("", h.Admin.Proxy.List)
 		proxies.GET("/all", h.Admin.Proxy.GetAll)
+		proxies.GET("/local-ipv6/status", h.Admin.Proxy.LocalIPv6Status)
+		proxies.POST("/local-ipv6/batch", h.Admin.Proxy.CreateLocalIPv6Batch)
 		// 代理导出泄露账号密码原文——要求 step-up 2FA
 		proxies.GET("/data", gin.HandlerFunc(stepUpAuth), h.Admin.Proxy.ExportData)
 		proxies.POST("/data", h.Admin.Proxy.ImportData)
@@ -600,8 +569,9 @@ func registerPromoCodeRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	}
 }
 
-func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAuth middleware.StepUpAuthMiddleware) {
 	adminSettings := admin.Group("/settings")
+	registerScopedAdminKeyRoutes(adminSettings, h, stepUpAuth)
 	{
 		adminSettings.GET("", h.Admin.Setting.GetSettings)
 		adminSettings.PUT("", h.Admin.Setting.UpdateSettings)
@@ -614,8 +584,8 @@ func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		adminSettings.POST("/email-templates/:event/:locale/restore-official", h.Admin.Setting.RestoreOfficialEmailTemplate)
 		// Admin API Key 管理
 		adminSettings.GET("/admin-api-key", h.Admin.Setting.GetAdminAPIKey)
-		adminSettings.POST("/admin-api-key/regenerate", h.Admin.Setting.RegenerateAdminAPIKey)
-		adminSettings.DELETE("/admin-api-key", h.Admin.Setting.DeleteAdminAPIKey)
+		adminSettings.POST("/admin-api-key/regenerate", gin.HandlerFunc(stepUpAuth), h.Admin.Setting.RegenerateAdminAPIKey)
+		adminSettings.DELETE("/admin-api-key", gin.HandlerFunc(stepUpAuth), h.Admin.Setting.DeleteAdminAPIKey)
 		// 529过载冷却配置
 		adminSettings.GET("/overload-cooldown", h.Admin.Setting.GetOverloadCooldownSettings)
 		adminSettings.PUT("/overload-cooldown", h.Admin.Setting.UpdateOverloadCooldownSettings)
@@ -701,15 +671,15 @@ func registerBackupRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAut
 	}
 }
 
-func registerSystemRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAuth middleware.StepUpAuthMiddleware) {
+func registerSystemRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	system := admin.Group("/system")
 	{
 		system.GET("/version", h.Admin.System.GetVersion)
 		system.GET("/check-updates", h.Admin.System.CheckUpdates)
 		system.GET("/rollback-versions", h.Admin.System.GetRollbackVersions)
-		system.POST("/update", gin.HandlerFunc(stepUpAuth), h.Admin.System.PerformUpdate)
-		system.POST("/rollback", gin.HandlerFunc(stepUpAuth), h.Admin.System.Rollback)
-		system.POST("/restart", gin.HandlerFunc(stepUpAuth), h.Admin.System.RestartService)
+		system.POST("/update", h.Admin.System.PerformUpdate)
+		system.POST("/rollback", h.Admin.System.Rollback)
+		system.POST("/restart", h.Admin.System.RestartService)
 	}
 }
 
@@ -805,69 +775,10 @@ func registerPluginRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAut
 		plugins.POST("/:id/disable", gin.HandlerFunc(stepUpAuth), h.Admin.Plugin.Disable)
 		plugins.DELETE("/:id", gin.HandlerFunc(stepUpAuth), h.Admin.Plugin.Delete)
 		plugins.GET("/:id/config", h.Admin.Plugin.GetConfig)
+		plugins.GET("/:id/status", h.Admin.Plugin.Status)
 		plugins.PUT("/:id/config", gin.HandlerFunc(stepUpAuth), h.Admin.Plugin.SaveConfig)
 		plugins.POST("/:id/test", gin.HandlerFunc(stepUpAuth), h.Admin.Plugin.Test)
 		plugins.POST("/:id/ui-session", h.Admin.Plugin.CreateUISession)
-	}
-}
-
-func registerGlobalPricingRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
-	pricing := admin.Group("/global-pricing")
-	{
-		pricing.GET("", h.Admin.GlobalPricing.List)
-		pricing.POST("", h.Admin.GlobalPricing.Create)
-		pricing.PUT("/:id", h.Admin.GlobalPricing.Update)
-		pricing.DELETE("/:id", h.Admin.GlobalPricing.Delete)
-		pricing.POST("/:id/enable", h.Admin.GlobalPricing.SetEnabled)
-	}
-}
-
-func registerMarginRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
-	margins := admin.Group("/margins")
-	{
-		margins.GET("", h.Admin.Margin.Summary)
-		margins.GET("/fuse-settings", h.Admin.Margin.GetSettings)
-		margins.PUT("/fuse-settings", h.Admin.Margin.UpdateSettings)
-		margins.GET("/events", h.Admin.Margin.Events)
-		margins.POST("/channels/:id/unfuse", h.Admin.Margin.Unfuse)
-	}
-}
-
-func registerTieredRoutingRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
-	routing := admin.Group("/tiered-routing")
-	{
-		routing.GET("/settings", h.Admin.TieredRouting.GetSettings)
-		routing.PUT("/settings", h.Admin.TieredRouting.UpdateSettings)
-	}
-}
-
-func registerSpendGuardRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
-	guard := admin.Group("/spend-guard")
-	{
-		guard.GET("", h.Admin.SpendGuard.Offenders)
-		guard.GET("/settings", h.Admin.SpendGuard.GetSettings)
-		guard.PUT("/settings", h.Admin.SpendGuard.UpdateSettings)
-		guard.GET("/events", h.Admin.SpendGuard.Events)
-		guard.POST("/keys/:id/unfreeze", h.Admin.SpendGuard.Unfreeze)
-	}
-}
-
-func registerTicketAdminRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
-	tickets := admin.Group("/tickets")
-	{
-		tickets.GET("", h.Admin.Ticket.ListAll)
-		tickets.GET("/stats", h.Admin.Ticket.Stats)
-		tickets.GET("/:id", h.Admin.Ticket.GetAny)
-		tickets.POST("/:id/replies", h.Admin.Ticket.ReplyAny)
-		tickets.POST("/:id/close", h.Admin.Ticket.CloseAny)
-	}
-}
-
-func registerBillingExportAdminRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
-	billing := admin.Group("/billing/users/:userId")
-	{
-		billing.GET("/statement", h.Admin.BillingExport.AdminStatement)
-		billing.GET("/export", h.Admin.BillingExport.AdminExport)
 	}
 }
 
@@ -926,6 +837,7 @@ func registerAffiliateRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 			users.GET("/lookup", h.Admin.Affiliate.LookupUsers)
 			users.POST("/batch-rate", h.Admin.Affiliate.BatchSetRate)
 			users.GET("/:user_id/overview", h.Admin.Affiliate.GetUserOverview)
+			users.POST("/:user_id/withdraw", h.Admin.Affiliate.WithdrawQuota)
 			users.PUT("/:user_id", h.Admin.Affiliate.UpdateUserSettings)
 			users.DELETE("/:user_id", h.Admin.Affiliate.ClearUserSettings)
 		}

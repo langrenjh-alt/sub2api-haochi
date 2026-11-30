@@ -54,7 +54,6 @@ type AdminUser struct {
 }
 
 type APIKey struct {
-	KeyDisplay  string     `json:"key_display,omitempty"`
 	ID          int64      `json:"id"`
 	UserID      int64      `json:"user_id"`
 	Key         string     `json:"key"`
@@ -92,20 +91,17 @@ type APIKey struct {
 }
 
 type Group struct {
-	ID                         int64   `json:"id"`
-	Name                       string  `json:"name"`
-	Description                string  `json:"description"`
-	Platform                   string  `json:"platform"`
-	RateMultiplier             float64 `json:"rate_multiplier"`
-	IsExclusive                bool    `json:"is_exclusive"`
-	BurstModeEnabled           bool    `json:"burst_mode_enabled"`
-	BurstModeThresholdPercent  int     `json:"burst_mode_threshold_percent"`
-	BurstMode429RetryCount     int     `json:"burst_mode_429_retry_count"`
-	BurstModeHighUsageEnabled  bool    `json:"burst_mode_high_usage_enabled"`
-	SecurityPolicyEnabled      bool    `json:"security_policy_enabled"`
-	SecurityPolicyMode         string  `json:"security_policy_mode"`
-	SecurityPolicyEmailEnabled bool    `json:"security_policy_email_enabled"`
-	Status                     string  `json:"status"`
+	ID             int64   `json:"id"`
+	Name           string  `json:"name"`
+	Description    string  `json:"description"`
+	Platform       string  `json:"platform"`
+	RateMultiplier float64 `json:"rate_multiplier"`
+	IsExclusive    bool    `json:"is_exclusive"`
+	Status         string  `json:"status"`
+
+	// I18n 名称与描述的各语言译文。只有管理端输出；用户侧接口经 Localized 把
+	// name/description 换成请求语言的版本后清空本字段。
+	I18n domain.GroupI18n `json:"i18n,omitempty"`
 
 	SubscriptionType          string   `json:"subscription_type"`
 	DailyLimitUSD             *float64 `json:"daily_limit_usd"`
@@ -116,6 +112,7 @@ type Group struct {
 	// 图片生成计费配置（仅 antigravity 平台使用）
 	AllowImageGeneration         bool    `json:"allow_image_generation"`
 	AllowBatchImageGeneration    bool    `json:"allow_batch_image_generation"`
+	ImageCountBilling            bool    `json:"image_count_billing"`
 	ImageRateIndependent         bool    `json:"image_rate_independent"`
 	ImageRateMultiplier          float64 `json:"image_rate_multiplier"`
 	BatchImageDiscountMultiplier float64 `json:"batch_image_discount_multiplier"`
@@ -179,6 +176,13 @@ type AdminGroup struct {
 	// FreeOpenAIFast 是管理端计费策略，用户侧分组 DTO 无需暴露。
 	FreeOpenAIFast bool `json:"free_openai_fast"`
 
+	// 退款流并发统筹：默认关闭，共享容量默认 90%。
+	FingerprintMonitor service.FingerprintMonitor `json:"fingerprint_monitor"`
+	IPRotation         service.IPRotation         `json:"ip_rotation"`
+
+	RefundConcurrencyEnabled           bool `json:"refund_concurrency_enabled"`
+	RefundConcurrencyNewRequestPercent int  `json:"refund_concurrency_new_request_percent"`
+
 	// 分组利润控制（五个 token 平台分组可启用；margin/buffer 为小数存储）。
 	// 仅管理员可见：这三个字段与同响应中的 rate_multiplier 相乘即可反推出
 	// 运营方的上游成本上限，属于内部经营信息，不得下放到 dto.Group。
@@ -201,9 +205,6 @@ type AdminGroup struct {
 	// 固定账号获取 Codex Model Manifest 配置（仅 openai 平台使用）。
 	CodexModelsManifestConfig domain.GroupCodexModelsManifestConfig `json:"codex_models_manifest_config"`
 
-	// 分组统一防降智策略预设（策略注册表 ID）；空字符串表示不干预，各账号自管。
-	AntiDegradePreset string `json:"anti_degrade_preset"`
-
 	// 支持的模型系列（仅 antigravity 平台使用）
 	SupportedModelScopes    []string       `json:"supported_model_scopes"`
 	AccountGroups           []AccountGroup `json:"account_groups,omitempty"`
@@ -216,20 +217,18 @@ type AdminGroup struct {
 }
 
 type Account struct {
-	AntiDegradation bool    `json:"anti_degradation"`
-	ProtectionScope string  `json:"protection_scope"`
-	ProtectionMode  string  `json:"protection_mode"`
-	ID              int64   `json:"id"`
-	Name            string  `json:"name"`
-	Notes           *string `json:"notes"`
-	Platform        string  `json:"platform"`
-	Type            string  `json:"type"`
+	ID       int64   `json:"id"`
+	Name     string  `json:"name"`
+	Notes    *string `json:"notes"`
+	Platform string  `json:"platform"`
+	Type     string  `json:"type"`
 	// Credentials 经 RedactCredentials 处理后只含非敏感子键；敏感 token / api_key / 私钥
 	// 的存在性通过 CredentialsStatus（has_<key>）暴露，原始值不返回前端。
 	Credentials             map[string]any                 `json:"credentials"`
 	CredentialsStatus       map[string]bool                `json:"credentials_status,omitempty"`
 	Extra                   map[string]any                 `json:"extra"`
 	OllamaCloudUsage        *service.OllamaCloudUsageState `json:"ollama_cloud_usage,omitempty"`
+	OpenCodeGoUsage         *service.OpenCodeGoUsageState  `json:"opencode_go_usage,omitempty"`
 	ProxyID                 *int64                         `json:"proxy_id"`
 	ProxyFallbackOriginID   *int64                         `json:"proxy_fallback_origin_id"`
 	ProxyFallbackOriginName *string                        `json:"proxy_fallback_origin_name,omitempty"`
@@ -336,6 +335,9 @@ type Account struct {
 
 	GroupIDs []int64  `json:"group_ids,omitempty"`
 	Groups   []*Group `json:"groups,omitempty"`
+
+	// 仅账号详情填充。列表和公共 mapper 不计算，避免把目录诊断扩散到调度响应。
+	GrokModelDiagnostics *service.GrokModelDiagnostics `json:"grok_model_diagnostics,omitempty"`
 }
 
 // AccountListItem is the compact representation returned by the admin account
@@ -344,19 +346,17 @@ type Account struct {
 // repeated account_groups and groups object graphs. Fetch /admin/accounts/:id
 // for the complete Account DTO when editing or inspecting an account.
 type AccountListItem struct {
-	AntiDegradation bool    `json:"anti_degradation"`
-	ProtectionScope string  `json:"protection_scope"`
-	ProtectionMode  string  `json:"protection_mode"`
-	ID              int64   `json:"id"`
-	Name            string  `json:"name"`
-	Notes           *string `json:"notes"`
-	Platform        string  `json:"platform"`
-	Type            string  `json:"type"`
+	ID       int64   `json:"id"`
+	Name     string  `json:"name"`
+	Notes    *string `json:"notes"`
+	Platform string  `json:"platform"`
+	Type     string  `json:"type"`
 
 	Credentials       map[string]any                 `json:"credentials,omitempty"`
 	CredentialsStatus map[string]bool                `json:"credentials_status,omitempty"`
 	Extra             map[string]any                 `json:"extra,omitempty"`
 	OllamaCloudUsage  *service.OllamaCloudUsageState `json:"ollama_cloud_usage,omitempty"`
+	OpenCodeGoUsage   *service.OpenCodeGoUsageState  `json:"opencode_go_usage,omitempty"`
 
 	ProxyID                 *int64     `json:"proxy_id"`
 	ProxyFallbackOriginID   *int64     `json:"proxy_fallback_origin_id"`
@@ -486,6 +486,9 @@ type ProxyWithAccountCount struct {
 // AdminProxy 是管理员接口使用的 proxy DTO（包含密码等敏感字段）。
 // 注意：普通接口不得使用此 DTO。
 type AdminProxy struct {
+	Kind             string `json:"kind"`
+	LocalIPv6Address string `json:"local_ipv6_address,omitempty"`
+
 	Proxy
 	Password string `json:"password,omitempty"`
 }
@@ -832,21 +835,4 @@ type PromoCodeUsage struct {
 	UsedAt      time.Time `json:"used_at"`
 
 	User *User `json:"user,omitempty"`
-}
-
-// SecurityPolicyKeyword 是安全策略自定义词的管理端 DTO。
-type SecurityPolicyKeyword struct {
-	ID        int64     `json:"id"`
-	GroupID   *int64    `json:"group_id"`
-	Keyword   string    `json:"keyword"`
-	Category  string    `json:"category"`
-	Enabled   bool      `json:"enabled"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-}
-
-// SecurityPolicyKeywordSeed 是内置 seed 词的管理端 DTO（只读）。
-type SecurityPolicyKeywordSeed struct {
-	Keyword  string `json:"keyword"`
-	Category string `json:"category"`
 }

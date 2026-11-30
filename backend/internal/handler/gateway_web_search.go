@@ -88,6 +88,18 @@ func (h *GatewayHandler) WebSearch(c *gin.Context) {
 		return
 	}
 
+	// 余额模式在途预留（与计费同口径估算；计费任务扣减余额缓存后才释放）。
+	inflightDone, inflightErr := reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription, service.InflightEstimateRequest{Model: "grok-" + strings.ReplaceAll(searchLabel, "_", "-"), Kind: service.InflightEstimatePerRequest, SearchCalls: 1})
+	if inflightErr != nil {
+		status, code, message, retryAfter := billingErrorDetails(inflightErr)
+		if retryAfter > 0 {
+			c.Header("Retry-After", strconv.Itoa(retryAfter))
+		}
+		c.JSON(status, gin.H{"error": gin.H{"type": code, "message": message}})
+		return
+	}
+	defer inflightDone()
+
 	subject, _ := middleware2.GetAuthSubjectFromContext(c)
 	reqLog := requestLogger(c, "handler.gateway.web_search")
 	// Audit user search query before upstream Grok web_search traffic.
@@ -129,9 +141,6 @@ func (h *GatewayHandler) WebSearch(c *gin.Context) {
 	var nativeResp *websearch.SearchResponse
 	var providerName string
 	var err error
-	burstMode := service.BurstModeEnabled(c.Request.Context())
-	burstRetryAccountID := int64(0)
-	sameAccountRetryCount := make(map[int64]int)
 
 	// Acquire + release holder for the whole handler (including failover retries).
 	defer func() {
@@ -140,12 +149,10 @@ func (h *GatewayHandler) WebSearch(c *gin.Context) {
 		}
 	}()
 
-	// Default mode keeps the existing four-attempt ceiling. Burst mode can walk
-	// the full group after exhausting five same-account retries for each 429.
-	for attempt := 0; burstMode || attempt < 4; attempt++ {
+	// First attempt + up to 3 failover accounts (max 4 total).
+	for attempt := 0; attempt < 4; attempt++ {
 		selected, selectErr := h.gatewayService.SelectAccountWithLoadAwareness(
-			service.WithBurstModeRetryAccount(c.Request.Context(), burstRetryAccountID),
-			groupID, "", searchModel, failedAccounts, "", 0,
+			c.Request.Context(), groupID, "", searchModel, failedAccounts, "", 0,
 		)
 		if selectErr != nil {
 			if attempt == 0 {
@@ -193,18 +200,11 @@ func (h *GatewayHandler) WebSearch(c *gin.Context) {
 		if !errors.As(err, &failoverErr) || !failoverErr.ShouldRetryNextAccount() {
 			break
 		}
+		failedAccounts[account.ID] = struct{}{}
 		if accountReleaseFunc != nil {
 			accountReleaseFunc()
 			accountReleaseFunc = nil
 		}
-		if service.BurstModeHandles429(c.Request.Context(), failoverErr.StatusCode) &&
-			sameAccountRetryCount[account.ID] < service.BurstMode429RetryLimit(c.Request.Context()) {
-			sameAccountRetryCount[account.ID]++
-			burstRetryAccountID = account.ID
-			continue
-		}
-		burstRetryAccountID = 0
-		failedAccounts[account.ID] = struct{}{}
 		account = nil
 	}
 	if err != nil || nativeResp == nil {

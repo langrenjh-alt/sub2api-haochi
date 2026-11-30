@@ -13,13 +13,8 @@ import (
 func ProvideAdminHandlers(
 	dashboardHandler *admin.DashboardHandler,
 	userHandler *admin.UserHandler,
-	userCleanupHandler *admin.UserCleanupHandler,
-	intelligentTestHandler *admin.IntelligentTestHandler,
-	wishTeamHandler *admin.WishTeamHandler,
-	poolRunwayHandler *admin.PoolRunwayHandler,
 	groupHandler *admin.GroupHandler,
 	accountHandler *admin.AccountHandler,
-	accountTrafficHandler *admin.AccountTrafficHandler,
 	announcementHandler *admin.AnnouncementHandler,
 	dataManagementHandler *admin.DataManagementHandler,
 	backupHandler *admin.BackupHandler,
@@ -47,14 +42,6 @@ func ProvideAdminHandlers(
 	channelMonitorHandler *admin.ChannelMonitorHandler,
 	channelMonitorTemplateHandler *admin.ChannelMonitorRequestTemplateHandler,
 	contentModerationHandler *admin.ContentModerationHandler,
-	securityPolicyHandler *admin.SecurityPolicyHandler,
-	globalPricingHandler *admin.GlobalPricingHandler,
-	marginHandler *admin.MarginHandler,
-	tieredRoutingHandler *admin.TieredRoutingHandler,
-	spendGuardHandler *admin.SpendGuardHandler,
-	ticketHandler *admin.TicketHandler,
-	billingExportHandler *admin.BillingExportHandler,
-	antiDegradeHandler *admin.AntiDegradeHandler,
 	promptAuditHandler *securityaudit.PromptAdminHandler,
 	paymentHandler *admin.PaymentHandler,
 	affiliateHandler *admin.AffiliateHandler,
@@ -62,20 +49,20 @@ func ProvideAdminHandlers(
 	auditLogHandler *admin.AuditLogHandler,
 	upstreamBillingProbe *service.UpstreamBillingProbeService,
 	ollamaCloudUsage *service.OllamaCloudUsageService,
+	opencodeGoUsage *service.OpenCodeGoUsageService,
+	fingerprintStore service.FingerprintStore,
+	claudeResetCredits *service.ClaudeResetCreditService,
 ) *AdminHandlers {
 	accountHandler.SetUpstreamBillingProbeService(upstreamBillingProbe)
 	accountHandler.SetOllamaCloudUsageService(ollamaCloudUsage)
-	accountHandler.SetAccountTrafficHandler(accountTrafficHandler)
+	accountHandler.SetOpenCodeGoUsageService(opencodeGoUsage)
+	accountHandler.SetFingerprintStore(fingerprintStore)
+	accountHandler.SetClaudeResetCreditService(claudeResetCredits)
 	return &AdminHandlers{
 		Dashboard:              dashboardHandler,
 		User:                   userHandler,
-		UserCleanup:            userCleanupHandler,
-		IntelligentTest:        intelligentTestHandler,
-		WishTeam: wishTeamHandler,
-		PoolRunway: poolRunwayHandler,
 		Group:                  groupHandler,
 		Account:                accountHandler,
-		AccountTraffic:         accountTrafficHandler,
 		Announcement:           announcementHandler,
 		DataManagement:         dataManagementHandler,
 		Backup:                 backupHandler,
@@ -103,14 +90,6 @@ func ProvideAdminHandlers(
 		ChannelMonitor:         channelMonitorHandler,
 		ChannelMonitorTemplate: channelMonitorTemplateHandler,
 		ContentModeration:      contentModerationHandler,
-		SecurityPolicy:         securityPolicyHandler,
-		GlobalPricing:          globalPricingHandler,
-		Margin:                 marginHandler,
-		TieredRouting:          tieredRoutingHandler,
-		SpendGuard:             spendGuardHandler,
-		Ticket:                 ticketHandler,
-		BillingExport:          billingExportHandler,
-		AntiDegrade:            antiDegradeHandler,
 		PromptAudit:            promptAuditHandler,
 		Payment:                paymentHandler,
 		Affiliate:              affiliateHandler,
@@ -136,13 +115,13 @@ func ProvideGatewayHandler(
 	cfg *config.Config,
 	settingService *service.SettingService,
 	coordinator *securityaudit.Coordinator,
-	securityPolicyService *service.SecurityPolicyService,
+	geminiCachedContentService *service.GeminiCachedContentService,
 ) *GatewayHandler {
 	h := NewGatewayHandler(gatewayService, openAIGatewayService, geminiCompatService, antigravityGatewayService,
 		userService, concurrencyService, billingCacheService, usageService, apiKeyService, usageRecordWorkerPool,
 		errorPassthroughService, contentModerationService, userMsgQueueService, cfg, settingService)
 	h.securityAuditCoordinator = coordinator
-	h.securityPolicyService = securityPolicyService
+	h.geminiCachedContentService = geminiCachedContentService
 	return h
 }
 
@@ -159,13 +138,13 @@ func ProvideOpenAIGatewayHandler(
 	grokQuotaService *service.GrokQuotaService,
 	cfg *config.Config,
 	coordinator *securityaudit.Coordinator,
-	securityPolicyService *service.SecurityPolicyService,
+	compositeResolver *service.CompositeRouteResolver,
 ) *OpenAIGatewayHandler {
 	gatewayService.SetPluginManager(pluginManager)
 	h := NewOpenAIGatewayHandler(gatewayService, concurrencyService, billingCacheService, apiKeyService,
 		usageRecordWorkerPool, errorPassthroughService, contentModerationService, opsService, cfg)
+	h.compositeResolver = compositeResolver
 	h.securityAuditCoordinator = coordinator
-	h.securityPolicyService = securityPolicyService
 	h.grokMediaEligibilityProber = grokQuotaService
 	return h
 }
@@ -206,6 +185,7 @@ func ProvideAdminSettingHandler(settingService *service.SettingService, emailSer
 func ProvideHandlers(
 	authHandler *AuthHandler,
 	userHandler *UserHandler,
+	mcpOAuthHandler *MCPOAuthHandler,
 	apiKeyHandler *APIKeyHandler,
 	usageHandler *UsageHandler,
 	redeemHandler *RedeemHandler,
@@ -225,50 +205,42 @@ func ProvideHandlers(
 	modelPlazaHandler *ModelPlazaHandler,
 	asyncImageHandler *AsyncImageHandler,
 	batchImageHandler *BatchImageHandler,
-	accountCapabilityHandler *AccountCapabilityHandler,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 	_ *service.OpenAIQuotaAutoResetService,
 ) *Handlers {
 	return &Handlers{
-		Auth:              authHandler,
-		User:              userHandler,
-		APIKey:            apiKeyHandler,
-		Usage:             usageHandler,
-		Redeem:            redeemHandler,
-		Subscription:      subscriptionHandler,
-		Announcement:      announcementHandler,
-		ChannelMonitor:    channelMonitorUserHandler,
-		ChannelMonitorV2:  channelMonitorV2Handler,
-		Admin:             adminHandlers,
-		Gateway:           gatewayHandler,
-		OpenAIGateway:     openaiGatewayHandler,
-		Setting:           settingHandler,
-		Totp:              totpHandler,
-		Passkey:           passkeyHandler,
-		Payment:           paymentHandler,
-		PaymentWebhook:    paymentWebhookHandler,
-		AvailableChannel:  availableChannelHandler,
-		ModelPlaza:        modelPlazaHandler,
-		AsyncImage:        asyncImageHandler,
-		BatchImage:        batchImageHandler,
-		AccountCapability: accountCapabilityHandler,
+		Auth:             authHandler,
+		User:             userHandler,
+		MCPOAuth:         mcpOAuthHandler,
+		APIKey:           apiKeyHandler,
+		Usage:            usageHandler,
+		Redeem:           redeemHandler,
+		Subscription:     subscriptionHandler,
+		Announcement:     announcementHandler,
+		ChannelMonitor:   channelMonitorUserHandler,
+		ChannelMonitorV2: channelMonitorV2Handler,
+		Admin:            adminHandlers,
+		Gateway:          gatewayHandler,
+		OpenAIGateway:    openaiGatewayHandler,
+		Setting:          settingHandler,
+		Totp:             totpHandler,
+		Passkey:          passkeyHandler,
+		Payment:          paymentHandler,
+		PaymentWebhook:   paymentWebhookHandler,
+		AvailableChannel: availableChannelHandler,
+		ModelPlaza:       modelPlazaHandler,
+		AsyncImage:       asyncImageHandler,
+		BatchImage:       batchImageHandler,
 	}
 }
 
 // ProviderSet is the Wire provider set for all handlers
 var ProviderSet = wire.NewSet(
-	admin.NewUserCleanupHandler,
-	admin.NewIntelligentTestHandler,
-	admin.NewWishTeamHandler,
-	admin.NewPoolRunwayHandler,
-	admin.NewCodexTurnStateHandler,
-	admin.NewDegradationHandler,
-	NewDegradationPublicHandler,
-	NewAccountCapabilityHandler,
 	// Top-level handlers
 	NewAuthHandler,
 	NewUserHandler,
+	NewMCPOAuthHandler,
 	NewAPIKeyHandler,
 	NewUsageHandler,
 	NewRedeemHandler,
@@ -291,9 +263,8 @@ var ProviderSet = wire.NewSet(
 	// Admin handlers
 	admin.NewDashboardHandler,
 	admin.NewUserHandler,
-	admin.ProvideGroupHandler,
+	admin.NewGroupHandlerWithConfig,
 	admin.ProvideAccountHandler,
-	admin.NewAccountTrafficHandler,
 	admin.NewAnnouncementHandler,
 	admin.NewDataManagementHandler,
 	admin.NewBackupHandler,
@@ -321,14 +292,6 @@ var ProviderSet = wire.NewSet(
 	admin.NewChannelMonitorHandler,
 	admin.NewChannelMonitorRequestTemplateHandler,
 	admin.NewContentModerationHandler,
-	admin.NewSecurityPolicyHandler,
-	admin.NewGlobalPricingHandler,
-	admin.NewMarginHandler,
-	admin.NewTieredRoutingHandler,
-	admin.NewSpendGuardHandler,
-	admin.NewTicketHandler,
-	admin.NewBillingExportHandler,
-	admin.NewAntiDegradeHandler,
 	admin.NewPaymentHandler,
 	admin.NewAffiliateHandler,
 	admin.NewComplianceHandler,

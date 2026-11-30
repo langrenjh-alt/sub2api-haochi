@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"math/rand/v2"
 	"net/http"
 	"time"
 
@@ -13,7 +12,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// TempUnscheduler 用于 HandleFailoverError 中同账号重试耗尽后的错误冷却策略。
+// TempUnscheduler 用于 HandleFailoverError 中同账号重试耗尽后的临时封禁。
 // GatewayService 隐式实现此接口。
 type TempUnscheduler interface {
 	TempUnscheduleRetryableError(ctx context.Context, accountID int64, failoverErr *service.UpstreamFailoverError)
@@ -60,11 +59,6 @@ func sameAccountRetryDelayFor(failoverErr *service.UpstreamFailoverError, retryC
 	if failoverErr == nil {
 		return sameAccountRetryDelay
 	}
-	if failoverErr.StatusCode == http.StatusTooManyRequests && !failoverErr.SameAccountRetryDeadline.IsZero() {
-		delay := oauth429RetryBaseDelay(failoverErr, retryCount)
-		// Positive-only jitter cannot violate a server-provided Retry-After.
-		return delay + time.Duration(rand.Int64N(int64(delay/5)+1))
-	}
 	if failoverErr.SameAccountRetryDelay > 0 {
 		return failoverErr.SameAccountRetryDelay
 	}
@@ -82,39 +76,12 @@ func sameAccountRetryDelayFor(failoverErr *service.UpstreamFailoverError, retryC
 	return delay
 }
 
-func oauth429RetryBaseDelay(failoverErr *service.UpstreamFailoverError, retryCount int) time.Duration {
-	delay := time.Second
-	for i := 1; i < retryCount && delay < maxRequestScopedRetryDelay; i++ {
-		delay *= 2
-	}
-	if delay > maxRequestScopedRetryDelay {
-		delay = maxRequestScopedRetryDelay
-	}
-	if failoverErr.SameAccountRetryDelay > delay {
-		delay = failoverErr.SameAccountRetryDelay
-	}
-	return delay
-}
-
 func sameAccountRetryAllowed(failoverErr *service.UpstreamFailoverError, retryCount, retryLimit int) bool {
 	if failoverErr == nil || !failoverErr.RetryableOnSameAccount {
 		return false
 	}
 	if !sameAccountRetryDeadlineAllows(failoverErr) {
 		return false
-	}
-	if retryLimit <= 0 {
-		return false
-	}
-	if !failoverErr.SameAccountRetryDeadline.IsZero() {
-		wait := failoverErr.SameAccountRetryDelay
-		if failoverErr.StatusCode == http.StatusTooManyRequests {
-			wait = oauth429RetryBaseDelay(failoverErr, retryCount+1)
-			wait += wait / 5 // allow for the maximum jitter before granting a retry
-		}
-		if wait > 0 && !time.Now().Add(wait).Before(failoverErr.SameAccountRetryDeadline) {
-			return false
-		}
 	}
 	// Error-specific caps (Grok capacity/stream-idle) remain hard limits even
 	// when the error also carries a freshly reconstructed deadline.
@@ -127,7 +94,11 @@ func sameAccountRetryAllowed(failoverErr *service.UpstreamFailoverError, retryCo
 		}
 		return retryCount < retryLimit
 	}
-	// Deadline and count are independent budgets; neither disables the other.
+	// OAuth 429 explicitly opts into a deadline window. It is intentionally not
+	// bounded by the ordinary/default pool retry count.
+	if !failoverErr.SameAccountRetryDeadline.IsZero() {
+		return true
+	}
 	return retryLimit > 0 && retryCount < retryLimit
 }
 
@@ -158,7 +129,6 @@ type FailoverState struct {
 	SameAccountRetryCount map[int64]int
 	LastFailoverErr       *service.UpstreamFailoverError
 	ForceCacheBilling     bool
-	BurstRetryAccountID   int64
 	hasBoundSession       bool
 
 	// profitVetoedAccountIDs 记录被分组利润门终检否决的账号，是 FailedAccountIDs
@@ -237,12 +207,6 @@ func (s *FailoverState) HandleFailoverError(
 	if failoverErr == nil || !failoverErr.ShouldRetryNextAccount() {
 		return FailoverExhausted
 	}
-	burst429 := service.BurstModeHandles429(ctx, failoverErr.StatusCode)
-	if burst429 {
-		failoverErr.RetryableOnSameAccount = true
-		retryLimit = service.BurstMode429RetryLimit(ctx)
-		s.MaxSwitches = int(^uint(0) >> 1)
-	}
 
 	// 同账号重试不算切换账号，粘性会话仅在实际切换时强制缓存计费。
 	retryCount := s.SameAccountRetryCount[accountID]
@@ -255,9 +219,6 @@ func (s *FailoverState) HandleFailoverError(
 	// 重试次数上限 retryLimit 由调用方传入（账号级 pool_mode_retry_count 配置）。
 	if sameAccountRetry {
 		s.SameAccountRetryCount[accountID]++
-		if burst429 {
-			s.BurstRetryAccountID = accountID
-		}
 		retryDelay := sameAccountRetryDelayFor(failoverErr, s.SameAccountRetryCount[accountID])
 		logger.FromContext(ctx).Warn("gateway.failover_same_account_retry",
 			zap.Int64("account_id", accountID),
@@ -272,11 +233,10 @@ func (s *FailoverState) HandleFailoverError(
 		return FailoverContinue
 	}
 
-	// 同账号重试用尽，按错误类型执行冷却策略。
-	if failoverErr.RetryableOnSameAccount && !burst429 {
+	// 同账号重试用尽，执行临时封禁
+	if failoverErr.RetryableOnSameAccount {
 		gatewayService.TempUnscheduleRetryableError(ctx, accountID, failoverErr)
 	}
-	s.BurstRetryAccountID = 0
 
 	// 加入失败列表
 	s.FailedAccountIDs[accountID] = struct{}{}
@@ -304,13 +264,6 @@ func (s *FailoverState) HandleFailoverError(
 	}
 
 	return FailoverContinue
-}
-
-func (s *FailoverState) SelectionContext(ctx context.Context) context.Context {
-	if s == nil {
-		return ctx
-	}
-	return service.WithBurstModeRetryAccount(ctx, s.BurstRetryAccountID)
 }
 
 // HandleSelectionExhausted 处理选号失败（所有候选账号都在排除列表中）时的退避重试决策。

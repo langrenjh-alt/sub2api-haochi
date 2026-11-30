@@ -82,32 +82,6 @@ func cloneGroupVideoModelPrices(value map[string]map[string]float64) map[string]
 	return cloned
 }
 
-func cloneGroupModelPricing(value []ChannelModelPricing) []ChannelModelPricing {
-	if value == nil {
-		return nil
-	}
-	cloned := make([]ChannelModelPricing, len(value))
-	for i := range value {
-		cloned[i] = value[i].Clone()
-		cloned[i].InputPrice = cloneGroupValuePointer(value[i].InputPrice)
-		cloned[i].OutputPrice = cloneGroupValuePointer(value[i].OutputPrice)
-		cloned[i].CacheWritePrice = cloneGroupValuePointer(value[i].CacheWritePrice)
-		cloned[i].CacheReadPrice = cloneGroupValuePointer(value[i].CacheReadPrice)
-		cloned[i].ImageInputPrice = cloneGroupValuePointer(value[i].ImageInputPrice)
-		cloned[i].ImageOutputPrice = cloneGroupValuePointer(value[i].ImageOutputPrice)
-		cloned[i].PerRequestPrice = cloneGroupValuePointer(value[i].PerRequestPrice)
-		for j := range value[i].Intervals {
-			cloned[i].Intervals[j].MaxTokens = cloneGroupValuePointer(value[i].Intervals[j].MaxTokens)
-			cloned[i].Intervals[j].InputPrice = cloneGroupValuePointer(value[i].Intervals[j].InputPrice)
-			cloned[i].Intervals[j].OutputPrice = cloneGroupValuePointer(value[i].Intervals[j].OutputPrice)
-			cloned[i].Intervals[j].CacheWritePrice = cloneGroupValuePointer(value[i].Intervals[j].CacheWritePrice)
-			cloned[i].Intervals[j].CacheReadPrice = cloneGroupValuePointer(value[i].Intervals[j].CacheReadPrice)
-			cloned[i].Intervals[j].PerRequestPrice = cloneGroupValuePointer(value[i].Intervals[j].PerRequestPrice)
-		}
-	}
-	return cloned
-}
-
 func cloneGroupMessagesDispatchModelConfig(value OpenAIMessagesDispatchModelConfig) OpenAIMessagesDispatchModelConfig {
 	cloned := value
 	if value.ExactModelMappings != nil {
@@ -121,22 +95,25 @@ func cloneGroupMessagesDispatchModelConfig(value OpenAIMessagesDispatchModelConf
 
 func cloneGroupForDuplicate(source *Group, operationID string) *Group {
 	return &Group{
-		Name:                            duplicateGroupName(source.Name, 1),
-		Description:                     source.Description,
-		Platform:                        source.Platform,
-		RateMultiplier:                  source.RateMultiplier,
-		PeakRateEnabled:                 source.PeakRateEnabled,
-		PeakStart:                       source.PeakStart,
-		PeakEnd:                         source.PeakEnd,
-		PeakRateMultiplier:              source.PeakRateMultiplier,
+		Name:               duplicateGroupName(source.Name, 1),
+		Description:        source.Description,
+		I18n:               cloneGroupI18nForDuplicate(source.I18n),
+		Platform:           source.Platform,
+		RateMultiplier:     source.RateMultiplier,
+		PeakRateEnabled:    source.PeakRateEnabled,
+		PeakStart:          source.PeakStart,
+		PeakEnd:            source.PeakEnd,
+		PeakRateMultiplier: source.PeakRateMultiplier,
+
+		FingerprintMonitor:                 source.FingerprintMonitor,
+		IPRotation:                         source.IPRotation,
+		RefundConcurrencyEnabled:           source.RefundConcurrencyEnabled,
+		RefundConcurrencyNewRequestPercent: source.RefundConcurrencyNewRequestPercent,
+
 		ProfitControlEnabled:            source.ProfitControlEnabled,
 		ProfitMinMargin:                 source.ProfitMinMargin,
 		ProfitSafetyBuffer:              source.ProfitSafetyBuffer,
 		IsExclusive:                     source.IsExclusive,
-		BurstModeEnabled:                source.BurstModeEnabled,
-		BurstModeThresholdPercent:       source.BurstModeThresholdPercent,
-		BurstMode429RetryCount:          source.BurstMode429RetryCount,
-		BurstModeHighUsageEnabled:       source.Platform == PlatformOpenAI && source.BurstModeHighUsageEnabled,
 		Status:                          duplicateGroupInactiveStatus,
 		DuplicateOperationID:            operationID,
 		SubscriptionType:                source.SubscriptionType,
@@ -146,6 +123,7 @@ func cloneGroupForDuplicate(source *Group, operationID string) *Group {
 		DefaultValidityDays:             source.DefaultValidityDays,
 		AllowImageGeneration:            source.AllowImageGeneration,
 		AllowBatchImageGeneration:       source.AllowBatchImageGeneration,
+		ImageCountBilling:               source.ImageCountBilling,
 		ImageRateIndependent:            source.ImageRateIndependent,
 		ImageRateMultiplier:             source.ImageRateMultiplier,
 		ImagePrice1K:                    cloneGroupValuePointer(source.ImagePrice1K),
@@ -164,8 +142,6 @@ func cloneGroupForDuplicate(source *Group, operationID string) *Group {
 		AudioRealtimePricePerMin:        cloneGroupValuePointer(source.AudioRealtimePricePerMin),
 		AudioTTSPricePerMillionChars:    cloneGroupValuePointer(source.AudioTTSPricePerMillionChars),
 		AudioSTTPricePerHour:            cloneGroupValuePointer(source.AudioSTTPricePerHour),
-		LongContextPricingEnabled:       source.LongContextPricingEnabled,
-		ModelPricing:                    cloneGroupModelPricing(source.ModelPricing),
 		ClaudeCodeOnly:                  source.ClaudeCodeOnly,
 		FallbackGroupID:                 cloneGroupValuePointer(source.FallbackGroupID),
 		FallbackGroupIDOnInvalidRequest: cloneGroupValuePointer(source.FallbackGroupIDOnInvalidRequest),

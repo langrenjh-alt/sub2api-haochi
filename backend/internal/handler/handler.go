@@ -7,18 +7,10 @@ import (
 
 // AdminHandlers contains all admin-related HTTP handlers
 type AdminHandlers struct {
-	PoolRunway *admin.PoolRunwayHandler
-	WishTeam *admin.WishTeamHandler
-	// CodexTurnState is assigned after ProvideAdminHandlers, the same way the
-	// degradation handler is: Wire cannot express the service's Start side effect.
-	CodexTurnState *admin.CodexTurnStateHandler
 	Dashboard              *admin.DashboardHandler
 	User                   *admin.UserHandler
-	UserCleanup            *admin.UserCleanupHandler
-	IntelligentTest        *admin.IntelligentTestHandler
 	Group                  *admin.GroupHandler
 	Account                *admin.AccountHandler
-	AccountTraffic         *admin.AccountTrafficHandler
 	Announcement           *admin.AnnouncementHandler
 	DataManagement         *admin.DataManagementHandler
 	Backup                 *admin.BackupHandler
@@ -46,15 +38,6 @@ type AdminHandlers struct {
 	ChannelMonitor         *admin.ChannelMonitorHandler
 	ChannelMonitorTemplate *admin.ChannelMonitorRequestTemplateHandler
 	ContentModeration      *admin.ContentModerationHandler
-	SecurityPolicy         *admin.SecurityPolicyHandler
-	GlobalPricing          *admin.GlobalPricingHandler
-	Margin                 *admin.MarginHandler
-	TieredRouting          *admin.TieredRoutingHandler
-	SpendGuard             *admin.SpendGuardHandler
-	Ticket                 *admin.TicketHandler
-	BillingExport          *admin.BillingExportHandler
-	AntiDegrade            *admin.AntiDegradeHandler
-	Degradation            *admin.DegradationHandler
 	PromptAudit            *securityaudit.PromptAdminHandler
 	Payment                *admin.PaymentHandler
 	Affiliate              *admin.AffiliateHandler
@@ -64,39 +47,28 @@ type AdminHandlers struct {
 
 // Handlers contains all HTTP handlers
 type Handlers struct {
-	Auth              *AuthHandler
-	User              *UserHandler
-	APIKey            *APIKeyHandler
-	Usage             *UsageHandler
-	Redeem            *RedeemHandler
-	Subscription      *SubscriptionHandler
-	Announcement      *AnnouncementHandler
-	ChannelMonitor    *ChannelMonitorUserHandler
-	ChannelMonitorV2  *ChannelMonitorV2Handler
-	Admin             *AdminHandlers
-	Gateway           *GatewayHandler
-	OpenAIGateway     *OpenAIGatewayHandler
-	Setting           *SettingHandler
-	Totp              *TotpHandler
-	Passkey           *PasskeyHandler
-	Payment           *PaymentHandler
-	PaymentWebhook    *PaymentWebhookHandler
-	AvailableChannel  *AvailableChannelHandler
-	ModelPlaza        *ModelPlazaHandler
-	AsyncImage        *AsyncImageHandler
-	BatchImage        *BatchImageHandler
-	AccountCapability *AccountCapabilityHandler
-	DegradationPublic *DegradationPublicHandler
-}
-
-// SetDegradationHandlers attaches the degradation detector handlers. They are
-// installed after construction so the shared handler signature and its
-// generated wiring stay untouched.
-func (h *Handlers) SetDegradationHandlers(public *DegradationPublicHandler) {
-	if h == nil {
-		return
-	}
-	h.DegradationPublic = public
+	Auth             *AuthHandler
+	User             *UserHandler
+	MCPOAuth         *MCPOAuthHandler
+	APIKey           *APIKeyHandler
+	Usage            *UsageHandler
+	Redeem           *RedeemHandler
+	Subscription     *SubscriptionHandler
+	Announcement     *AnnouncementHandler
+	ChannelMonitor   *ChannelMonitorUserHandler
+	ChannelMonitorV2 *ChannelMonitorV2Handler
+	Admin            *AdminHandlers
+	Gateway          *GatewayHandler
+	OpenAIGateway    *OpenAIGatewayHandler
+	Setting          *SettingHandler
+	Totp             *TotpHandler
+	Passkey          *PasskeyHandler
+	Payment          *PaymentHandler
+	PaymentWebhook   *PaymentWebhookHandler
+	AvailableChannel *AvailableChannelHandler
+	ModelPlaza       *ModelPlazaHandler
+	AsyncImage       *AsyncImageHandler
+	BatchImage       *BatchImageHandler
 }
 
 // BuildInfo contains build-time information

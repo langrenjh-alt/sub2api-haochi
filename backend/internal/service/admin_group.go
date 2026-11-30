@@ -10,6 +10,7 @@ import (
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/antigravity"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
@@ -17,6 +18,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/typesafe"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
 )
 
@@ -296,6 +298,8 @@ func defaultModelsListCandidateIDs(platform string) []string {
 		return xai.DefaultModelIDs()
 	case PlatformOpenCodeGo:
 		return DefaultOpenCodeGoModelIDs()
+	case PlatformTypeSafe:
+		return []string{typesafe.JevLatestModel}
 	case PlatformComposite:
 		return compositeDefaultModelsListCandidateIDs()
 	default:
@@ -307,16 +311,29 @@ func defaultModelsListCandidateIDs(platform string) []string {
 	}
 }
 
-func defaultAllowImageGenerationForPlatform(platform string) bool {
-	// Grok image and video generation routes share the legacy image-generation gate.
-	// Older clients send the false zero value, so Grok groups must default enabled.
-	return platform == PlatformGrok
+// DefaultAllowImageGenerationForPlatform reports whether new groups on the platform allow
+// image generation. CreateGroup ORs the requested value with it, so a false in the create
+// request does not turn it off. Composite defaults disabled because the same switch also
+// gates OpenAI image generation there.
+func DefaultAllowImageGenerationForPlatform(platform string) bool {
+	switch platform {
+	case PlatformGrok, PlatformGemini, PlatformAntigravity:
+		return true
+	default:
+		return false
+	}
 }
 
 func compositeDefaultModelsListCandidateIDs() []string {
 	seen := make(map[string]struct{})
 	ids := make([]string, 0)
-	for _, platform := range []string{PlatformAnthropic, PlatformGemini, PlatformOpenAI, PlatformAntigravity, PlatformGrok, PlatformKimi, PlatformZhipu, PlatformDeepseek, PlatformMiniMax, PlatformOpenCodeGo} {
+	for _, platform := range domain.CompositePrecedencePlatformIDs() {
+		// TypeSafe stays out of the static composite candidates (jev-latest only works
+		// through /v1/systemone); groups with TypeSafe accounts still get it from the
+		// account model mappings collected by GetGroupModelsListCandidates.
+		if platform == PlatformTypeSafe {
+			continue
+		}
 		for _, id := range defaultModelsListCandidateIDs(platform) {
 			if _, ok := seen[id]; ok {
 				continue
@@ -362,7 +379,7 @@ func normalizeCreateGroupInputForSimpleMode(input *CreateGroupInput) {
 		return
 	}
 	*input = CreateGroupInput{
-		Name: input.Name, Description: input.Description, Platform: input.Platform,
+		Name: input.Name, Description: input.Description, I18n: input.I18n, Platform: input.Platform,
 		RateMultiplier: 1, SubscriptionType: SubscriptionTypeStandard,
 	}
 }
@@ -371,7 +388,7 @@ func normalizeUpdateGroupInputForSimpleMode(input *UpdateGroupInput) {
 	if input == nil {
 		return
 	}
-	*input = UpdateGroupInput{Name: input.Name, Description: input.Description}
+	*input = UpdateGroupInput{Name: input.Name, Description: input.Description, I18n: input.I18n}
 }
 
 func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupInput) (*Group, error) {
@@ -384,16 +401,16 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 	if input.RateMultiplier <= 0 {
 		return nil, errors.New("rate_multiplier must be > 0")
 	}
+	i18n, err := normalizeGroupI18n(input.I18n)
+	if err != nil {
+		return nil, err
+	}
 
 	platform := NormalizeGroupPlatform(input.Platform)
 	// 固定账号 manifest 配置：账号绑定发生在创建之后，创建时无法校验成员关系，
 	// 拒绝开启并在创建后的编辑里配置。
 	if normalizeCodexModelsManifestConfig(platform, input.CodexModelsManifestConfig).Enabled {
 		return nil, infraerrors.New(http.StatusBadRequest, "INVALID_CODEX_MODELS_MANIFEST_CONFIG", "codex models manifest config cannot be enabled at group creation; configure it after creation in the group editor")
-	}
-	// 同理：分组预设要靠成员账号收敛，创建时还没有成员可收敛。
-	if IsGroupAntiDegradePresetActive(input.AntiDegradePreset) {
-		return nil, infraerrors.New(http.StatusBadRequest, "INVALID_ANTI_DEGRADE_PRESET", "anti-degrade preset cannot be set at group creation; configure it after creation in the group editor")
 	}
 	modelPricing, err := normalizeGroupModelPricing(platform, input.ModelPricing)
 	if err != nil {
@@ -477,18 +494,26 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 	if err := ValidatePeakRateConfig(subscriptionType, peakRateEnabled, peakStart, peakEnd, peakRateMultiplier); err != nil {
 		return nil, infraerrors.BadRequest("INVALID_PEAK_RATE_CONFIG", err.Error())
 	}
-	burstModeThresholdPercent := DefaultBurstModeThresholdPercent
-	if input.BurstModeThresholdPercent != nil {
-		burstModeThresholdPercent = *input.BurstModeThresholdPercent
+
+	rotation := domain.DefaultGroupIPRotation()
+	if input.IPRotation != nil {
+		rotation, err = input.IPRotation.Validate()
+		if err != nil {
+			return nil, infraerrors.BadRequest("INVALID_IP_ROTATION", err.Error())
+		}
 	}
-	if err := ValidateBurstModeThresholdPercent(burstModeThresholdPercent); err != nil {
-		return nil, err
+	monitor := domain.DefaultFingerprintMonitor()
+	if input.FingerprintMonitor != nil {
+		monitor, err = input.FingerprintMonitor.Validate()
+		if err != nil {
+			return nil, infraerrors.BadRequest("INVALID_FINGERPRINT_MONITOR", err.Error())
+		}
 	}
-	burstMode429RetryCount := DefaultBurstMode429RetryCount
-	if input.BurstMode429RetryCount != nil {
-		burstMode429RetryCount = *input.BurstMode429RetryCount
+	refundPercent := 90
+	if input.RefundConcurrencyNewRequestPercent != nil {
+		refundPercent = *input.RefundConcurrencyNewRequestPercent
 	}
-	if err := ValidateBurstMode429RetryCount(burstMode429RetryCount); err != nil {
+	if err := ValidateRefundConcurrencyPercent(refundPercent); err != nil {
 		return nil, err
 	}
 
@@ -523,23 +548,16 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		}
 	}
 
-	securityPolicyMode, err := validateSecurityPolicyModeForWrite(input.SecurityPolicyMode)
-	if err != nil {
-		return nil, err
-	}
-	securityPolicyEmailEnabled := true
-	if input.SecurityPolicyEmailEnabled != nil {
-		securityPolicyEmailEnabled = *input.SecurityPolicyEmailEnabled
-	}
-
 	// MCPXMLInject：默认为 true，仅当显式传入 false 时关闭
 	mcpXMLInject := true
 	if input.MCPXMLInject != nil {
 		mcpXMLInject = *input.MCPXMLInject
 	}
 
-	allowImageGeneration := input.AllowImageGeneration || defaultAllowImageGenerationForPlatform(platform)
+	allowImageGeneration := input.AllowImageGeneration || DefaultAllowImageGenerationForPlatform(platform)
 	allowBatchImageGeneration := input.AllowBatchImageGeneration && allowImageGeneration && platform == PlatformGemini
+	imageCountBilling := input.ImageCountBilling && allowImageGeneration &&
+		(platform == PlatformComposite || platform == PlatformOpenAI)
 
 	// 如果指定了复制账号的源分组，先获取账号 ID 列表
 	var accountIDsToCopy []int64
@@ -580,37 +598,38 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 	}
 
 	group := &Group{
-		Name:                            input.Name,
-		Description:                     input.Description,
-		Platform:                        platform,
-		RateMultiplier:                  input.RateMultiplier,
-		IsExclusive:                     input.IsExclusive,
-		BurstModeEnabled:                input.BurstModeEnabled,
-		BurstModeThresholdPercent:       burstModeThresholdPercent,
-		BurstMode429RetryCount:          burstMode429RetryCount,
-		BurstModeHighUsageEnabled:       platform == PlatformOpenAI && input.BurstModeHighUsageEnabled,
-		SecurityPolicyEnabled:           input.SecurityPolicyEnabled,
-		SecurityPolicyMode:              securityPolicyMode,
-		SecurityPolicyEmailEnabled:      securityPolicyEmailEnabled,
-		Status:                          StatusActive,
-		SubscriptionType:                subscriptionType,
-		DailyLimitUSD:                   dailyLimit,
-		WeeklyLimitUSD:                  weeklyLimit,
-		MonthlyLimitUSD:                 monthlyLimit,
-		LongContextPricingEnabled:       input.LongContextPricingEnabled,
-		ModelPricing:                    modelPricing,
-		AllowImageGeneration:            allowImageGeneration,
-		AllowBatchImageGeneration:       allowBatchImageGeneration,
-		ImageRateIndependent:            input.ImageRateIndependent,
-		ImageRateMultiplier:             imageRateMultiplier,
-		BatchImageDiscountMultiplier:    batchImageDiscountMultiplier,
-		BatchImageHoldMultiplier:        batchImageHoldMultiplier,
-		VideoRateIndependent:            input.VideoRateIndependent,
-		VideoRateMultiplier:             videoRateMultiplier,
-		PeakRateEnabled:                 peakRateEnabled,
-		PeakStart:                       peakStart,
-		PeakEnd:                         peakEnd,
-		PeakRateMultiplier:              peakRateMultiplier,
+		Name:                         input.Name,
+		Description:                  input.Description,
+		I18n:                         i18n,
+		Platform:                     platform,
+		RateMultiplier:               input.RateMultiplier,
+		IsExclusive:                  input.IsExclusive,
+		Status:                       StatusActive,
+		SubscriptionType:             subscriptionType,
+		DailyLimitUSD:                dailyLimit,
+		WeeklyLimitUSD:               weeklyLimit,
+		MonthlyLimitUSD:              monthlyLimit,
+		LongContextPricingEnabled:    input.LongContextPricingEnabled,
+		ModelPricing:                 modelPricing,
+		AllowImageGeneration:         allowImageGeneration,
+		AllowBatchImageGeneration:    allowBatchImageGeneration,
+		ImageCountBilling:            imageCountBilling,
+		ImageRateIndependent:         input.ImageRateIndependent,
+		ImageRateMultiplier:          imageRateMultiplier,
+		BatchImageDiscountMultiplier: batchImageDiscountMultiplier,
+		BatchImageHoldMultiplier:     batchImageHoldMultiplier,
+		VideoRateIndependent:         input.VideoRateIndependent,
+		VideoRateMultiplier:          videoRateMultiplier,
+		PeakRateEnabled:              peakRateEnabled,
+		PeakStart:                    peakStart,
+		PeakEnd:                      peakEnd,
+		PeakRateMultiplier:           peakRateMultiplier,
+
+		FingerprintMonitor:                 monitor,
+		IPRotation:                         rotation,
+		RefundConcurrencyEnabled:           input.RefundConcurrencyEnabled,
+		RefundConcurrencyNewRequestPercent: refundPercent,
+
 		ProfitControlEnabled:            profitControlEnabled,
 		ProfitMinMargin:                 profitMinMargin,
 		ProfitSafetyBuffer:              profitSafetyBuffer,
@@ -800,6 +819,13 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if input.Description != nil {
 		group.Description = *input.Description
 	}
+	if input.I18n != nil {
+		i18n, err := normalizeGroupI18n(*input.I18n)
+		if err != nil {
+			return nil, err
+		}
+		group.I18n = i18n
+	}
 	if input.Platform != "" {
 		group.Platform = input.Platform
 	}
@@ -809,46 +835,8 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 		}
 		group.RateMultiplier = *input.RateMultiplier
 	}
-	if input.SecurityPolicyEnabled != nil {
-		group.SecurityPolicyEnabled = *input.SecurityPolicyEnabled
-	}
-	if input.SecurityPolicyMode != nil {
-		mode, err := validateSecurityPolicyModeForWrite(*input.SecurityPolicyMode)
-		if err != nil {
-			return nil, err
-		}
-		group.SecurityPolicyMode = mode
-	}
-	if input.SecurityPolicyEmailEnabled != nil {
-		group.SecurityPolicyEmailEnabled = *input.SecurityPolicyEmailEnabled
-	}
 	if input.IsExclusive != nil {
 		group.IsExclusive = *input.IsExclusive
-	}
-	if input.BurstModeEnabled != nil {
-		group.BurstModeEnabled = *input.BurstModeEnabled
-	}
-	if input.BurstModeThresholdPercent != nil {
-		group.BurstModeThresholdPercent = *input.BurstModeThresholdPercent
-	} else if group.BurstModeThresholdPercent < 1 {
-		group.BurstModeThresholdPercent = DefaultBurstModeThresholdPercent
-	}
-	if input.BurstMode429RetryCount != nil {
-		group.BurstMode429RetryCount = *input.BurstMode429RetryCount
-	} else if group.BurstMode429RetryCount < 1 {
-		group.BurstMode429RetryCount = DefaultBurstMode429RetryCount
-	}
-	if input.BurstModeHighUsageEnabled != nil {
-		group.BurstModeHighUsageEnabled = *input.BurstModeHighUsageEnabled
-	}
-	if group.Platform != PlatformOpenAI {
-		group.BurstModeHighUsageEnabled = false
-	}
-	if err := ValidateBurstModeThresholdPercent(group.BurstModeThresholdPercent); err != nil {
-		return nil, err
-	}
-	if err := ValidateBurstMode429RetryCount(group.BurstMode429RetryCount); err != nil {
-		return nil, err
 	}
 	if input.Status != "" {
 		group.Status = input.Status
@@ -887,6 +875,12 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	}
 	if !group.AllowImageGeneration || group.Platform != PlatformGemini {
 		group.AllowBatchImageGeneration = false
+	}
+	if input.ImageCountBilling != nil {
+		group.ImageCountBilling = *input.ImageCountBilling
+	}
+	if !group.AllowImageGeneration || (group.Platform != PlatformComposite && group.Platform != PlatformOpenAI) {
+		group.ImageCountBilling = false
 	}
 	if input.ImageRateIndependent != nil {
 		group.ImageRateIndependent = *input.ImageRateIndependent
@@ -942,6 +936,31 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	group.PeakRateEnabled, group.PeakStart, group.PeakEnd, group.PeakRateMultiplier = NormalizePeakRateConfig(group.SubscriptionType, group.PeakRateEnabled, group.PeakStart, group.PeakEnd, group.PeakRateMultiplier)
 	if err := ValidatePeakRateConfig(group.SubscriptionType, group.PeakRateEnabled, group.PeakStart, group.PeakEnd, group.PeakRateMultiplier); err != nil {
 		return nil, infraerrors.BadRequest("INVALID_PEAK_RATE_CONFIG", err.Error())
+	}
+	if input.IPRotation != nil {
+		rotation, err := input.IPRotation.Validate()
+		if err != nil {
+			return nil, infraerrors.BadRequest("INVALID_IP_ROTATION", err.Error())
+		}
+		group.IPRotation = rotation
+	}
+	if input.FingerprintMonitor != nil {
+		monitor, err := input.FingerprintMonitor.Validate()
+		if err != nil {
+			return nil, infraerrors.BadRequest("INVALID_FINGERPRINT_MONITOR", err.Error())
+		}
+		group.FingerprintMonitor = monitor
+	}
+	if input.RefundConcurrencyEnabled != nil {
+		group.RefundConcurrencyEnabled = *input.RefundConcurrencyEnabled
+	}
+	if input.RefundConcurrencyNewRequestPercent != nil {
+		group.RefundConcurrencyNewRequestPercent = *input.RefundConcurrencyNewRequestPercent
+		if err := ValidateRefundConcurrencyPercent(group.RefundConcurrencyNewRequestPercent); err != nil {
+			return nil, err
+		}
+	} else if group.RefundConcurrencyNewRequestPercent == 0 {
+		group.RefundConcurrencyNewRequestPercent = 90
 	}
 	if input.ProfitControlEnabled != nil {
 		group.ProfitControlEnabled = *input.ProfitControlEnabled
@@ -1077,15 +1096,6 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	}
 	if input.CodexModelsManifestConfig != nil {
 		group.CodexModelsManifestConfig = *input.CodexModelsManifestConfig
-	}
-	// 分组统一防降智预设。仅改写这一列，实际对齐由收敛器异步完成：
-	// 保存立即返回，不复用也不缓存成员 ID（账号复活会换 ID，见 WishTeam5X）。
-	if input.AntiDegradePreset != nil {
-		preset, err := NormalizeGroupAntiDegradePreset(*input.AntiDegradePreset)
-		if err != nil {
-			return nil, err
-		}
-		group.AntiDegradePreset = preset
 	}
 	if input.RPMLimit != nil {
 		group.RPMLimit = *input.RPMLimit
@@ -1478,7 +1488,7 @@ func (s *adminServiceImpl) AdminUpdateAPIKeyGroupID(ctx context.Context, keyID i
 
 			// 失效认证缓存（在事务提交后执行）
 			if s.authCacheInvalidator != nil {
-				s.authCacheInvalidator.InvalidateAuthCacheByKey(ctx, apiKey.AuthCacheInvalidationKey())
+				s.authCacheInvalidator.InvalidateAuthCacheByKey(ctx, apiKey.Key)
 			}
 
 			result.APIKey = apiKey
@@ -1493,7 +1503,7 @@ func (s *adminServiceImpl) AdminUpdateAPIKeyGroupID(ctx context.Context, keyID i
 
 	// 失效认证缓存
 	if s.authCacheInvalidator != nil {
-		s.authCacheInvalidator.InvalidateAuthCacheByKey(ctx, apiKey.AuthCacheInvalidationKey())
+		s.authCacheInvalidator.InvalidateAuthCacheByKey(ctx, apiKey.Key)
 	}
 
 	result.APIKey = apiKey
@@ -1516,7 +1526,7 @@ func (s *adminServiceImpl) AdminResetAPIKeyRateLimitUsage(ctx context.Context, k
 		return nil, fmt.Errorf("reset api key rate limit usage: %w", err)
 	}
 	if s.authCacheInvalidator != nil {
-		s.authCacheInvalidator.InvalidateAuthCacheByKey(ctx, apiKey.AuthCacheInvalidationKey())
+		s.authCacheInvalidator.InvalidateAuthCacheByKey(ctx, apiKey.Key)
 	}
 	if s.billingCacheService != nil {
 		_ = s.billingCacheService.InvalidateAPIKeyRateLimit(ctx, apiKey.ID)
@@ -1587,15 +1597,4 @@ func (s *adminServiceImpl) ReplaceUserGroup(ctx context.Context, userID, oldGrou
 	}
 
 	return &ReplaceUserGroupResult{MigratedKeys: migrated}, nil
-}
-
-func validateSecurityPolicyModeForWrite(mode string) (string, error) {
-	trimmed := strings.TrimSpace(mode)
-	if trimmed == "" {
-		return SecurityPolicyModeBlockSession, nil
-	}
-	if trimmed == SecurityPolicyModeBlockSession || trimmed == SecurityPolicyModeBlockRequest {
-		return trimmed, nil
-	}
-	return "", infraerrors.Newf(http.StatusBadRequest, "INVALID_SECURITY_POLICY_MODE", "security_policy_mode must be block_session or block_request, got %q", mode)
 }

@@ -39,7 +39,32 @@ func shouldSanitizeOpenAIResponsesToolSchemaPatterns(platform string) bool {
 	return platform == PlatformOpenAI
 }
 
+// OpenAI's two compatibility policies share one scoped walk and one output
+// allocation. Only valid, bounded inputs use this path; all error and limit
+// behavior remains in the original sequential implementation below.
 func sanitizeOpenAIResponsesToolSchemasForPlatform(body []byte, platform string) ([]byte, bool, error) {
+	if platform == PlatformOpenAI && len(body) > 0 && len(body) <= openAIResponsesToolSchemaMaxBodySize/2 &&
+		openAIResponsesBodyMayContainRegexLookaround(body) && utf8.Valid(body) && json.Valid(body) {
+		p := openAIResponsesToolSchemaParser{body: body, validated: true, options: openAIResponsesToolSchemaOptions{
+			replaceNullParameterTypes: true, injectObjectUnionRootObjectType: true,
+			dropNullRequired: true, removeLookaroundPatterns: true,
+		}}
+		if err := p.parseValue(openAIResponsesToolSchemaDocument, false, 0); err == nil {
+			p.skipWhitespace()
+			if p.pos == len(body) {
+				if len(p.edits) == 0 {
+					return body, false, nil
+				}
+				if out, changed, err := applyOpenAIResponsesToolSchemaEdits(body, p.edits); err == nil {
+					return out, changed, nil
+				}
+			}
+		}
+	}
+	return sanitizeOpenAIResponsesToolSchemasForPlatformSequential(body, platform)
+}
+
+func sanitizeOpenAIResponsesToolSchemasForPlatformSequential(body []byte, platform string) ([]byte, bool, error) {
 	normalized := body
 	changed := false
 	if shouldRepairOpenAIResponsesNullToolSchemaType(platform) {
@@ -88,6 +113,7 @@ func sanitizeOpenAIResponsesToolParameterTypes(body []byte) ([]byte, bool, error
 	return sanitizeOpenAIResponsesToolSchemas(body, openAIResponsesToolSchemaOptions{
 		replaceNullParameterTypes:       true,
 		injectObjectUnionRootObjectType: true,
+		dropNullRequired:                true,
 	})
 }
 
@@ -107,6 +133,7 @@ type openAIResponsesToolSchemaOptions struct {
 	removeLookaroundPatterns        bool
 	replaceNullParameterTypes       bool
 	injectObjectUnionRootObjectType bool
+	dropNullRequired                bool
 }
 
 type openAIResponsesToolSchemaContext uint8
@@ -134,6 +161,7 @@ type openAIResponsesToolSchemaEdit struct {
 }
 
 type openAIResponsesToolSchemaParser struct {
+	validated bool // json.Valid has already checked every string and token in body.
 	body      []byte
 	pos       int
 	options   openAIResponsesToolSchemaOptions
@@ -150,7 +178,7 @@ func sanitizeOpenAIResponsesToolSchemas(
 	if !utf8.Valid(body) {
 		return nil, false, fmt.Errorf("sanitize OpenAI Responses tool schemas: invalid UTF-8")
 	}
-	p := openAIResponsesToolSchemaParser{body: body, options: options}
+	p := openAIResponsesToolSchemaParser{body: body, options: options, validated: json.Valid(body)}
 	if err := p.parseValue(openAIResponsesToolSchemaDocument, false, 0); err != nil {
 		if errors.Is(err, errOpenAIResponsesToolSchemaLimit) {
 			return body, false, nil
@@ -161,7 +189,7 @@ func sanitizeOpenAIResponsesToolSchemas(
 	if p.pos != len(body) {
 		return nil, false, fmt.Errorf("sanitize OpenAI Responses tool schemas: trailing data at byte %d", p.pos)
 	}
-	if !json.Valid(body) {
+	if !p.validated && !json.Valid(body) {
 		return nil, false, fmt.Errorf("sanitize OpenAI Responses tool schemas: invalid JSON")
 	}
 	if len(p.edits) == 0 {
@@ -189,7 +217,7 @@ func (p *openAIResponsesToolSchemaParser) parseValue(
 		}
 	}
 	if context == openAIResponsesToolSchemaInputItem && p.body[p.pos] == '{' {
-		probe := openAIResponsesToolSchemaParser{body: p.body, pos: p.pos}
+		probe := openAIResponsesToolSchemaParser{body: p.body, pos: p.pos, validated: p.validated}
 		if err := probe.parseValue(openAIResponsesToolSchemaTypeProbe, false, depth); err != nil {
 			return err
 		}
@@ -199,7 +227,9 @@ func (p *openAIResponsesToolSchemaParser) parseValue(
 		case "additional_tools":
 			context = openAIResponsesToolSchemaToolCarrier
 		default:
-			context = openAIResponsesToolSchemaSkip
+			// The probe already skipped the full non-tool item with the same depth limit.
+			p.pos = probe.pos
+			return nil
 		}
 	}
 	switch p.body[p.pos] {
@@ -276,6 +306,15 @@ func (p *openAIResponsesToolSchemaParser) parseObject(
 			if pattern, ok := decodeOpenAIResponsesJSONStringValue(p.body[valueStart:valueEnd]); ok && hasRegexLookaround(pattern) {
 				deleteMember = true
 			}
+		}
+		// JSON Schema requires "required" to be an array. Clients occasionally emit
+		// null, which xAI and Moonshot reject outright with a 400. An absent
+		// "required" is the semantic equivalent of an empty one, so dropping the
+		// member preserves the client's intent while satisfying strict validators.
+		if context == openAIResponsesToolSchema && p.options.dropNullRequired &&
+			openAIResponsesJSONStringEquals(key, "required") &&
+			bytes.Equal(p.body[valueStart:valueEnd], []byte("null")) {
+			deleteMember = true
 		}
 		if context == openAIResponsesToolSchema && schemaRoot && openAIResponsesJSONStringEquals(key, "type") {
 			// Duplicate JSON keys have parser-dependent effective values. Repair a
@@ -455,7 +494,9 @@ func openAIResponsesToolSchemaChildContext(
 		}
 	case openAIResponsesToolSchemaTool:
 		switch {
-		case openAIResponsesJSONStringEquals(key, "parameters"):
+		// Anthropic Messages carries the same JSON Schema under input_schema, so
+		// /v1/messages tools must reach the sanitizer too.
+		case openAIResponsesJSONStringMatchesAny(key, "parameters", "input_schema"):
 			return openAIResponsesToolSchema, true
 		case openAIResponsesJSONStringEquals(key, "function"):
 			return openAIResponsesToolSchemaFunction, false
@@ -477,7 +518,7 @@ func openAIResponsesToolSchemaChildContext(
 		switch {
 		case openAIResponsesJSONStringMatchesAny(key,
 			"additionalProperties", "additionalItems", "contains", "not", "if", "then", "else",
-			"propertyNames", "unevaluatedProperties", "unevaluatedItems"):
+			"propertyNames", "unevaluatedProperties", "unevaluatedItems", "contentSchema"):
 			return openAIResponsesToolSchema, false
 		case openAIResponsesJSONStringEquals(key, "items"):
 			return openAIResponsesToolSchemaOrArray, false
@@ -494,6 +535,28 @@ func openAIResponsesToolSchemaChildContext(
 }
 
 func (p *openAIResponsesToolSchemaParser) parseString() (int, int, error) {
+	if p.validated && p.pos < len(p.body) && p.body[p.pos] == '"' {
+		start := p.pos
+		cursor := start + 1
+		for cursor < len(p.body) {
+			relative := bytes.IndexByte(p.body[cursor:], '"')
+			if relative < 0 {
+				break
+			}
+			end := cursor + relative
+			slashes := 0
+			for i := end - 1; i > start && p.body[i] == '\\'; i-- {
+				slashes++
+			}
+			if slashes%2 == 0 {
+				p.pos = end + 1
+				return start, p.pos, nil
+			}
+			cursor = end + 1
+		}
+		// Defensive fallback: validated JSON must have a terminating quote.
+	}
+
 	if p.pos >= len(p.body) || p.body[p.pos] != '"' {
 		return 0, 0, p.syntaxError("expected string")
 	}

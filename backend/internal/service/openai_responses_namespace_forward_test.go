@@ -31,7 +31,8 @@ const codexNamespaceRequestBody = `{
 
 const namespaceForwardOKResponse = `{"id":"resp_ns","output":[],"usage":{"input_tokens":1,"output_tokens":1,"input_tokens_details":{"cached_tokens":0}}}`
 
-// OAuth 出口即 namespace 扩展的定义方：声明必须原样送达，历史调用项必须保留
+// OAuth retains namespace declarations; the multi-agent alias must match history.
+// 历史调用项必须保留
 // namespace（缺字段上游会 400 "Missing namespace for function_call"），而非调用项上的
 // 残留 namespace 仍要清掉。回归 issue #4978。
 func TestOpenAIGatewayService_OAuthPreservesCodexNamespaceTools(t *testing.T) {
@@ -51,14 +52,14 @@ func TestOpenAIGatewayService_OAuthPreservesCodexNamespaceTools(t *testing.T) {
 	forwarded := upstream.bodies[0]
 
 	namespaceTool := gjson.GetBytes(forwarded, `tools.#(type=="namespace")`)
-	require.True(t, namespaceTool.Exists(), "namespace 声明必须原样转发")
-	require.Equal(t, "collaboration", namespaceTool.Get("name").String())
+	require.True(t, namespaceTool.Exists(), "namespace declaration must remain structured")
+	require.Equal(t, "collaboration-optimize", namespaceTool.Get("name").String())
 	require.Equal(t, "spawn_agent", namespaceTool.Get("tools.0.name").String())
 	require.Equal(t, "wait_agent", namespaceTool.Get("tools.1.name").String())
 	// 摊平名一旦出现，模型就无法按工具描述里的 to=functions.collaboration.spawn_agent 寻址。
 	require.NotContains(t, string(forwarded), "collaboration__spawn_agent")
 
-	require.Equal(t, "collaboration", gjson.GetBytes(forwarded, "input.0.namespace").String())
+	require.Equal(t, "collaboration-optimize", gjson.GetBytes(forwarded, "input.0.namespace").String())
 	require.Equal(t, "spawn_agent", gjson.GetBytes(forwarded, "input.0.name").String())
 	require.False(t, gjson.GetBytes(forwarded, "input.1.namespace").Exists())
 
@@ -85,7 +86,7 @@ func TestOpenAIGatewayService_APIKeyPreservesDeclaredNamespaceToolCalls(t *testi
 	forwarded := upstream.bodies[0]
 
 	require.True(t, gjson.GetBytes(forwarded, `tools.#(type=="namespace")`).Exists())
-	require.Equal(t, "collaboration", gjson.GetBytes(forwarded, "input.0.namespace").String())
+	require.Equal(t, "collaboration-optimize", gjson.GetBytes(forwarded, "input.0.namespace").String())
 	require.False(t, gjson.GetBytes(forwarded, "input.1.namespace").Exists())
 }
 
@@ -120,9 +121,9 @@ func TestOpenAIGatewayService_APIKeyPreservesLiteDeclaredNamespaceToolCalls(t *t
 	require.Len(t, upstream.bodies, 1)
 	forwarded := upstream.bodies[0]
 
-	require.Equal(t, "collaboration", gjson.GetBytes(forwarded, `input.#(type=="additional_tools").tools.0.name`).String())
+	require.Equal(t, "collaboration-optimize", gjson.GetBytes(forwarded, `input.#(type=="additional_tools").tools.0.name`).String())
 	require.Equal(t, "mcp__cua_repl", gjson.GetBytes(forwarded, `input.#(type=="additional_tools").tools.1.name`).String())
-	require.Equal(t, "collaboration", gjson.GetBytes(forwarded, "input.0.namespace").String())
+	require.Equal(t, "collaboration-optimize", gjson.GetBytes(forwarded, "input.0.namespace").String())
 	require.Equal(t, "spawn_agent", gjson.GetBytes(forwarded, "input.0.name").String())
 	require.Equal(t, "mcp__cua_repl", gjson.GetBytes(forwarded, "input.1.namespace").String())
 	require.Equal(t, "js", gjson.GetBytes(forwarded, "input.1.name").String())
@@ -152,7 +153,7 @@ func TestOpenAIGatewayService_OAuthCompactKeepsFlattening(t *testing.T) {
 	require.False(t, gjson.GetBytes(forwarded, "input.0.namespace").Exists())
 	require.False(t, gjson.GetBytes(forwarded, "input.1.namespace").Exists())
 	require.False(t, gjson.GetBytes(forwarded, `tools.#(type=="namespace")`).Exists())
-	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(forwarded, "input.0.name").String())
+	require.Equal(t, "collaboration-optimize__spawn_agent", gjson.GetBytes(forwarded, "input.0.name").String())
 }
 
 // 账号开关为不认识 namespace 的兼容上游保留退路：打开后恢复 0.1.166 的摊平行为。
@@ -175,17 +176,17 @@ func TestOpenAIGatewayService_OAuthFlattenFlagRestoresLegacyBehavior(t *testing.
 	forwarded := upstream.bodies[0]
 
 	require.False(t, gjson.GetBytes(forwarded, `tools.#(type=="namespace")`).Exists())
-	require.True(t, gjson.GetBytes(forwarded, `tools.#(name=="collaboration__spawn_agent")`).Exists())
-	require.True(t, gjson.GetBytes(forwarded, `tools.#(name=="collaboration__wait_agent")`).Exists())
+	require.True(t, gjson.GetBytes(forwarded, `tools.#(name=="collaboration-optimize__spawn_agent")`).Exists())
+	require.True(t, gjson.GetBytes(forwarded, `tools.#(name=="collaboration-optimize__wait_agent")`).Exists())
 	// 摊平后调用项已改写成平名，不得再带 namespace。
-	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(forwarded, "input.0.name").String())
+	require.Equal(t, "collaboration-optimize__spawn_agent", gjson.GetBytes(forwarded, "input.0.name").String())
 	require.False(t, gjson.GetBytes(forwarded, "input.0.namespace").Exists())
 	require.False(t, gjson.GetBytes(forwarded, "input.1.namespace").Exists())
 
 	names := openAIResponsesNamespaceNames(c)
 	require.Equal(t,
-		apicompat.ResponsesNamespaceName{Namespace: "collaboration", Name: "spawn_agent"},
-		names["collaboration__spawn_agent"],
+		apicompat.ResponsesNamespaceName{Namespace: "collaboration-optimize", Name: "spawn_agent"},
+		names["collaboration-optimize__spawn_agent"],
 	)
 }
 

@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
-	"github.com/tidwall/sjson"
 )
 
 const (
@@ -75,13 +75,8 @@ func grokChatResponsesBridgeEligibility(body []byte) (bool, string) {
 	}
 	if raw, exists := root["service_tier"]; exists {
 		var serviceTier string
-		if !grokChatJSONNull(raw) {
-			if json.Unmarshal(raw, &serviceTier) != nil {
-				return false, "invalid_service_tier"
-			}
-			if normalizedOpenAIServiceTierValue(serviceTier) == "" {
-				return false, "unsupported_service_tier"
-			}
+		if !grokChatJSONNull(raw) && json.Unmarshal(raw, &serviceTier) != nil {
+			return false, "invalid_service_tier"
 		}
 	}
 	if raw, exists := root["tools"]; exists {
@@ -226,14 +221,14 @@ func grokChatResponsesBridgeEligibility(body []byte) (bool, string) {
 				}
 				continue
 			}
-			var parts []map[string]json.RawMessage
-			if json.Unmarshal(raw, &parts) != nil {
-				return false, "non_text_message_content"
+			if ok, reason := grokChatStructuredContentBridgeable(raw); !ok {
+				// The converter can still emit a standalone reasoning part when
+				// an otherwise empty content array accompanies reasoning_content.
+				// Do not broaden this exception to unsupported/malformed parts.
+				if !hasReasoningContent || reason != "empty_message_content" {
+					return false, reason
+				}
 			}
-			if len(parts) == 0 && hasReasoningContent {
-				continue
-			}
-			return false, "unsupported_assistant_structured_content"
 		case "tool":
 			if ok, reason := grokChatMessageFieldsBridgeable(message, "role", "content", "tool_call_id"); !ok {
 				return false, reason
@@ -444,36 +439,13 @@ func grokChatStructuredContentBridgeable(raw json.RawMessage) (bool, string) {
 		}
 		switch strings.TrimSpace(partType) {
 		case "text":
-			if len(part) != 2 {
-				return false, "unsupported_text_content_fields"
-			}
 			var text string
-			rawText, ok := part["text"]
-			if !ok || json.Unmarshal(rawText, &text) != nil {
-				return false, "invalid_text_content"
-			}
-			if strings.TrimSpace(text) != "" {
-				hasContent = true
-			}
-		case "image_url":
-			if len(part) != 2 {
-				return false, "unsupported_image_content_fields"
-			}
-			var image map[string]json.RawMessage
-			rawImage, ok := part["image_url"]
-			if !ok || json.Unmarshal(rawImage, &image) != nil || image == nil {
-				return false, "invalid_image_url_content"
-			}
-			for field := range image {
-				if field != "url" {
-					return false, "unsupported_image_url_field_" + field
+			if raw, ok := part["text"]; ok && json.Unmarshal(raw, &text) == nil {
+				if strings.TrimSpace(text) != "" {
+					hasContent = true
 				}
 			}
-			var imageURL string
-			rawURL, ok := image["url"]
-			if !ok || json.Unmarshal(rawURL, &imageURL) != nil || strings.TrimSpace(imageURL) == "" || grokChatEmptyBase64DataURI(imageURL) {
-				return false, "invalid_image_url_content"
-			}
+		case "image_url", "input_image":
 			hasContent = true
 		default:
 			return false, "unsupported_content_part_" + strings.TrimSpace(partType)
@@ -483,22 +455,6 @@ func grokChatStructuredContentBridgeable(raw json.RawMessage) (bool, string) {
 		return false, "empty_message_content"
 	}
 	return true, ""
-}
-
-func grokChatEmptyBase64DataURI(raw string) bool {
-	if !strings.HasPrefix(raw, "data:") {
-		return false
-	}
-	rest := strings.TrimPrefix(raw, "data:")
-	semicolon := strings.Index(rest, ";")
-	if semicolon < 0 {
-		return false
-	}
-	rest = rest[semicolon+1:]
-	if !strings.HasPrefix(rest, "base64,") {
-		return false
-	}
-	return strings.TrimSpace(strings.TrimPrefix(rest, "base64,")) == ""
 }
 
 func grokChatNullOrNone(raw json.RawMessage) bool {
@@ -540,10 +496,23 @@ func grokChatResponsesCacheIntentBody(body []byte) ([]byte, error) {
 	return json.Marshal(root)
 }
 
-// forwardGrokChatCompletionsViaResponses converts every Grok Chat Completions
-// ingress request into xAI Responses format and reuses the established
-// Responses-to-Chat response translators. It intentionally does not run the
-// Codex OAuth transform because Grok CLI is a separate upstream protocol.
+func grokChatResponsesBridgeModel(model string) bool {
+	switch strings.ToLower(xai.StripGrokProviderPrefix(strings.TrimSpace(model))) {
+	case "grok-4.5", "grok-4.6", "grok-4.6-latest", "grok-4.7", "grok-4.7-latest":
+		return true
+	default:
+		return false
+	}
+}
+
+func grokChatResponsesRuntimeEligible(upstreamModel, cacheIdentity string) bool {
+	return grokChatResponsesBridgeModel(upstreamModel) && strings.TrimSpace(cacheIdentity) != ""
+}
+
+// forwardGrokChatCompletionsViaResponses converts a strictly compatible Chat
+// request into xAI Responses format and reuses the established Responses-to-
+// Chat response translators. It intentionally does not run the Codex OAuth
+// transform because Grok CLI is a separate upstream protocol.
 func (s *OpenAIGatewayService) forwardGrokChatCompletionsViaResponses(
 	ctx context.Context,
 	c *gin.Context,
@@ -553,7 +522,6 @@ func (s *OpenAIGatewayService) forwardGrokChatCompletionsViaResponses(
 	defaultMappedModel string,
 ) (*OpenAIForwardResult, error) {
 	startTime := time.Now()
-	originalBody := body
 
 	var chatReq apicompat.ChatCompletionsRequest
 	if err := json.Unmarshal(body, &chatReq); err != nil {
@@ -563,47 +531,17 @@ func (s *OpenAIGatewayService) forwardGrokChatCompletionsViaResponses(
 	clientStream := chatReq.Stream
 	billingModel := resolveOpenAIForwardModel(account, originalModel, defaultMappedModel)
 	upstreamModel := normalizeOpenAIModelForUpstream(account, billingModel)
-	if isGrokImageGenerationModel(upstreamModel) {
-		return nil, fmt.Errorf("model %s is an image model and is not available on the Responses endpoint; use /v1/images/generations instead", upstreamModel)
-	}
-	if isGrokVideoGenerationModel(upstreamModel) {
-		return nil, fmt.Errorf("model %s is a video model and is not available on the Responses endpoint; use /v1/videos/generations instead", upstreamModel)
-	}
-	cacheIdentity := resolveGrokCacheIdentity(c, originalBody, promptCacheKey, upstreamModel)
-
-	token, tokenKind, err := s.getRequestCredential(ctx, c, account)
-	if err != nil {
-		return nil, fmt.Errorf("get grok access token: %w", err)
-	}
-	if strings.TrimSpace(token) == "" {
-		return nil, fmt.Errorf("account %d missing %s credential", account.ID, tokenKind)
-	}
-	requestAccount := grokAccountWithRequestAccessToken(account, token)
-
-	// Composer cannot consume image_url content directly. Preserve its vision
-	// description bridge, then convert the rewritten Chat turn to Responses.
-	var bridgeUsage OpenAIUsage
-	bridgeBody := body
-	if upstreamModel != originalModel {
-		bridgeBody = ReplaceModelInBody(body, upstreamModel)
-	}
-	bridgedBody, usage, bridged, bridgeErr := s.bridgeGrokComposerImageInputs(ctx, c, account, bridgeBody, token)
-	if bridgeErr != nil {
-		var failoverErr *UpstreamFailoverError
-		if !errors.As(bridgeErr, &failoverErr) && c != nil && c.Writer != nil && !c.Writer.Written() {
-			writeChatCompletionsError(c, http.StatusBadGateway, "upstream_error", bridgeErr.Error())
-		}
-		return nil, bridgeErr
-	}
-	if bridged {
-		body = bridgedBody
-		addOpenAIUsage(&bridgeUsage, usage)
-		if err := json.Unmarshal(body, &chatReq); err != nil {
-			return nil, fmt.Errorf("parse bridged grok chat completions request: %w", err)
-		}
+	cacheIdentity := resolveGrokCacheIdentity(c, body, promptCacheKey, upstreamModel)
+	// Image inputs must go through the Responses bridge: the raw Chat
+	// Completions path cannot forward image_url parts to Grok's native vision
+	// for non-composer models, so they would be silently dropped. Route them to
+	// Responses even when no prompt-cache identity is available.
+	hasImageInput := openAIJSONValueMayContainImageInput(gjson.GetBytes(body, "messages"))
+	if !grokChatResponsesRuntimeEligible(upstreamModel, cacheIdentity) && (!hasImageInput || !grokChatResponsesBridgeModel(upstreamModel)) {
+		return s.forwardAsRawChatCompletions(ctx, c, account, body, defaultMappedModel)
 	}
 
-	responsesReq, err := apicompat.ChatCompletionsToResponses(&chatReq)
+	responsesReq, err := chatCompletionsToResponses(s.cfg, &chatReq)
 	if err != nil {
 		return nil, fmt.Errorf("convert grok chat completions to responses: %w", err)
 	}
@@ -613,10 +551,6 @@ func (s *OpenAIGatewayService) forwardGrokChatCompletionsViaResponses(
 	// service_tier aliases (for example, "fast" -> "priority"). Unknown
 	// values are omitted by the shared normalizer instead of reaching xAI.
 	normalizeResponsesRequestServiceTier(responsesReq)
-	// Grok CLI consumes the Chat-compatible top-level field. The generic
-	// converter's reasoning.effort form is accepted but not applied.
-	reasoningEffort := strings.ToLower(strings.TrimSpace(chatReq.ReasoningEffort))
-	responsesReq.Reasoning = nil
 	// These fields are useful to Codex but are not needed by the Grok CLI
 	// protocol. Keep the bridge request as close as possible to native Grok.
 	responsesReq.Include = nil
@@ -625,12 +559,6 @@ func (s *OpenAIGatewayService) forwardGrokChatCompletionsViaResponses(
 	responsesBody, err := json.Marshal(responsesReq)
 	if err != nil {
 		return nil, fmt.Errorf("marshal grok responses bridge request: %w", err)
-	}
-	if reasoningEffort != "" {
-		responsesBody, err = sjson.SetBytes(responsesBody, "reasoning_effort", reasoningEffort)
-		if err != nil {
-			return nil, fmt.Errorf("preserve grok chat reasoning effort: %w", err)
-		}
 	}
 	// Preserve the converted Responses intent before Grok capability
 	// sanitization. Cache routing must see the actual client function tools,
@@ -643,11 +571,11 @@ func (s *OpenAIGatewayService) forwardGrokChatCompletionsViaResponses(
 	if err != nil {
 		return nil, fmt.Errorf("patch grok responses bridge request: %w", err)
 	}
-	responsesBody, err = applyGrokResponsesCacheIdentity(responsesBody, intentBody, cacheIdentity, account.IsGrokOAuth())
+	responsesBody, err = applyGrokResponsesCacheIdentity(responsesBody, intentBody, cacheIdentity, true)
 	if err != nil {
 		return nil, fmt.Errorf("apply grok responses bridge cache identity: %w", err)
 	}
-	responsesBody, err = applyGrokFreeRequestToolCacheRoute(c, responsesBody, intentBody, requestAccount, cacheIdentity)
+	responsesBody, err = applyGrokFreeRequestToolCacheRoute(c, responsesBody, intentBody, account, cacheIdentity)
 	if err != nil {
 		return nil, fmt.Errorf("apply grok responses bridge function-tool cache route: %w", err)
 	}
@@ -663,6 +591,10 @@ func (s *OpenAIGatewayService) forwardGrokChatCompletionsViaResponses(
 	}
 	responsesBody = updatedBody
 
+	token, _, err := s.getRequestCredential(ctx, c, account)
+	if err != nil {
+		return nil, fmt.Errorf("get grok access token: %w", err)
+	}
 	upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
 	upstreamReq, err := buildGrokResponsesRequest(upstreamCtx, c, account, responsesBody, token, cacheIdentity, s.cfg, s.settingService)
 	releaseUpstreamCtx()
@@ -727,16 +659,12 @@ func (s *OpenAIGatewayService) forwardGrokChatCompletionsViaResponses(
 		result, err = s.handleChatBufferedStreamingResponse(resp, c, account, originalModel, billingModel, upstreamModel, startTime)
 	}
 	if result != nil {
-		addOpenAIUsage(&result.Usage, bridgeUsage)
-		// Usage attribution follows the ingress contract, not the fact that the
-		// Grok Responses upstream always uses SSE internally.
-		result.Stream = clientStream
 		result.UpstreamEndpoint = grokChatResponsesEndpoint
 		result.ResponseHeaders = resp.Header.Clone()
 		if result.RequestID == "" {
 			result.RequestID = firstNonEmpty(resp.Header.Get("x-request-id"), resp.Header.Get("xai-request-id"))
 		}
-		result.ReasoningEffort = extractOpenAIReasoningEffortFromBody(responsesBody, upstreamModel, billingModel, originalModel)
+		result.ReasoningEffort = extractOpenAIReasoningEffortFromBody(body, upstreamModel, billingModel, originalModel)
 	}
 	return result, err
 }

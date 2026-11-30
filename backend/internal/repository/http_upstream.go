@@ -6,7 +6,6 @@ import (
 	"compress/flate"
 	"compress/gzip"
 	"context"
-	"crypto/sha256"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -77,6 +76,9 @@ const (
 	defaultOpenAIHTTP2FallbackErrorThreshold = 2
 	defaultOpenAIHTTP2FallbackWindow         = 60 * time.Second
 	defaultOpenAIHTTP2FallbackTTL            = 10 * time.Minute
+	// OpenAI 保留原有的探测与应答期限，避免中转站的延迟 PING 应答被长流策略提前判死。
+	openAIHTTP2ReadIdleTimeout = 15 * time.Second
+	openAIHTTP2PingTimeout     = 15 * time.Second
 	// 长流 HTTP/2 连接健康探测：池化连接被代理/NAT
 	// 静默掐断会成为“死连接”（两端都以为存活），请求落上去会挂到 TCP 重传超时
 	// （分钟级）。Go 的 http2.Transport 默认 ReadIdleTimeout=0（不发健康 PING），
@@ -99,7 +101,6 @@ const (
 	upstreamProtocolModeDefault          = "default"
 	upstreamProtocolModeLongStreamH2     = "long_stream_h2"
 	upstreamProtocolModeOpenAIH1         = "openai_h1"
-	upstreamProtocolModeOpenAIHarvest    = "openai_harvest_h1_no_reuse"
 	upstreamProtocolModeOpenAIH2         = "openai_h2"
 	upstreamProtocolModeOpenAIH1Fallback = "openai_h1_fallback"
 	upstreamProtocolModeGrok             = "grok"
@@ -161,16 +162,11 @@ type openAIHTTP2FallbackState struct {
 // 7. 代理变更时清空旧连接池，避免复用错误代理
 // 8. 账号并发数与连接池上限对应（账号隔离策略下）
 type httpUpstreamService struct {
-	traffic *service.AccountTrafficService
 	cfg     *config.Config                  // 全局配置
 	mu      sync.RWMutex                    // 保护 clients map 的读写锁
 	clients map[string]*upstreamClientEntry // 客户端缓存池，key 由隔离策略决定
 	// OpenAI 走 HTTP/HTTPS 代理时的 H2->H1 回退状态（key=标准化 proxyKey）
 	openAIHTTP2Fallbacks sync.Map
-	// TLS 指纹握手被上游拒绝后的标准 TLS 回退状态（key=account/proxy/profile）
-	tlsFingerprintFallbacks sync.Map
-	// 代理连续失败后的直连回退状态（key=account/proxy/profile）
-	tlsFingerprintDirectFallbacks sync.Map
 }
 
 // NewHTTPUpstream 创建通用 HTTP 上游服务
@@ -186,15 +182,6 @@ func NewHTTPUpstream(cfg *config.Config) service.HTTPUpstream {
 		cfg:     cfg,
 		clients: make(map[string]*upstreamClientEntry),
 	}
-}
-
-func NewControlledHTTPUpstream(cfg *config.Config, traffic *service.AccountTrafficService) service.HTTPUpstream {
-	s := NewHTTPUpstream(cfg).(*httpUpstreamService)
-	s.traffic = traffic
-	return s
-}
-func (s *httpUpstreamService) AccountTrafficController() *service.AccountTrafficService {
-	return s.traffic
 }
 
 // Do 执行 HTTP 请求
@@ -214,11 +201,6 @@ func (s *httpUpstreamService) AccountTrafficController() *service.AccountTraffic
 //   - 调用方必须关闭 resp.Body，否则会导致 inFlight 计数泄漏
 //   - inFlight > 0 的客户端不会被淘汰，确保活跃请求不被中断
 func (s *httpUpstreamService) Do(req *http.Request, proxyURL string, accountID int64, accountConcurrency int) (*http.Response, error) {
-	return s.traffic.DoHTTP(req, func(controlled *http.Request) (*http.Response, error) {
-		return s.doUncontrolled(controlled, proxyURL, accountID, accountConcurrency)
-	})
-}
-func (s *httpUpstreamService) doUncontrolled(req *http.Request, proxyURL string, accountID int64, accountConcurrency int) (*http.Response, error) {
 	applyGrokCLIProxyHeaders(req)
 	if err := s.validateRequestHost(req); err != nil {
 		return nil, err
@@ -237,7 +219,7 @@ func (s *httpUpstreamService) doUncontrolled(req *http.Request, proxyURL string,
 	// 执行请求
 	client := s.httpClientForUpstreamRequest(entry.client, req)
 	client = httpClientWithGrokAccessDeniedFallback(client)
-	resp, err := servertiming.Do(client, req)
+	resp, err := doUpstreamRequest(client, req)
 	if err != nil {
 		s.recordOpenAIHTTP2Failure(profile, entry.protocolMode, entry.proxyKey, err)
 		// 请求失败，立即减少计数
@@ -246,9 +228,6 @@ func (s *httpUpstreamService) doUncontrolled(req *http.Request, proxyURL string,
 		return nil, err
 	}
 	s.recordOpenAIHTTP2Success(profile, entry.protocolMode, entry.proxyKey)
-
-	// 如果上游返回了压缩内容，解压后再交给业务层
-	decompressResponseBody(resp)
 
 	// 包装响应体，在关闭时自动减少计数并更新时间戳
 	// 这确保了流式响应（如 SSE）在完全读取前不会被淘汰
@@ -265,18 +244,13 @@ func (s *httpUpstreamService) doUncontrolled(req *http.Request, proxyURL string,
 // profile 为 nil 时不启用 TLS 指纹，行为与 Do 方法相同。
 // profile 非 nil 时使用指定的 Profile 进行 TLS 指纹伪装。
 func (s *httpUpstreamService) DoWithTLS(req *http.Request, proxyURL string, accountID int64, accountConcurrency int, profile *tlsfingerprint.Profile) (*http.Response, error) {
-	return s.traffic.DoHTTP(req, func(controlled *http.Request) (*http.Response, error) {
-		return s.doWithTLSUncontrolled(controlled, proxyURL, accountID, accountConcurrency, profile)
-	})
-}
-func (s *httpUpstreamService) doWithTLSUncontrolled(req *http.Request, proxyURL string, accountID int64, accountConcurrency int, profile *tlsfingerprint.Profile) (*http.Response, error) {
 	if profile == nil {
 		return s.Do(req, proxyURL, accountID, accountConcurrency)
 	}
-	// An explicitly selected TLS profile must not silently take an unprotected
-	// route, including redirects to HTTP or a plaintext upstream URL.
-	if req == nil || req.URL == nil || !strings.EqualFold(req.URL.Scheme, "https") {
-		return nil, fmt.Errorf("TLS fingerprint request requires HTTPS")
+	// Plain HTTP has no TLS handshake to fingerprint. Reuse the normal transport
+	// so a configured HTTP or SOCKS proxy is not bypassed.
+	if req != nil && req.URL != nil && strings.EqualFold(req.URL.Scheme, "http") {
+		return s.Do(req, proxyURL, accountID, accountConcurrency)
 	}
 	applyGrokCLIProxyHeaders(req)
 	upstreamProfile := service.HTTPUpstreamProfileDefault
@@ -290,23 +264,12 @@ func (s *httpUpstreamService) doWithTLSUncontrolled(req *http.Request, proxyURL 
 	}
 	proxyInfo := "direct"
 	if proxyURL != "" {
-		if parsed, parseErr := url.Parse(proxyURL); parseErr == nil {
-			proxyInfo = parsed.Redacted()
-		} else {
-			proxyInfo = "configured"
-		}
+		proxyInfo = proxyURL
 	}
 	slog.Debug("tls_fingerprint_enabled", "account_id", accountID, "target", targetHost, "proxy", proxyInfo, "profile", profile.Name)
 
 	if err := s.validateRequestHost(req); err != nil {
 		return nil, err
-	}
-	fallbackKey := s.tlsFingerprintFallbackKey(proxyURL, accountID, profile)
-	if _, ok := s.tlsFingerprintDirectFallbacks.Load(fallbackKey); ok {
-		return s.doStandardHTTP1WithRetry(req, "")
-	}
-	if _, ok := s.tlsFingerprintFallbacks.Load(fallbackKey); ok {
-		return s.doStandardHTTP1WithRetry(req, proxyURL)
 	}
 
 	entry, err := s.acquireClientWithTLS(proxyURL, accountID, accountConcurrency, profile, upstreamProfile)
@@ -317,56 +280,13 @@ func (s *httpUpstreamService) doWithTLSUncontrolled(req *http.Request, proxyURL 
 
 	client := s.httpClientForUpstreamRequest(entry.client, req)
 	client = httpClientWithGrokAccessDeniedFallback(client)
-	resp, err := servertiming.Do(client, req)
+	resp, err := doUpstreamRequest(client, req)
 	if err != nil {
 		atomic.AddInt64(&entry.inFlight, -1)
 		atomic.StoreInt64(&entry.lastUsed, time.Now().UnixNano())
-		if isTLSFingerprintHandshakeEOF(err) {
-			// ChatGPT can close the socket during a fingerprinted ClientHello.
-			// Retry once with the normal Go TLS transport so one bad fingerprint
-			// does not make an otherwise valid OAuth account unusable. Remove the
-			// poisoned fingerprint client from the pool after the failure.
-			s.discardClientIfMatch(entry)
-			s.tlsFingerprintFallbacks.Store(fallbackKey, struct{}{})
-			retryReq, ok := cloneRequestForRetry(req)
-			if ok {
-				slog.Warn("tls_fingerprint_fallback_to_standard",
-					"account_id", accountID,
-					"target", targetHost,
-					"profile", profile.Name,
-					"error", err)
-				if retryResp, retryErr := s.doStandardHTTP1WithRetry(retryReq, proxyURL); retryErr == nil {
-					return retryResp, nil
-				} else {
-					slog.Warn("tls_fingerprint_standard_fallback_failed",
-						"account_id", accountID,
-						"target", targetHost,
-						"error", retryErr)
-					directReq, directOK := cloneRequestForRetry(req)
-					if directOK {
-						if directResp, directErr := s.doStandardHTTP1WithRetry(directReq, ""); directErr == nil {
-							s.tlsFingerprintDirectFallbacks.Store(fallbackKey, struct{}{})
-							slog.Warn("tls_fingerprint_direct_fallback",
-								"account_id", accountID,
-								"target", targetHost,
-								"proxy", proxyInfo,
-								"error", retryErr)
-							return directResp, nil
-						} else {
-							slog.Warn("tls_fingerprint_direct_fallback_failed",
-								"account_id", accountID,
-								"target", targetHost,
-								"error", directErr)
-						}
-					}
-				}
-			}
-		}
 		slog.Debug("tls_fingerprint_request_failed", "account_id", accountID, "error", err)
 		return nil, err
 	}
-
-	decompressResponseBody(resp)
 
 	resp.Body = wrapTrackedBody(resp.Body, func() {
 		atomic.AddInt64(&entry.inFlight, -1)
@@ -376,120 +296,54 @@ func (s *httpUpstreamService) doWithTLSUncontrolled(req *http.Request, proxyURL 
 	return resp, nil
 }
 
-func (s *httpUpstreamService) doStandardHTTP1WithRetry(req *http.Request, proxyURL string) (*http.Response, error) {
-	const maxAttempts = 3
-	var lastErr error
-	for attempt := 0; attempt < maxAttempts; attempt++ {
-		attemptReq, ok := cloneRequestForRetry(req)
-		if !ok {
-			return nil, lastErr
-		}
-		resp, err := s.doStandardHTTP1Uncontrolled(attemptReq, proxyURL)
-		if err == nil {
-			return resp, nil
-		}
-		lastErr = err
-		if !isRetryableStandardTLSFallbackError(err) || attempt == maxAttempts-1 {
-			break
-		}
-		time.Sleep(time.Duration(attempt+1) * 150 * time.Millisecond)
-	}
-	return nil, lastErr
-}
-
-func isRetryableStandardTLSFallbackError(err error) bool {
-	if err == nil {
-		return false
-	}
-	message := strings.ToLower(err.Error())
-	return strings.Contains(message, "unexpected eof") ||
-		strings.HasSuffix(strings.TrimSpace(message), ": eof") ||
-		strings.HasSuffix(strings.TrimSpace(message), " eof")
-}
-
-func (s *httpUpstreamService) doStandardHTTP1Uncontrolled(req *http.Request, proxyURL string) (*http.Response, error) {
-	if err := s.validateRequestHost(req); err != nil {
-		return nil, err
-	}
-	_, parsedProxy, err := normalizeProxyURL(proxyURL)
+// doUpstreamRequest owns cancellation for one attempt, without cancelling the
+// caller's context (which may be detached for billing or reused for retries).
+func doUpstreamRequest(client *http.Client, req *http.Request) (*http.Response, error) {
+	ctx, cancel := context.WithCancel(req.Context())
+	resp, err := servertiming.Do(client, req.WithContext(ctx))
 	if err != nil {
-		return nil, err
-	}
-	settings := s.resolvePoolSettings(s.getIsolationMode(), 0)
-	settings = s.applyProfilePoolSettings(settings, service.HTTPUpstreamProfileOpenAI)
-	transport, err := buildUpstreamTransport(settings, parsedProxy, upstreamProtocolModeOpenAIH1Fallback)
-	if err != nil {
-		return nil, fmt.Errorf("build standard HTTP/1.1 fallback transport: %w", err)
-	}
-	client := &http.Client{Transport: transport}
-	if s.shouldValidateResolvedIP() {
-		client.CheckRedirect = s.redirectChecker
-	}
-	client = s.httpClientForUpstreamRequest(client, req)
-	resp, err := servertiming.Do(client, req)
-	if err != nil {
-		transport.CloseIdleConnections()
-		return nil, err
+		cancel()
+		return resp, err
 	}
 	decompressResponseBody(resp)
-	resp.Body = wrapTrackedBody(resp.Body, transport.CloseIdleConnections)
+	resp.Body = &cancelOnCloseBody{ReadCloser: resp.Body, cancel: cancel}
 	return resp, nil
 }
 
-func (s *httpUpstreamService) tlsFingerprintFallbackKey(proxyURL string, accountID int64, profile *tlsfingerprint.Profile) string {
-	proxyKey := strings.TrimSpace(proxyURL)
-	if normalized, _, err := normalizeProxyURL(proxyURL); err == nil {
-		proxyKey = normalized
-	}
-	profileKey := ""
-	if profile != nil {
-		profileKey = profile.CacheKey()
-	}
-	return fmt.Sprintf("account:%d|proxy:%s|profile:%s", accountID, proxyKey, profileKey)
+type cancelOnCloseBody struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+	once   sync.Once
+	err    error
+	readMu sync.Mutex
+	closed bool
 }
 
-func isTLSFingerprintHandshakeEOF(err error) bool {
-	if err == nil {
-		return false
+func (b *cancelOnCloseBody) Read(p []byte) (int, error) {
+	b.readMu.Lock()
+	defer b.readMu.Unlock()
+	if b.closed {
+		return 0, http.ErrBodyReadAfterClose
 	}
-	message := strings.ToLower(err.Error())
-	return strings.Contains(message, "tls handshake failed") &&
-		strings.Contains(message, "unexpected eof")
+	return b.ReadCloser.Read(p)
 }
 
-func cloneRequestForRetry(req *http.Request) (*http.Request, bool) {
-	if req == nil {
-		return nil, false
-	}
-	retryReq := req.Clone(req.Context())
-	if req.Body == nil {
-		return retryReq, true
-	}
-	if req.GetBody == nil {
-		return nil, false
-	}
-	body, err := req.GetBody()
-	if err != nil {
-		return nil, false
-	}
-	retryReq.Body = body
-	retryReq.GetBody = req.GetBody
-	retryReq.ContentLength = req.ContentLength
-	return retryReq, true
-}
-
-func (s *httpUpstreamService) discardClientIfMatch(target *upstreamClientEntry) {
-	if s == nil || target == nil {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for key, entry := range s.clients {
-		if entry == target {
-			s.removeClientLocked(key, entry)
-			return
-		}
-	}
+func (b *cancelOnCloseBody) Close() error {
+	b.once.Do(func() {
+		// Cancel before closing, including before closing a decompressor. In Go
+		// 1.27 an early HTTP/1 close concurrent with Read can otherwise leave an
+		// EOF waiter on a reused connection and stall subsequent responses.
+		// Fully consumed responses have already released their transport request,
+		// so cancelling here preserves normal keep-alive reuse.
+		b.cancel()
+		// Wait for an active read to observe cancellation before touching the
+		// body or decompressor. Do not hold readMu while cancelling the request.
+		b.readMu.Lock()
+		defer b.readMu.Unlock()
+		b.closed = true
+		b.err = b.ReadCloser.Close()
+	})
+	return b.err
 }
 
 // httpClientForUpstreamRequest 按请求上下文的标记派生客户端：禁用重定向，或对重定向的每一跳做主机校验。
@@ -612,6 +466,8 @@ func newGrokOfficialAPIFallbackRequest(req *http.Request) (*http.Request, error)
 	for _, header := range []string{
 		"X-XAI-Token-Auth",
 		"X-Grok-Client-Version",
+		"X-Grok-Client-Mode",
+		"X-Authenticateresponse",
 		"X-Grok-Client-Surface",
 		"X-UserID",
 		"X-Email",
@@ -677,6 +533,8 @@ func applyGrokCLIProxyHeaders(req *http.Request) {
 	req.Header.Set("X-XAI-Token-Auth", xai.CLITokenAuth)
 	req.Header.Set("x-grok-client-version", version)
 	req.Header.Set("x-grok-client-identifier", xai.CLIClientIdentifier)
+	req.Header.Set("x-grok-client-mode", xai.CLIClientMode)
+	req.Header.Set("x-authenticateresponse", "authenticate-response")
 	req.Header.Set("User-Agent", xai.CLIUserAgent(version))
 }
 
@@ -696,23 +554,16 @@ func (s *httpUpstreamService) acquireClientWithTLS(proxyURL string, accountID in
 // getClientEntryWithTLS 获取或创建带 TLS 指纹的客户端条目
 // TLS 指纹客户端使用独立的缓存键，与普通客户端隔离
 func (s *httpUpstreamService) getClientEntryWithTLS(proxyURL string, accountID int64, accountConcurrency int, profile *tlsfingerprint.Profile, upstreamProfile service.HTTPUpstreamProfile, markInFlight bool, enforceLimit bool) (*upstreamClientEntry, error) {
-	if profile == nil {
-		return nil, fmt.Errorf("TLS fingerprint client requires a profile")
-	}
-	profile = profile.Clone()
-	// A fingerprint-enabled account always owns its pool, even when the global
-	// default allows clients to share a pool by proxy.
-	isolation := config.ConnectionPoolIsolationAccountProxy
+	isolation := s.getIsolationMode()
 	proxyKey, parsedProxy, err := normalizeProxyURL(proxyURL)
 	if err != nil {
 		return nil, err
 	}
 	settings := s.resolvePoolSettings(isolation, accountConcurrency)
 	settings = s.applyProfilePoolSettings(settings, upstreamProfile)
-	proxyDigest := sha256.Sum256([]byte(proxyKey))
-	profileKey := profile.CacheKey()
-	cacheKey := fmt.Sprintf("tls:account:%d|proxy:%x|profile:%s", accountID, proxyDigest, profileKey)
-	poolKey := buildPoolKey(settings, upstreamProtocolModeDefault) + ":tls:" + profileKey
+	// TLS 指纹客户端使用独立的缓存键，加 "tls:" 前缀
+	cacheKey := "tls:" + buildCacheKey(isolation, proxyKey, accountID, upstreamProtocolModeDefault)
+	poolKey := buildPoolKey(settings, upstreamProtocolModeDefault) + ":tls"
 
 	now := time.Now()
 	nowUnix := now.UnixNano()
@@ -762,7 +613,7 @@ func (s *httpUpstreamService) getClientEntryWithTLS(proxyURL string, accountID i
 	}
 
 	// 创建带 TLS 指纹的 Transport
-	slog.Debug("tls_fingerprint_creating_new_client", "account_id", accountID, "cache_key", cacheKey)
+	slog.Debug("tls_fingerprint_creating_new_client", "account_id", accountID, "cache_key", cacheKey, "proxy", proxyKey)
 	transport, err := buildUpstreamTransportWithTLSFingerprint(settings, parsedProxy, profile)
 	if err != nil {
 		s.mu.Unlock()
@@ -1209,9 +1060,6 @@ func (s *httpUpstreamService) resolveOpenAIHTTP2Settings() openAIHTTP2Settings {
 }
 
 func (s *httpUpstreamService) resolveProtocolMode(profile service.HTTPUpstreamProfile, proxyKey string, parsedProxy *url.URL) string {
-	if profile == service.HTTPUpstreamProfileOpenAIHarvest {
-		return upstreamProtocolModeOpenAIHarvest
-	}
 	if profile == service.HTTPUpstreamProfileLongStream {
 		return upstreamProtocolModeLongStreamH2
 	}
@@ -1429,11 +1277,7 @@ func (s *openAIHTTP2FallbackState) recordFailure(now time.Time, threshold int, w
 func normalizeProxyURL(raw string) (string, *url.URL, error) {
 	_, parsed, err := proxyurl.Parse(raw)
 	if err != nil {
-		var ferr error
-		_, parsed, ferr = proxyurl.ParseFlexible(raw, "http")
-		if ferr != nil {
-			return "", nil, err
-		}
+		return "", nil, err
 	}
 	if parsed == nil {
 		return directProxyKey, nil, nil
@@ -1544,17 +1388,11 @@ func buildUpstreamTransport(settings poolSettings, proxyURL *url.URL, protocolMo
 		ResponseHeaderTimeout: settings.responseHeaderTimeout,
 	}
 	switch protocolMode {
-	case upstreamProtocolModeOpenAIHarvest:
-		transport.DisableKeepAlives = true
-		transport.MaxIdleConns = 0
-		transport.MaxIdleConnsPerHost = 0
-		transport.ForceAttemptHTTP2 = false
-		transport.TLSNextProto = make(map[string]func(string, *tls.Conn) http.RoundTripper)
 	case upstreamProtocolModeLongStreamH2, upstreamProtocolModeOpenAIH2:
 		transport.ForceAttemptHTTP2 = true
 		// 显式配置 http2 并启用 PING 健康探测，剔除代理/NAT 静默掐断的死连接，
 		// 避免请求挂在死连接上直到 TCP 重传超时（分钟级）。
-		if _, err := enableHTTP2KeepAlive(transport); err != nil {
+		if _, err := enableHTTP2KeepAlive(transport, protocolMode); err != nil {
 			return nil, err
 		}
 	case upstreamProtocolModeOpenAIH1:
@@ -1575,7 +1413,7 @@ func buildUpstreamTransport(settings poolSettings, proxyURL *url.URL, protocolMo
 // Go 默认惰性配置 http2 且 ReadIdleTimeout=0（不发健康 PING），无法检测被代理/NAT
 // 静默掐断的死连接。此处主动设置 ReadIdleTimeout/PingTimeout，让死连接被提前 PING
 // 出并关闭，请求得以重建连接而非挂到 TCP 重传超时。返回底层 *http2.Transport 便于测试。
-func enableHTTP2KeepAlive(transport *http.Transport) (*http2.Transport, error) {
+func enableHTTP2KeepAlive(transport *http.Transport, protocolMode string) (*http2.Transport, error) {
 	h2, err := http2.ConfigureTransports(transport)
 	if err != nil {
 		return nil, err
@@ -1583,6 +1421,10 @@ func enableHTTP2KeepAlive(transport *http.Transport) (*http2.Transport, error) {
 	if h2 != nil {
 		h2.ReadIdleTimeout = longStreamHTTP2ReadIdleTimeout
 		h2.PingTimeout = longStreamHTTP2PingTimeout
+		if protocolMode == upstreamProtocolModeOpenAIH2 {
+			h2.ReadIdleTimeout = openAIHTTP2ReadIdleTimeout
+			h2.PingTimeout = openAIHTTP2PingTimeout
+		}
 	}
 	return h2, nil
 }
@@ -1614,10 +1456,36 @@ func buildUpstreamTransportWithTLSFingerprint(settings poolSettings, proxyURL *u
 		ForceAttemptHTTP2: false,
 	}
 
-	if err := tlsfingerprint.ConfigureTransport(transport, profile, proxyURL, tlsfingerprint.TransportOptions{
-		DialContext: newUpstreamDialer().DialContext, HandshakeTimeout: defaultUpstreamTLSHandshakeTimeout,
-	}); err != nil {
-		return nil, err
+	// 根据代理类型选择合适的 TLS 指纹 Dialer
+	if proxyURL == nil {
+		// 直连：使用 TLSFingerprintDialer
+		slog.Debug("tls_fingerprint_transport_direct")
+		dialer := tlsfingerprint.NewDialer(profile, nil)
+		transport.DialTLSContext = dialer.DialTLSContext
+	} else {
+		scheme := strings.ToLower(proxyURL.Scheme)
+		switch scheme {
+		case "socks5", "socks5h":
+			// SOCKS5 代理：使用 SOCKS5ProxyDialer
+			slog.Debug("tls_fingerprint_transport_socks5", "proxy", proxyURL.Host)
+			socks5Dialer := tlsfingerprint.NewSOCKS5ProxyDialer(profile, proxyURL)
+			transport.DialTLSContext = socks5Dialer.DialTLSContext
+		case "https":
+			// The fingerprint dialer emits a plaintext CONNECT preface and cannot
+			// establish TLS to an HTTPS proxy. Keep proxy routing via net/http.
+			return buildUpstreamTransport(settings, proxyURL, upstreamProtocolModeDefault)
+		case "http":
+			// HTTP/HTTPS 代理：使用 HTTPProxyDialer（CONNECT 隧道）
+			slog.Debug("tls_fingerprint_transport_http_connect", "proxy", proxyURL.Host)
+			httpDialer := tlsfingerprint.NewHTTPProxyDialer(profile, proxyURL)
+			transport.DialTLSContext = httpDialer.DialTLSContext
+		default:
+			// 未知代理类型，回退到普通代理配置（无 TLS 指纹）
+			slog.Debug("tls_fingerprint_transport_unknown_scheme_fallback", "scheme", scheme)
+			if err := proxyutil.ConfigureTransportProxy(transport, proxyURL); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	return transport, nil

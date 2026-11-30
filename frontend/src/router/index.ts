@@ -18,24 +18,6 @@ import { resolveRouteDocumentTitle } from './title'
  * Route definitions with lazy loading
  */
 const routes: RouteRecordRaw[] = [
-  {
-    path: '/admin/codex-turn-state',
-    name: 'CodexTurnState',
-    component: () => import('@/views/admin/CodexTurnStateView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true, title: 'Codex 状态池' }
-  },
-  {
-    path: '/admin/pool-runway',
-    name: 'PoolRunway',
-    component: () => import('@/views/admin/PoolRunwayView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true, title: '号池续航' }
-  },
-  {
-    path: '/WishTeam5X/',
-    name: 'WishTeam5X',
-    component: () => import('@/views/admin/WishTeamView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true, title: 'WishTeam5X · 子号巡查' }
-  },
   // ==================== Setup Routes ====================
   {
     path: '/setup',
@@ -194,17 +176,6 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
-    // 降智检测公开展示页：匿名可读，路径按产品要求固定为 /jiangzhijiance/
-    path: '/jiangzhijiance',
-    alias: '/jiangzhijiance/',
-    name: 'DegradationDetection',
-    component: () => import('@/views/public/DegradationDetectionView.vue'),
-    meta: {
-      requiresAuth: false,
-      title: '降智检测'
-    }
-  },
-  {
     path: '/model-plaza',
     name: 'ModelPlaza',
     component: () => import('@/views/ModelPlazaView.vue'),
@@ -303,6 +274,29 @@ const routes: RouteRecordRaw[] = [
       title: 'Available Channels',
       titleKey: 'availableChannels.title',
       descriptionKey: 'availableChannels.description'
+    }
+  },
+  {
+    path: '/settings/mcp',
+    name: 'MCP',
+    component: () => import('@/views/user/MCPView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'MCP Connection',
+      titleKey: 'mcp.title',
+      descriptionKey: 'mcp.description'
+    }
+  },
+  {
+    path: '/oauth/mcp/authorize',
+    name: 'MCPOAuthAuthorize',
+    component: () => import('@/views/auth/MCPOAuthAuthorizeView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Authorize MCP Application',
+      titleKey: 'mcp.consentTitle'
     }
   },
   {
@@ -780,7 +774,7 @@ let authInitialized = false
 const navigationLoading = useNavigationLoadingState()
 // 延迟初始化预加载，传入 router 实例
 let routePrefetch: ReturnType<typeof useRoutePrefetch> | null = null
-const BACKEND_MODE_ALLOWED_PATHS = ['/login', '/key-usage', '/setup', '/payment/result', '/payment/airwallex', '/legal', '/jiangzhijiance']
+const BACKEND_MODE_ALLOWED_PATHS = ['/login', '/key-usage', '/setup', '/payment/result', '/payment/airwallex', '/legal']
 const BACKEND_MODE_CALLBACK_PATHS = [
   '/auth/callback',
   '/auth/linuxdo/callback',

@@ -70,6 +70,21 @@ func DeletedAt(v time.Time) predicate.Proxy {
 	return predicate.Proxy(sql.FieldEQ(FieldDeletedAt, v))
 }
 
+// Kind applies equality check predicate on the "kind" field. It's identical to KindEQ.
+func Kind(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldKind, v))
+}
+
+// LocalIpv6Address applies equality check predicate on the "local_ipv6_address" field. It's identical to LocalIpv6AddressEQ.
+func LocalIpv6Address(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldLocalIpv6Address, v))
+}
+
+// LocalIpv6ID applies equality check predicate on the "local_ipv6_id" field. It's identical to LocalIpv6IDEQ.
+func LocalIpv6ID(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldLocalIpv6ID, v))
+}
+
 // Name applies equality check predicate on the "name" field. It's identical to NameEQ.
 func Name(v string) predicate.Proxy {
 	return predicate.Proxy(sql.FieldEQ(FieldName, v))
@@ -253,6 +268,201 @@ func DeletedAtIsNil() predicate.Proxy {
 // DeletedAtNotNil applies the NotNil predicate on the "deleted_at" field.
 func DeletedAtNotNil() predicate.Proxy {
 	return predicate.Proxy(sql.FieldNotNull(FieldDeletedAt))
+}
+
+// KindEQ applies the EQ predicate on the "kind" field.
+func KindEQ(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldKind, v))
+}
+
+// KindNEQ applies the NEQ predicate on the "kind" field.
+func KindNEQ(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNEQ(FieldKind, v))
+}
+
+// KindIn applies the In predicate on the "kind" field.
+func KindIn(vs ...string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldIn(FieldKind, vs...))
+}
+
+// KindNotIn applies the NotIn predicate on the "kind" field.
+func KindNotIn(vs ...string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNotIn(FieldKind, vs...))
+}
+
+// KindGT applies the GT predicate on the "kind" field.
+func KindGT(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGT(FieldKind, v))
+}
+
+// KindGTE applies the GTE predicate on the "kind" field.
+func KindGTE(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGTE(FieldKind, v))
+}
+
+// KindLT applies the LT predicate on the "kind" field.
+func KindLT(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLT(FieldKind, v))
+}
+
+// KindLTE applies the LTE predicate on the "kind" field.
+func KindLTE(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLTE(FieldKind, v))
+}
+
+// KindContains applies the Contains predicate on the "kind" field.
+func KindContains(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldContains(FieldKind, v))
+}
+
+// KindHasPrefix applies the HasPrefix predicate on the "kind" field.
+func KindHasPrefix(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldHasPrefix(FieldKind, v))
+}
+
+// KindHasSuffix applies the HasSuffix predicate on the "kind" field.
+func KindHasSuffix(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldHasSuffix(FieldKind, v))
+}
+
+// KindEqualFold applies the EqualFold predicate on the "kind" field.
+func KindEqualFold(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEqualFold(FieldKind, v))
+}
+
+// KindContainsFold applies the ContainsFold predicate on the "kind" field.
+func KindContainsFold(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldContainsFold(FieldKind, v))
+}
+
+// LocalIpv6AddressEQ applies the EQ predicate on the "local_ipv6_address" field.
+func LocalIpv6AddressEQ(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldLocalIpv6Address, v))
+}
+
+// LocalIpv6AddressNEQ applies the NEQ predicate on the "local_ipv6_address" field.
+func LocalIpv6AddressNEQ(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNEQ(FieldLocalIpv6Address, v))
+}
+
+// LocalIpv6AddressIn applies the In predicate on the "local_ipv6_address" field.
+func LocalIpv6AddressIn(vs ...string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldIn(FieldLocalIpv6Address, vs...))
+}
+
+// LocalIpv6AddressNotIn applies the NotIn predicate on the "local_ipv6_address" field.
+func LocalIpv6AddressNotIn(vs ...string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNotIn(FieldLocalIpv6Address, vs...))
+}
+
+// LocalIpv6AddressGT applies the GT predicate on the "local_ipv6_address" field.
+func LocalIpv6AddressGT(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGT(FieldLocalIpv6Address, v))
+}
+
+// LocalIpv6AddressGTE applies the GTE predicate on the "local_ipv6_address" field.
+func LocalIpv6AddressGTE(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGTE(FieldLocalIpv6Address, v))
+}
+
+// LocalIpv6AddressLT applies the LT predicate on the "local_ipv6_address" field.
+func LocalIpv6AddressLT(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLT(FieldLocalIpv6Address, v))
+}
+
+// LocalIpv6AddressLTE applies the LTE predicate on the "local_ipv6_address" field.
+func LocalIpv6AddressLTE(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLTE(FieldLocalIpv6Address, v))
+}
+
+// LocalIpv6AddressContains applies the Contains predicate on the "local_ipv6_address" field.
+func LocalIpv6AddressContains(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldContains(FieldLocalIpv6Address, v))
+}
+
+// LocalIpv6AddressHasPrefix applies the HasPrefix predicate on the "local_ipv6_address" field.
+func LocalIpv6AddressHasPrefix(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldHasPrefix(FieldLocalIpv6Address, v))
+}
+
+// LocalIpv6AddressHasSuffix applies the HasSuffix predicate on the "local_ipv6_address" field.
+func LocalIpv6AddressHasSuffix(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldHasSuffix(FieldLocalIpv6Address, v))
+}
+
+// LocalIpv6AddressEqualFold applies the EqualFold predicate on the "local_ipv6_address" field.
+func LocalIpv6AddressEqualFold(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEqualFold(FieldLocalIpv6Address, v))
+}
+
+// LocalIpv6AddressContainsFold applies the ContainsFold predicate on the "local_ipv6_address" field.
+func LocalIpv6AddressContainsFold(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldContainsFold(FieldLocalIpv6Address, v))
+}
+
+// LocalIpv6IDEQ applies the EQ predicate on the "local_ipv6_id" field.
+func LocalIpv6IDEQ(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldLocalIpv6ID, v))
+}
+
+// LocalIpv6IDNEQ applies the NEQ predicate on the "local_ipv6_id" field.
+func LocalIpv6IDNEQ(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNEQ(FieldLocalIpv6ID, v))
+}
+
+// LocalIpv6IDIn applies the In predicate on the "local_ipv6_id" field.
+func LocalIpv6IDIn(vs ...string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldIn(FieldLocalIpv6ID, vs...))
+}
+
+// LocalIpv6IDNotIn applies the NotIn predicate on the "local_ipv6_id" field.
+func LocalIpv6IDNotIn(vs ...string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNotIn(FieldLocalIpv6ID, vs...))
+}
+
+// LocalIpv6IDGT applies the GT predicate on the "local_ipv6_id" field.
+func LocalIpv6IDGT(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGT(FieldLocalIpv6ID, v))
+}
+
+// LocalIpv6IDGTE applies the GTE predicate on the "local_ipv6_id" field.
+func LocalIpv6IDGTE(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGTE(FieldLocalIpv6ID, v))
+}
+
+// LocalIpv6IDLT applies the LT predicate on the "local_ipv6_id" field.
+func LocalIpv6IDLT(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLT(FieldLocalIpv6ID, v))
+}
+
+// LocalIpv6IDLTE applies the LTE predicate on the "local_ipv6_id" field.
+func LocalIpv6IDLTE(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLTE(FieldLocalIpv6ID, v))
+}
+
+// LocalIpv6IDContains applies the Contains predicate on the "local_ipv6_id" field.
+func LocalIpv6IDContains(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldContains(FieldLocalIpv6ID, v))
+}
+
+// LocalIpv6IDHasPrefix applies the HasPrefix predicate on the "local_ipv6_id" field.
+func LocalIpv6IDHasPrefix(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldHasPrefix(FieldLocalIpv6ID, v))
+}
+
+// LocalIpv6IDHasSuffix applies the HasSuffix predicate on the "local_ipv6_id" field.
+func LocalIpv6IDHasSuffix(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldHasSuffix(FieldLocalIpv6ID, v))
+}
+
+// LocalIpv6IDEqualFold applies the EqualFold predicate on the "local_ipv6_id" field.
+func LocalIpv6IDEqualFold(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEqualFold(FieldLocalIpv6ID, v))
+}
+
+// LocalIpv6IDContainsFold applies the ContainsFold predicate on the "local_ipv6_id" field.
+func LocalIpv6IDContainsFold(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldContainsFold(FieldLocalIpv6ID, v))
 }
 
 // NameEQ applies the EQ predicate on the "name" field.

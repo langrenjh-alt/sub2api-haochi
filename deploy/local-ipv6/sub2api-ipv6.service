@@ -1,0 +1,35 @@
+[Unit]
+Description=Sub2api fixed local IPv6 proxy manager
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=sub2api
+EnvironmentFile=/etc/sub2api/local-ipv6.env
+ExecStart=/usr/bin/flock --no-fork -n /run/sub2api-ipv6/agent.lock /opt/sub2api-ipv6/ipv6-agent
+Restart=on-failure
+RestartSec=3
+RuntimeDirectory=sub2api-ipv6
+RuntimeDirectoryMode=0750
+StateDirectory=sub2api-ipv6
+StateDirectoryMode=0700
+UMask=0077
+LimitNOFILE=131072
+NoNewPrivileges=true
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictRealtime=true
+LockPersonality=true
+TimeoutStopSec=35
+
+[Install]
+WantedBy=multi-user.target

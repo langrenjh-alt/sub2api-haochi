@@ -15,10 +15,14 @@ type OpenAIMessagesDispatchModelConfig = domain.OpenAIMessagesDispatchModelConfi
 type GroupCodexModelsManifestConfig = domain.GroupCodexModelsManifestConfig
 type ReasoningEffortMapping = domain.ReasoningEffortMapping
 
+type FingerprintMonitor = domain.FingerprintMonitor
+type IPRotation = domain.GroupIPRotation
+
 type Group struct {
 	ID             int64
 	Name           string
 	Description    string
+	I18n           GroupI18n // 名称与描述的界面语言译文；缺失的语言沿用 Name/Description
 	Platform       string
 	RateMultiplier float64
 	// 高峰时段倍率：peak_rate_enabled 为 true 且当前时刻处于 [PeakStart, PeakEnd) 时，
@@ -28,18 +32,8 @@ type Group struct {
 	PeakEnd            string
 	PeakRateMultiplier float64
 	IsExclusive        bool
-	BurstModeEnabled   bool
-	// BurstModeThresholdPercent limits current concurrency used by burst scheduling.
-	BurstModeThresholdPercent int
-	// BurstMode429RetryCount limits same-account 429 retries in burst mode.
-	BurstMode429RetryCount int
-	// BurstModeHighUsageEnabled prioritizes accounts whose current usage is at least 95%.
-	BurstModeHighUsageEnabled  bool
-	SecurityPolicyEnabled      bool
-	SecurityPolicyMode         string
-	SecurityPolicyEmailEnabled bool
-	Status                     string
-	Hydrated                   bool // indicates the group was loaded from a trusted repository source
+	Status             string
+	Hydrated           bool // indicates the group was loaded from a trusted repository source
 	// DuplicateOperationID is internal persistence metadata used only to recover
 	// an already committed one-click copy. It must never be mapped to API DTOs.
 	DuplicateOperationID string
@@ -53,6 +47,7 @@ type Group struct {
 	// 图片生成计费配置（antigravity 和 gemini 平台使用）
 	AllowImageGeneration         bool
 	AllowBatchImageGeneration    bool
+	ImageCountBilling            bool
 	ImageRateIndependent         bool
 	ImageRateMultiplier          float64
 	ImagePrice1K                 *float64
@@ -121,11 +116,6 @@ type Group struct {
 	// 固定账号列表拉取并合并，不经过调度器（仅 openai 平台）。
 	CodexModelsManifestConfig GroupCodexModelsManifestConfig
 
-	// AntiDegradePreset 分组统一防降智策略预设（策略注册表 ID）。
-	// 非空时由分组预设收敛器持续把该策略对齐到组内账号，优先级高于账号自身的
-	// 并发/指纹设置；空字符串表示不干预，各账号使用自己的设置。
-	AntiDegradePreset string
-
 	// RPMLimit 分组级每分钟请求数上限（0 = 不限制）。
 	// 一旦设置即接管该分组用户的限流（覆盖用户级 rpm_limit），可被 user-group rpm_override 进一步覆盖。
 	RPMLimit int
@@ -138,6 +128,12 @@ type Group struct {
 	MaxReasoningEffortOverLimit string
 	// ReasoningEffortMappings rewrites explicit request values before applying the ceiling.
 	ReasoningEffortMappings []ReasoningEffortMapping
+
+	// 退款流并发统筹：默认关闭，共享容量默认 90%。
+	FingerprintMonitor                 FingerprintMonitor
+	IPRotation                         IPRotation
+	RefundConcurrencyEnabled           bool
+	RefundConcurrencyNewRequestPercent int
 
 	// 分组利润控制（五个 token 计费平台可启用）。
 	// 调度准入条件：账号倍率 U 满足 U <= D*(1-margin-buffer)，
@@ -154,24 +150,6 @@ type Group struct {
 	AccountCount            int64
 	ActiveAccountCount      int64
 	RateLimitedAccountCount int64
-}
-
-const DefaultBurstModeThresholdPercent = 90
-const DefaultBurstMode429RetryCount = 10
-const BurstModeHighUsagePercent = 95
-
-func ValidateBurstModeThresholdPercent(percent int) error {
-	if percent < 1 || percent > 100 {
-		return errors.New("burst_mode_threshold_percent must be between 1 and 100")
-	}
-	return nil
-}
-
-func ValidateBurstMode429RetryCount(count int) error {
-	if count < 1 || count > 100 {
-		return errors.New("burst_mode_429_retry_count must be between 1 and 100")
-	}
-	return nil
 }
 
 // IsGroupBindableInSimpleMode is the shared policy for groups that may be
