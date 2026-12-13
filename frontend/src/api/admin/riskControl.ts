@@ -114,10 +114,13 @@ export interface TestContentModerationAPIKeysPayload {
 export interface TestContentModerationAPIKeysResponse {
   items: ContentModerationAPIKeyStatus[]
   audit_result?: ContentModerationTestAuditResult
+  key_audits?: (ContentModerationTestAuditResult | null)[]
   image_count: number
 }
 
 export interface ContentModerationTestAuditResult {
+  filter_reason?: 'content_filter' | 'refusal'
+  reference_scores?: Record<string, number>
   engine_meta?: ModerationEngineMeta
   flagged: boolean
   highest_category: string

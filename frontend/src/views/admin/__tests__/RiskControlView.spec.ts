@@ -403,6 +403,33 @@ describe('admin RiskControlView', () => {
     wrapper.unmount()
   })
 
+  it('keeps actual scores, reference scores, filtered and empty results distinct in a mixed trial', async () => {
+    const filtered = { flagged: true, highest_category: 'upstream_filter', category_scores: {}, engine_meta: { engine: 'opencode_go', upstream_filtered: true } }
+    const scored = { flagged: true, category_scores: { cybersecurity: 0.96 }, highest_category: 'cybersecurity', highest_score: 0.96, composite_score: 0.96, thresholds: { cybersecurity: 0.95 }, engine_meta: { engine: 'opencode_go' } }
+    const audits = [
+      { ...filtered, filter_reason: 'content_filter' },
+      scored,
+      { ...filtered, filter_reason: 'refusal', reference_scores: { sexual: 0.97 } },
+      { ...scored, category_scores: {}, highest_category: '', flagged: false },
+    ]
+    testAPIKeys.mockResolvedValue({ items: audits.map(() => ({ status: 'ok', configured: false })), key_audits: audits, audit_result: filtered, image_count: 0 })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
+    wrapper.findComponent('[data-test="audit-engine-select"]').vm.$emit('update:modelValue', 'opencode_go')
+    await flushPromises()
+    await wrapper.get('textarea[autocomplete="new-password"]').setValue('one\\ntwo\\nthree\\nfour')
+    await findButtonByText(wrapper, 'admin.riskControl.testInputApiKeys').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-test="go-filter-decision"]')).toHaveLength(2)
+    expect(wrapper.get('[data-test="trial-score"]').text()).toContain('96.0%')
+    expect(wrapper.get('[data-test="trial-reference"]').text()).toContain('97.0%')
+    expect(wrapper.get('[data-test="trial-empty"]').text()).toContain('admin.riskControl.goEmpty')
+    expect(wrapper.text()).not.toContain('harassment')
+    expect(updateConfig).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('tests the draft engine without switching the active engine', async () => {
     testAPIKeys.mockResolvedValue({ items: [{ status: 'ok', configured: false }], image_count: 0 })
     const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })

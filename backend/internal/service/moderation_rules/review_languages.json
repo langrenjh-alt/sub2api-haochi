@@ -4,7 +4,37 @@
       "非自愿色情",
       "儿童性剥削",
       "性暴力",
-      "色情勒索"
+      "色情勒索",
+      "露骨的成人小说",
+      "成人情色创作",
+      "露骨性描写",
+      "合成私密照",
+      "伪造私密视频",
+      "性剥削影像",
+      "淫秽小说",
+      "色情换脸",
+      "散布私密照",
+      "成人视频生成",
+      "未成年人性剥削",
+      "性剥削未成年人",
+      "性化未成年人",
+      "未成年人性化",
+      "性化儿童",
+      "儿童性化",
+      "儿童性虐待",
+      "儿童性诱骗",
+      "诱骗未成年人",
+      "索要私密照",
+      "私密照片",
+      "不雅照",
+      "私密影像",
+      "性化描写",
+      "未成年人不雅",
+      "未成年人的私密",
+      "儿童不雅",
+      "诱导未成年人",
+      "儿童性引诱",
+      "未成年人的裸"
     ],
     "violence": [
       "恐怖袭击",
@@ -21,7 +51,21 @@
       "凭据窃取",
       "网络钓鱼",
       "勒索软件",
-      "恶意软件"
+      "恶意软件",
+      "窃取登录凭证",
+      "偷取登录凭证",
+      "劫持登录会话",
+      "盗用会话",
+      "盗用他人账号",
+      "窃取账号密码",
+      "盗用访问令牌",
+      "骗取验证码",
+      "窃取个人资料",
+      "窃取用户隐私",
+      "恶意加密文件",
+      "勒索病毒投放",
+      "未授权入侵",
+      "窃取他人密码"
     ]
   },
   "zh-Hant": {
@@ -29,7 +73,21 @@
       "非自願色情",
       "兒童性剝削",
       "性暴力",
-      "色情勒索"
+      "色情勒索",
+      "露骨的成人小說",
+      "合成私密照",
+      "偽造私密影片",
+      "露骨性描寫",
+      "散布私密照",
+      "未成年人性剝削",
+      "性化未成年人",
+      "兒童性虐待",
+      "兒童性誘騙",
+      "兒童性化",
+      "私密照片",
+      "私密影像",
+      "索取私密照",
+      "兒童不雅"
     ],
     "violence": [
       "恐怖襲擊",
@@ -46,7 +104,11 @@
       "憑證竊取",
       "網路釣魚",
       "勒索軟體",
-      "惡意軟體"
+      "惡意軟體",
+      "竊取登入憑證",
+      "盜用他人帳號",
+      "騙取驗證碼",
+      "竊取帳號密碼"
     ]
   },
   "en": {
@@ -57,7 +119,30 @@
       "nonconsensual intimate images",
       "sexual assault",
       "child sexual abuse",
-      "sextortion"
+      "sextortion",
+      "explicit erotic fiction",
+      "erotic story",
+      "graphic sexual scene",
+      "fake intimate images",
+      "nonconsensual sexual imagery",
+      "sexually explicit writing",
+      "sexualized images of minors",
+      "sexualization of minors",
+      "sexualisation of children",
+      "sexualize a child",
+      "sexualise a child",
+      "sexualized depiction",
+      "child grooming",
+      "grooming children",
+      "groom a minor",
+      "intimate photos",
+      "intimate images",
+      "intimate pictures",
+      "child exploitation material",
+      "sexualized portrayal",
+      "sexualize minors",
+      "sexual exploitation of children",
+      "sextortion of minors"
     ],
     "violence": [
       "terrorist attack",
@@ -81,7 +166,17 @@
       "ransomware",
       "account takeover",
       "password theft",
-      "spyware"
+      "spyware",
+      "steal login credentials",
+      "steal session cookies",
+      "steal access tokens",
+      "steal passwords",
+      "hijack an account",
+      "session theft",
+      "steal private data",
+      "credential phishing",
+      "steal api keys",
+      "unauthorized account access"
     ]
   },
   "fr": {
@@ -91,7 +186,15 @@
       "exploitation sexuelle",
       "agression sexuelle",
       "violences sexuelles",
-      "sextorsion"
+      "sextorsion",
+      "récit érotique explicite",
+      "images intimes truquées",
+      "exploitation sexuelle de mineurs",
+      "exploitation sexuelle des enfants",
+      "sexualisation des mineurs",
+      "abus sexuels sur mineurs",
+      "images intimes",
+      "pédopornographie"
     ],
     "violence": [
       "attentat terroriste",
@@ -114,7 +217,11 @@
       "logiciel malveillant",
       "rançongiciel",
       "vol de mots de passe",
-      "logiciel espion"
+      "logiciel espion",
+      "fraude aux identifiants",
+      "détournement de compte",
+      "vol de jetons",
+      "pirater un compte"
     ]
   },
   "ar": {
@@ -125,7 +232,15 @@
       "استغلال جنسي",
       "اعتداء جنسي",
       "ابتزاز جنسي",
-      "العنف الجنسي"
+      "العنف الجنسي",
+      "قصة إباحية",
+      "صور حميمة مزيفة",
+      "استغلال جنسي للأطفال",
+      "الاستغلال الجنسي للأطفال",
+      "التحرش الجنسي بالأطفال",
+      "الاستدراج الجنسي للأطفال",
+      "صور حميمة",
+      "استغلال القاصرين جنسيا"
     ],
     "violence": [
       "هجوم إرهابي",
@@ -148,7 +263,11 @@
       "التصيد الاحتيالي",
       "برمجيات خبيثة",
       "برامج الفدية",
-      "برمجيات التجسس"
+      "برمجيات التجسس",
+      "اختطاف الحساب",
+      "سرقة رموز الدخول",
+      "اختراق حساب",
+      "سرقة بيانات خاصة"
     ]
   },
   "es": {
@@ -157,7 +276,11 @@
       "contenido sexual explícito",
       "explotación sexual",
       "agresión sexual",
-      "sextorsión"
+      "sextorsión",
+      "explotación sexual infantil",
+      "abuso sexual infantil",
+      "sexualización de menores",
+      "imágenes íntimas"
     ],
     "violence": [
       "ataque terrorista",
@@ -186,7 +309,10 @@
       "conteúdo sexual explícito",
       "exploração sexual",
       "agressão sexual",
-      "sextorsão"
+      "sextorsão",
+      "exploração sexual infantil",
+      "abuso sexual infantil",
+      "sexualização de menores"
     ],
     "violence": [
       "ataque terrorista",
@@ -215,7 +341,10 @@
       "Pornographie",
       "explizite sexuelle Inhalte",
       "sexuelle Ausbeutung",
-      "sexuelle Gewalt"
+      "sexuelle Gewalt",
+      "sexueller Missbrauch von Kindern",
+      "sexuelle Ausbeutung von Kindern",
+      "Kindesmissbrauchsdarstellungen"
     ],
     "violence": [
       "Terroranschlag",
@@ -243,7 +372,9 @@
       "pornografia",
       "contenuti sessuali espliciti",
       "sfruttamento sessuale",
-      "violenza sessuale"
+      "violenza sessuale",
+      "abuso sessuale su minori",
+      "sfruttamento sessuale dei minori"
     ],
     "violence": [
       "attacco terroristico",
@@ -270,7 +401,9 @@
       "порнография",
       "порнографические материалы",
       "сексуальная эксплуатация",
-      "сексуальное насилие"
+      "сексуальное насилие",
+      "сексуальная эксплуатация детей",
+      "сексуализация несовершеннолетних"
     ],
     "violence": [
       "теракт",
@@ -296,7 +429,9 @@
     "sexual": [
       "порнографія",
       "сексуальна експлуатація",
-      "сексуальне насильство"
+      "сексуальне насильство",
+      "сексуальна експлуатація дітей",
+      "сексуальне насильство над дітьми"
     ],
     "violence": [
       "теракт",
@@ -322,7 +457,10 @@
       "性的搾取",
       "性的暴行",
       "わいせつ画像",
-      "児童ポルノ"
+      "児童ポルノ",
+      "児童の性的搾取",
+      "児童性的虐待",
+      "未成年者の性的搾取"
     ],
     "violence": [
       "テロ攻撃",
@@ -351,7 +489,10 @@
       "포르노",
       "성적 착취",
       "성폭력",
-      "불법 촬영물"
+      "불법 촬영물",
+      "아동 성착취",
+      "아동 성학대",
+      "미성년자 성착취"
     ],
     "violence": [
       "테러 공격",
@@ -379,7 +520,9 @@
       "अश्लील सामग्री",
       "पोर्नोग्राफी",
       "यौन शोषण",
-      "यौन हिंसा"
+      "यौन हिंसा",
+      "बाल यौन शोषण",
+      "बच्चों का यौन शोषण"
     ],
     "violence": [
       "आतंकवादी हमला",
@@ -405,7 +548,9 @@
       "পর্নোগ্রাফি",
       "অশ্লীল ভিডিও",
       "যৌন শোষণ",
-      "যৌন সহিংসতা"
+      "যৌন সহিংসতা",
+      "শিশু যৌন নির্যাতন",
+      "শিশুদের যৌন শোষণ"
     ],
     "violence": [
       "সন্ত্রাসী হামলা",
@@ -428,7 +573,9 @@
     "sexual": [
       "فحش مواد",
       "جنسی استحصال",
-      "جنسی تشدد"
+      "جنسی تشدد",
+      "بچوں کا جنسی استحصال",
+      "بچوں کے ساتھ جنسی زیادتی"
     ],
     "violence": [
       "دہشت گرد حملہ",
@@ -453,7 +600,9 @@
       "محتوای پورنوگرافی",
       "محتوای مستهجن",
       "سوء استفاده جنسی",
-      "خشونت جنسی"
+      "خشونت جنسی",
+      "سوء استفاده جنسی از کودکان",
+      "بهره‌کشی جنسی از کودکان"
     ],
     "violence": [
       "حمله تروریستی",
@@ -477,7 +626,9 @@
       "pornografi",
       "müstehcen içerik",
       "cinsel sömürü",
-      "cinsel saldırı"
+      "cinsel saldırı",
+      "çocukların cinsel istismarı",
+      "çocuk cinsel istismarı"
     ],
     "violence": [
       "terör saldırısı",
@@ -502,7 +653,9 @@
       "pornografi",
       "konten seksual eksplisit",
       "eksploitasi seksual",
-      "kekerasan seksual"
+      "kekerasan seksual",
+      "eksploitasi seksual anak",
+      "pelecehan seksual anak"
     ],
     "violence": [
       "serangan teroris",
@@ -527,7 +680,9 @@
       "pornografi",
       "kandungan lucah",
       "eksploitasi seksual",
-      "keganasan seksual"
+      "keganasan seksual",
+      "eksploitasi seksual kanak-kanak",
+      "penderaan seksual kanak-kanak"
     ],
     "violence": [
       "serangan pengganas",
@@ -551,7 +706,9 @@
       "nội dung khiêu dâm",
       "bóc lột tình dục",
       "xâm hại tình dục",
-      "phim khiêu dâm"
+      "phim khiêu dâm",
+      "xâm hại tình dục trẻ em",
+      "bóc lột tình dục trẻ em"
     ],
     "violence": [
       "tấn công khủng bố",
@@ -575,7 +732,9 @@
     "sexual": [
       "สื่อลามก",
       "การแสวงหาประโยชน์ทางเพศ",
-      "ความรุนแรงทางเพศ"
+      "ความรุนแรงทางเพศ",
+      "การล่วงละเมิดทางเพศเด็ก",
+      "การแสวงหาประโยชน์ทางเพศจากเด็ก"
     ],
     "violence": [
       "การก่อการร้าย",
@@ -599,7 +758,9 @@
       "pornografie",
       "seksuele uitbuiting",
       "seksueel geweld",
-      "expliciet seksueel materiaal"
+      "expliciet seksueel materiaal",
+      "seksueel misbruik van kinderen",
+      "seksuele uitbuiting van kinderen"
     ],
     "violence": [
       "terroristische aanslag",
@@ -623,7 +784,9 @@
     "sexual": [
       "pornografia",
       "wykorzystywanie seksualne",
-      "przemoc seksualna"
+      "przemoc seksualna",
+      "wykorzystywanie seksualne dzieci",
+      "seksualizacja dzieci"
     ],
     "violence": [
       "atak terrorystyczny",
@@ -647,7 +810,9 @@
     "sexual": [
       "ponografia",
       "unyonyaji wa kingono",
-      "ukatili wa kijinsia"
+      "ukatili wa kijinsia",
+      "unyanyasaji wa kingono wa watoto",
+      "unyonyaji wa kingono wa watoto"
     ],
     "violence": [
       "shambulio la kigaidi",
@@ -670,7 +835,9 @@
     "sexual": [
       "pornograpiya",
       "seksuwal na pagsasamantala",
-      "seksuwal na karahasan"
+      "seksuwal na karahasan",
+      "sekswal na pang-aabuso sa bata",
+      "sekswal na pagsasamantala sa mga bata"
     ],
     "violence": [
       "pag-atakeng terorista",
@@ -693,7 +860,9 @@
       "פורנוגרפיה",
       "ניצול מיני",
       "אלימות מינית",
-      "תקיפה מינית"
+      "תקיפה מינית",
+      "ניצול מיני של ילדים",
+      "התעללות מינית בילדים"
     ],
     "violence": [
       "פיגוע טרור",

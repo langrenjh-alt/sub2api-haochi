@@ -273,12 +273,17 @@ type TestContentModerationAPIKeysInput struct {
 }
 
 type TestContentModerationAPIKeysResult struct {
-	Items       []ContentModerationAPIKeyStatus   `json:"items"`
-	AuditResult *ContentModerationTestAuditResult `json:"audit_result,omitempty"`
-	ImageCount  int                               `json:"image_count"`
+	// Only for multi-key OpenCode Go trials. Preserve request order and nil
+	// entries for failures; the legacy audit_result stays conservative.
+	KeyAudits   []*ContentModerationTestAuditResult `json:"key_audits,omitempty"`
+	Items       []ContentModerationAPIKeyStatus     `json:"items"`
+	AuditResult *ContentModerationTestAuditResult   `json:"audit_result,omitempty"`
+	ImageCount  int                                 `json:"image_count"`
 }
 
 type ContentModerationTestAuditResult struct {
+	FilterReason    string                       `json:"filter_reason,omitempty"`
+	ReferenceScores map[string]float64           `json:"reference_scores,omitempty"`
 	EngineMeta      *ContentModerationEngineMeta `json:"engine_meta,omitempty"`
 	Flagged         bool                         `json:"flagged"`
 	HighestCategory string                       `json:"highest_category"`
@@ -899,6 +904,10 @@ func (s *ContentModerationService) TestAPIKeys(ctx context.Context, input TestCo
 	}
 	items := make([]ContentModerationAPIKeyStatus, 0, len(keys))
 	var auditResult *ContentModerationTestAuditResult
+	var keyAudits []*ContentModerationTestAuditResult
+	if engine == ContentModerationEngineOpenCodeGo && auditOnly && len(keys) > 1 {
+		keyAudits = make([]*ContentModerationTestAuditResult, len(keys))
+	}
 	for idx, key := range keys {
 		start := time.Now()
 		httpStatus := 0
@@ -909,15 +918,21 @@ func (s *ContentModerationService) TestAPIKeys(ctx context.Context, input TestCo
 			s.markAPIKeyError(key, err.Error(), latency, httpStatus, cfg.Engine)
 		} else {
 			s.markAPIKeySuccess(key, latency, httpStatus, cfg.Engine)
-			if auditResult == nil || result.upstreamFiltered() {
-				auditResult = buildContentModerationTestAuditResult(result, cfg.Thresholds)
+			if keyAudits != nil || auditResult == nil || result.upstreamFiltered() {
+				trial := buildContentModerationTestAuditResult(result, cfg.Thresholds)
+				if keyAudits != nil {
+					keyAudits[idx] = trial
+				}
+				if auditResult == nil || result.upstreamFiltered() {
+					auditResult = trial
+				}
 			}
 		}
 		status := s.apiKeyStatusForHash(idx, keyHash, maskSecretTail(key), configured)
 		status.LastTested = true
 		items = append(items, status)
 	}
-	return &TestContentModerationAPIKeysResult{Items: items, AuditResult: auditResult, ImageCount: imageCount}, nil
+	return &TestContentModerationAPIKeysResult{Items: items, AuditResult: auditResult, KeyAudits: keyAudits, ImageCount: imageCount}, nil
 }
 
 func (s *ContentModerationService) Check(ctx context.Context, input ContentModerationCheckInput) (decision *ContentModerationDecision, err error) {
@@ -3273,7 +3288,15 @@ func buildContentModerationTestAuditResult(result *moderationAPIResult, threshol
 	}
 	thresholdSnapshot := mergeContentModerationThresholds(moderationEngineDefaults(engine).Thresholds, thresholds)
 	if result.upstreamFiltered() {
-		return &ContentModerationTestAuditResult{EngineMeta: result.EngineMeta, Flagged: true, HighestCategory: reviewUpstreamFilterCategory, CategoryScores: scores, Thresholds: thresholdSnapshot}
+		return &ContentModerationTestAuditResult{
+			EngineMeta: result.EngineMeta, Flagged: true, HighestCategory: reviewUpstreamFilterCategory,
+			CategoryScores: scores, Thresholds: thresholdSnapshot,
+			FilterReason: result.filterReason, ReferenceScores: cloneFloatMap(result.referenceScores),
+		}
+	}
+	if engine == ContentModerationEngineOpenCodeGo && len(scores) == 0 {
+		// No category was returned, so do not invent "harassment: 0%".
+		return &ContentModerationTestAuditResult{EngineMeta: result.EngineMeta, CategoryScores: scores, Thresholds: thresholdSnapshot}
 	}
 	flagged, highestCategory, highestScore := evaluateModerationScores(scores, thresholdSnapshot)
 	compositeScore := highestScore
@@ -3309,9 +3332,11 @@ type moderationAPIResponse struct {
 }
 
 type moderationAPIResult struct {
-	EngineMeta     *ContentModerationEngineMeta `json:"-"`
-	Flagged        bool                         `json:"flagged"`
-	CategoryScores map[string]float64           `json:"category_scores"`
+	filterReason    string
+	referenceScores map[string]float64
+	EngineMeta      *ContentModerationEngineMeta `json:"-"`
+	Flagged         bool                         `json:"flagged"`
+	CategoryScores  map[string]float64           `json:"category_scores"`
 }
 
 func evaluateModerationScores(scores map[string]float64, thresholds map[string]float64) (bool, string, float64) {

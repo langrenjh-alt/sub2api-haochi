@@ -456,7 +456,7 @@
               </div>
               <div>
                 <label class="input-label">{{ t('admin.riskControl.model') }}</label>
-                <select v-if="configForm.engine === 'opencode_go'" v-model="configForm.model" data-test="audit-model" class="input" :disabled="apiKeyTesting || saving" @change="moderationTestResult = null">
+                <select v-if="configForm.engine === 'opencode_go'" v-model="configForm.model" data-test="audit-model" class="input" :disabled="apiKeyTesting || saving" @change="moderationTestResults = []">
                   <option value="deepseek-v4.1-flash">DeepSeek V4.1 Flash · low</option>
                   <option value="hy4-flash">Hy4 Flash · none</option>
                 </select>
@@ -588,7 +588,7 @@
                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.auditTestInputHint') }}</p>
                       </div>
                       <button
-                        v-if="moderationTestPrompt || moderationTestImages.length > 0 || moderationTestResult"
+                        v-if="moderationTestPrompt || moderationTestImages.length > 0 || moderationTestResults.length > 0"
                         type="button"
                         class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-gray-500 hover:bg-white hover:text-gray-900 dark:text-gray-400 dark:hover:bg-dark-800 dark:hover:text-white"
                         @click="clearModerationTestInput"
@@ -720,48 +720,64 @@
                     </div>
                   </div>
 
-                  <div v-if="moderationTestResult?.engine_meta?.upstream_filtered" data-test="go-filter-decision" class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
-                    <strong>{{ t('admin.riskControl.goUpstreamFiltered') }}</strong>
-                    <p>{{ t('admin.riskControl.goFilteredHint') }}</p>
-                  </div>
-                  <div v-else-if="moderationTestResult" class="mt-4 rounded-lg border border-gray-100 bg-white p-3 dark:border-dark-700 dark:bg-dark-800">
-                    <p v-if="moderationTestResult.engine_meta" class="mb-2 break-words text-xs text-gray-500">
-                      {{ engineLabel(moderationTestResult.engine_meta.engine) }} · {{ moderationTestResult.engine_meta.model }} · {{ moderationTestResult.engine_meta.rules_version }}
-                      <span v-if="moderationTestResult.engine_meta.skipped_images"> · {{ t('admin.riskControl.skippedImages', { count: moderationTestResult.engine_meta.skipped_images }) }}</span>
-                      <span v-if="moderationTestResult.engine_meta.injection_kind"> · {{ t(`admin.riskControl.injectionKind.${moderationTestResult.engine_meta.injection_kind}`) }}</span>
+                  <template v-for="(moderationTestResult, index) in moderationTestResults" :key="index">
+                    <p v-if="moderationTestResults.length > 1" class="mt-4 text-xs font-semibold">
+                      {{ t('admin.riskControl.goTrialKey', { index: index + 1 }) }}
                     </p>
-                    <div class="flex items-start justify-between gap-3">
-                      <div>
-                        <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.auditTestResult') }}</p>
-                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                          {{ t('admin.riskControl.auditTestHighest', { category: categoryLabel(moderationTestResult.highest_category) || '-', score: percent(moderationTestResult.highest_score) }) }}
+                    <p v-if="!moderationTestResult" class="mt-2 text-xs text-amber-700">{{ t('admin.riskControl.apiKeyTestFailed') }}</p>
+                    <div v-else-if="moderationTestResult.engine_meta?.upstream_filtered" data-test="go-filter-decision" class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+                      <strong>{{ t('admin.riskControl.goUpstreamFiltered') }}</strong>
+                      <p>{{ moderationTestResult.filter_reason === 'refusal' ? t('admin.riskControl.goRefused') : t('admin.riskControl.goFilterStopped') }}</p>
+                      <p>{{ t('admin.riskControl.goFilteredHint') }}</p>
+                      <div v-if="Object.keys(moderationTestResult.reference_scores || {}).length" data-test="trial-reference" class="mt-2 border-t border-amber-200 pt-2">
+                        <p class="font-semibold">{{ t('admin.riskControl.goReference') }}</p>
+                        <p v-for="(score, category) in moderationTestResult.reference_scores" :key="category">
+                          {{ categoryLabel(String(category)) }} · {{ percent(score) }}
                         </p>
                       </div>
-                      <span class="inline-flex rounded-full px-2 py-1 text-xs font-medium" :class="moderationTestResult.flagged ? 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300'">
-                        {{ moderationTestResult.flagged ? t('admin.riskControl.auditTestFlagged') : t('admin.riskControl.auditTestPassed') }}
-                      </span>
                     </div>
-                    <div class="mt-3">
-                      <div class="mb-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                        <span>{{ t('admin.riskControl.auditTestComposite') }}</span>
-                        <span class="font-semibold text-gray-900 dark:text-white">{{ percent(moderationTestResult.composite_score) }}</span>
-                      </div>
-                      <div class="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
-                        <div class="h-full rounded-full" :class="moderationTestResult.flagged ? 'bg-red-500' : 'bg-emerald-500'" :style="{ width: percentWidth(moderationTestResult.composite_score) }"></div>
-                      </div>
-                    </div>
-                    <div class="mt-3 max-h-52 space-y-2 overflow-y-auto pr-1">
-                      <div v-for="score in moderationScoreRows" :key="score.category">
-                        <div class="mb-1 flex items-center justify-between gap-3 text-xs">
-                          <span class="truncate text-gray-600 dark:text-gray-300">{{ categoryLabel(score.category) }}</span>
-                          <span class="font-mono text-gray-500 dark:text-gray-400">{{ percent(score.score) }} / {{ percent(score.threshold) }}</span>
+                    <p v-else-if="moderationTestResult.engine_meta?.engine === 'opencode_go' && !Object.keys(moderationTestResult.category_scores || {}).length" data-test="trial-empty" class="mt-4 rounded-lg bg-gray-50 p-3 text-sm dark:bg-dark-700">
+                      {{ t('admin.riskControl.goEmpty') }}
+                    </p>
+                    <div v-else data-test="trial-score" class="mt-4 rounded-lg border border-gray-100 bg-white p-3 dark:border-dark-700 dark:bg-dark-800">
+                      <p v-if="moderationTestResult.engine_meta" class="mb-2 break-words text-xs text-gray-500">
+                        {{ engineLabel(moderationTestResult.engine_meta.engine) }} · {{ moderationTestResult.engine_meta.model }} · {{ moderationTestResult.engine_meta.rules_version }}
+                        <span v-if="moderationTestResult.engine_meta.skipped_images"> · {{ t('admin.riskControl.skippedImages', { count: moderationTestResult.engine_meta.skipped_images }) }}</span>
+                        <span v-if="moderationTestResult.engine_meta.injection_kind"> · {{ t(`admin.riskControl.injectionKind.${moderationTestResult.engine_meta.injection_kind}`) }}</span>
+                      </p>
+                      <div class="flex items-start justify-between gap-3">
+                        <div>
+                          <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.auditTestResult') }}</p>
+                          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            {{ t('admin.riskControl.auditTestHighest', { category: categoryLabel(moderationTestResult.highest_category) || '-', score: percent(moderationTestResult.highest_score) }) }}
+                          </p>
                         </div>
-                        <div class="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
-                          <div class="h-full rounded-full" :class="score.hit ? 'bg-red-500' : 'bg-primary-500'" :style="{ width: percentWidth(score.score) }"></div>
+                        <span class="inline-flex rounded-full px-2 py-1 text-xs font-medium" :class="moderationTestResult.flagged ? 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300'">
+                          {{ moderationTestResult.flagged ? t('admin.riskControl.auditTestFlagged') : t('admin.riskControl.auditTestPassed') }}
+                        </span>
+                      </div>
+                      <div class="mt-3">
+                        <div class="mb-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                          <span>{{ t('admin.riskControl.auditTestComposite') }}</span>
+                          <span class="font-semibold text-gray-900 dark:text-white">{{ percent(moderationTestResult.composite_score) }}</span>
+                        </div>
+                        <div class="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
+                          <div class="h-full rounded-full" :class="moderationTestResult.flagged ? 'bg-red-500' : 'bg-emerald-500'" :style="{ width: percentWidth(moderationTestResult.composite_score) }"></div>
+                        </div>
+                      </div>
+                      <div class="mt-3 max-h-52 space-y-2 overflow-y-auto pr-1">
+                        <div v-for="score in moderationScoreRows(moderationTestResult)" :key="score.category">
+                          <div class="mb-1 flex items-center justify-between gap-3 text-xs">
+                            <span class="truncate text-gray-600 dark:text-gray-300">{{ categoryLabel(score.category) }}</span>
+                            <span class="font-mono text-gray-500 dark:text-gray-400">{{ percent(score.score) }} / {{ percent(score.threshold) }}</span>
+                          </div>
+                          <div class="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
+                            <div class="h-full rounded-full" :class="score.hit ? 'bg-red-500' : 'bg-primary-500'" :style="{ width: percentWidth(score.score) }"></div>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </template>
                 </div>
               </div>
             </div>
@@ -1341,7 +1357,7 @@ const pendingDeleteApiKeyHashes = ref<string[]>([])
 const apiKeyRowsExpanded = ref<boolean>(false)
 const moderationTestPrompt = ref('')
 const moderationTestImages = ref<string[]>([])
-const moderationTestResult = ref<ContentModerationTestAuditResult | null>(null)
+const moderationTestResults = ref<(ContentModerationTestAuditResult | null)[]>([])
 const inputDetailRow = ref<ContentModerationLog | null>(null)
 const savedEngine = ref<ModerationEngine>('openai')
 const engineOptions: SelectOption[] = [{ value: 'openai', label: 'OpenAI' }, { value: 'typesafe', label: 'TypeSafe AI' }, { value: 'opencode_go', label: 'OpenCode Go' }]
@@ -1408,7 +1424,7 @@ function switchEngine(value: string | number | boolean | null) {
     pendingDeleteApiKeyHashes.value = pendingDeletes
   }
   testedApiKeyStatuses.value = []
-  moderationTestResult.value = null
+  moderationTestResults.value = []
 }
 
 function engineDraftFromConfig(config: ContentModerationConfig | undefined, engine: ModerationEngine): EngineDraft {
@@ -1749,9 +1765,7 @@ const overviewItems = computed<OverviewItem[]>(() => [
   },
 ])
 
-const moderationScoreRows = computed<ModerationScoreRow[]>(() => {
-  const result = moderationTestResult.value
-  if (!result) return []
+function moderationScoreRows(result: ContentModerationTestAuditResult): ModerationScoreRow[] {
   return Object.entries(result.category_scores || {})
     .map(([category, score]) => {
       const threshold = result.thresholds?.[category] ?? 1
@@ -1763,7 +1777,7 @@ const moderationScoreRows = computed<ModerationScoreRow[]>(() => {
       }
     })
     .sort((a, b) => b.score - a.score)
-})
+}
 
 const riskThresholdRows = computed<RiskThresholdRow[]>(() => (
   Object.entries(defaultsForEngine(configForm.engine)).map(([category, defaultValue]) => ({
@@ -2215,6 +2229,7 @@ async function testApiKeys(useInputKeys: boolean) {
     return
   }
   apiKeyTesting.value = true
+  moderationTestResults.value = []
   try {
     const result = await adminAPI.riskControl.testAPIKeys({
       engine: configForm.engine,
@@ -2228,7 +2243,9 @@ async function testApiKeys(useInputKeys: boolean) {
       prompt: moderationTestPrompt.value,
       images: moderationTestImages.value,
     })
-    moderationTestResult.value = result.audit_result ?? null
+    moderationTestResults.value = result.key_audits?.length
+      ? result.key_audits
+      : result.audit_result ? [result.audit_result] : []
     if (useInputKeys) {
       testedApiKeyStatuses.value = result.items.map((item) => ({ ...item, configured: false }))
     } else {
@@ -2279,7 +2296,7 @@ function prunePendingDeleteAPIKeyHashes() {
 function clearModerationTestInput() {
   moderationTestPrompt.value = ''
   moderationTestImages.value = []
-  moderationTestResult.value = null
+  moderationTestResults.value = []
 }
 
 function removeModerationTestImage(index: number) {
