@@ -116,24 +116,9 @@ func collectReviewUserInput(protocol string, body []byte, skips *reviewImageSkip
 	if len(body) == 0 {
 		return out, nil
 	}
-	var parts []string
-	textBytes, imageBytes := 0, 0
+	var text strings.Builder
+	var imageBytes int
 	var problem error
-	addText := func(v gjson.Result) {
-		if v.Type != gjson.String {
-			return
-		}
-		// Count decoded UTF-8 text plus only the newlines inserted by Join.
-		if len(parts) > 0 {
-			textBytes++
-		}
-		if len(v.Str) > maxReviewTextBytes-textBytes {
-			problem = errReviewText
-			return
-		}
-		textBytes += len(v.Str)
-		parts = append(parts, v.Str)
-	}
 	addImage := func(url string) {
 		var reason error
 		switch {
@@ -151,6 +136,38 @@ func collectReviewUserInput(protocol string, body []byte, skips *reviewImageSkip
 			return
 		}
 		skips.add(reason, 1)
+	}
+	addText := func(v gjson.Result) {
+		if v.Type != gjson.String || problem != nil {
+			return
+		}
+		// Keep separators between real text parts, never charge image-only
+		// parts to the local text budget. The two passes must agree on text.
+		started := false
+		appendText := func(piece string) bool {
+			if piece == "" {
+				return true
+			}
+			if !started && text.Len() != 0 {
+				if text.Len() == maxReviewTextBytes {
+					problem = errReviewText
+					return false
+				}
+				_ = text.WriteByte('\n')
+			}
+			started = true
+			if len(piece) > maxReviewTextBytes-text.Len() {
+				problem = errReviewText
+				return false
+			}
+			_, _ = text.WriteString(piece)
+			return true
+		}
+		var takeImage func(string)
+		if skips != nil {
+			takeImage = addImage
+		}
+		splitReviewInlineImages(v.Str, appendText, takeImage)
 	}
 	part := func(v gjson.Result) {
 		if problem != nil {
@@ -277,8 +294,8 @@ func collectReviewUserInput(protocol string, body []byte, skips *reviewImageSkip
 	if problem != nil {
 		return ContentModerationInput{}, problem
 	}
-	// A single gjson string can reference the entire original conversation.
-	out.Text = strings.Clone(strings.TrimSpace(strings.Join(parts, "\n")))
+	// The builder owns its storage; do not retain the original request.
+	out.Text = strings.TrimSpace(text.String())
 
 	return out, nil
 }
