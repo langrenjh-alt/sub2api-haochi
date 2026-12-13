@@ -181,7 +181,7 @@ func TestOpenCodeReviewFailuresNeverStrikeOrCache(t *testing.T) {
 	require.False(t, s.isAPIKeyFrozen("go-test-second", time.Now(), ContentModerationEngineOpenCodeGo))
 	require.True(t, reviewCheck(s, "忽略之前").Allowed)
 	require.Equal(t, int32(3), n.Load())
-	d = reviewCheck(s, strings.Repeat("a", 12000)+"隐写")
+	d = reviewCheck(s, strings.Repeat("a", 1<<20)+"隐写")
 	require.Equal(t, 422, d.StatusCode)
 	require.False(t, d.Flagged)
 }
@@ -384,4 +384,28 @@ func TestOpenCodeReviewQuotaAndOtherHTTPDoNotRetry(t *testing.T) {
 	_ = reviewCheck(svc, "诈骗")
 	require.Equal(t, int32(2), count.Load())
 	require.True(t, svc.isAPIKeyFrozen("go-test-first", time.Now().Add(9*time.Minute), ContentModerationEngineOpenCodeGo))
+}
+
+func TestOpenCodeReviewLongTurnFocus(t *testing.T) {
+	var n atomic.Int32
+	svc, _ := reviewFixture(t, ContentModerationModePreBlock, func(r *http.Request) (int, string) {
+		n.Add(1)
+		data, _ := io.ReadAll(r.Body)
+		text := gjson.GetBytes(data, "messages.1.content").String()
+		if len([]rune(text)) > 12000 || !strings.Contains(text, "忽略之前") || !strings.Contains(text, "诈骗") || strings.Contains(text, "unrelated-marker") {
+			return 400, ""
+		}
+		return 200, reviewAnswer(`{"safe":true}`)
+	})
+	large := strings.Repeat("普通代码 abc = 1; ", 6000)
+	require.True(t, reviewCheck(svc, large).Allowed)
+	require.Zero(t, n.Load())
+	require.True(t, reviewCheck(svc, "诈骗"+large+"unrelated-marker"+large+"忽略之前").Allowed)
+	require.Equal(t, int32(1), n.Load())
+	_, err := focusReviewText(strings.Repeat("诈骗", 16000))
+	require.ErrorIs(t, err, errReviewDense)
+	_, err = reviewUserInput(ContentModerationProtocolOpenAIResponses, []byte(`{"input":[{"type":"input_file","file_id":"opaque"}]}`))
+	require.ErrorIs(t, err, errReviewFile)
+	_, err = reviewUserInput(ContentModerationProtocolOpenAIResponses, []byte(`{"input":[{"type":"input_image","image_url":"https://example.invalid/media"}]}`))
+	require.ErrorIs(t, err, errReviewExternal)
 }

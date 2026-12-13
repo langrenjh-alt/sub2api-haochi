@@ -61,7 +61,8 @@ func (s *ContentModerationService) reviewUnavailable(input ContentModerationChec
 	s.enqueueRecord(input, cfg, log, "", false, false)
 	if cfg.Mode == ContentModerationModePreBlock && !input.riskControlLogOnly {
 		status, msg := http.StatusServiceUnavailable, "内容复核服务暂不可用，请稍后重试"
-		if err == errReviewMedia || err == errReviewText {
+		switch err {
+		case errReviewMedia, errReviewText, errReviewDense, errReviewFile, errReviewExternal, errReviewCount, errReviewSize, errReviewPixels, errReviewFormat, errReviewAnimation:
 			status, msg = http.StatusUnprocessableEntity, err.Error()
 		}
 		return &ContentModerationDecision{Blocked: true, Action: ContentModerationActionError, StatusCode: status, Message: msg}

@@ -1176,6 +1176,13 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 			return allow, nil
 		}
 	}
+	if review {
+		focused, reviewErr := focusReviewText(content.Text)
+		if reviewErr != nil {
+			return s.reviewUnavailable(input, cfg, reviewErr), nil
+		}
+		content.Text = focused
+	}
 	hasAPIKeys := false
 	if runtimeSnapshot.compiled != nil {
 		hasAPIKeys = len(runtimeSnapshot.compiled.apiKeys) > 0

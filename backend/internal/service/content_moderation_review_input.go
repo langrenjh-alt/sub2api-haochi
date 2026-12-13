@@ -66,8 +66,16 @@ func screenReviewText(text string) (string, bool) {
 }
 
 var (
-	errReviewMedia = errors.New("图片无法验证：仅支持最多 4 张内嵌静态 JPEG、PNG 或 WebP，总计 8 MiB、800 万像素以内")
-	errReviewText  = errors.New("本次用户输入超出内容复核范围（上限 12000 字符）")
+	errReviewMedia     = errors.New("图片无法验证：仅支持最多 4 张内嵌静态 JPEG、PNG 或 WebP，总计 8 MiB、800 万像素以内")
+	errReviewText      = errors.New("本次用户输入超出本地初筛上限（1 MiB）")
+	errReviewDense     = errors.New("分散风险片段超出 12000 字符复核预算，请拆分本次输入")
+	errReviewExternal  = errors.New("图片或附件为外链或引用，未抓取；请提供内嵌静态图片")
+	errReviewFile      = errors.New("输入含非图片文件或文件引用，无法进行图片核验")
+	errReviewCount     = errors.New("内嵌图片超过 4 张，请拆分输入")
+	errReviewSize      = errors.New("内嵌图片合计超过审核大小限制（8 MiB）")
+	errReviewPixels    = errors.New("内嵌图片合计超过 800 万像素")
+	errReviewFormat    = errors.New("内嵌图片类型、编码或尺寸无效，或媒体类型与文件不一致")
+	errReviewAnimation = errors.New("暂不支持动画图片审核")
 )
 
 const maxReviewImages = 4
@@ -87,7 +95,7 @@ func reviewUserInput(protocol string, body []byte) (ContentModerationInput, erro
 			return
 		}
 		textBytes += len(v.Str) + 1
-		if textBytes > 4*maxModerationInputRunes+1 {
+		if textBytes > (1<<20)+1 {
 			problem = errReviewText
 			return
 		}
@@ -95,8 +103,18 @@ func reviewUserInput(protocol string, body []byte) (ContentModerationInput, erro
 	}
 	addImage := func(url string) {
 		imageBytes += len(url)
-		if !strings.HasPrefix(url, "data:image/") || len(out.Images) >= maxReviewImages || imageBytes > maxContentModerationTestImageDataURLBytes {
-			problem = errReviewMedia
+		switch {
+		case !strings.HasPrefix(url, "data:"):
+			problem = errReviewExternal
+			return
+		case !strings.HasPrefix(url, "data:image/"):
+			problem = errReviewFormat
+			return
+		case len(out.Images) >= maxReviewImages:
+			problem = errReviewCount
+			return
+		case imageBytes > maxContentModerationTestImageDataURLBytes:
+			problem = errReviewSize
 			return
 		}
 		out.Images = append(out.Images, strings.Clone(url))
@@ -142,10 +160,10 @@ func reviewUserInput(protocol string, body []byte) (ContentModerationInput, erro
 				}
 			}
 			if v.Get("fileData").Exists() || v.Get("file_data").Exists() {
-				problem = errReviewMedia
+				problem = errReviewFile
 			}
 		case "input_file", "file", "document":
-			problem = errReviewMedia
+			problem = errReviewFile
 		}
 	}
 	collect := func(v gjson.Result) {
@@ -206,9 +224,7 @@ func reviewUserInput(protocol string, body []byte) (ContentModerationInput, erro
 	}
 	// A single gjson string can reference the entire original conversation.
 	out.Text = strings.Clone(strings.TrimSpace(strings.Join(parts, "\n")))
-	if utf8.RuneCountInString(out.Text) > maxModerationInputRunes {
-		return ContentModerationInput{}, errReviewText
-	}
+
 	return out, nil
 }
 
@@ -249,43 +265,114 @@ func prepareReviewMedia(input any) (any, error) {
 		}
 		n++
 		if p.ImageURL == nil || n > maxReviewImages {
-			return nil, errReviewMedia
+			return nil, errReviewFormat
 		}
 		header, payload, ok := strings.Cut(p.ImageURL.URL, ",")
 		if !ok || len(payload) > maxContentModerationTestImageDataURLBytes {
-			return nil, errReviewMedia
+			return nil, errReviewFormat
 		}
 		format, ok := map[string]string{"data:image/png;base64": "png", "data:image/jpeg;base64": "jpeg", "data:image/webp;base64": "webp"}[header]
 		if !ok {
-			return nil, errReviewMedia
+			return nil, errReviewFormat
 		}
 		raw, err := base64.StdEncoding.Strict().DecodeString(payload)
 		size += len(raw)
-		if err != nil || size > maxContentModerationTestImageBytes {
-			return nil, errReviewMedia
+		if err != nil {
+			return nil, errReviewFormat
+		}
+		if size > maxContentModerationTestImageBytes {
+			return nil, errReviewSize
 		}
 		cfg, actual, err := image.DecodeConfig(bytes.NewReader(raw))
 		if err != nil || format != actual || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 8192 || cfg.Height > 8192 {
-			return nil, errReviewMedia
+			return nil, errReviewFormat
 		}
 		pixels += cfg.Width * cfg.Height
-		if pixels > 8000000 || (format == "png" && bytes.Contains(raw, []byte("acTL"))) || (format == "webp" && bytes.Contains(raw, []byte("ANIM"))) {
-			return nil, errReviewMedia
+		if pixels > 8000000 {
+			return nil, errReviewPixels
+		}
+		if (format == "png" && bytes.Contains(raw, []byte("acTL"))) || (format == "webp" && bytes.Contains(raw, []byte("ANIM"))) {
+			return nil, errReviewAnimation
 		}
 		img, actual, err := image.Decode(bytes.NewReader(raw))
 		if err != nil || actual != format {
-			return nil, errReviewMedia
+			return nil, errReviewFormat
 		}
 		var cleaned bytes.Buffer
 		encoder := png.Encoder{CompressionLevel: png.BestSpeed}
 		if encoder.Encode(&cleaned, img) != nil {
-			return nil, errReviewMedia
+			return nil, errReviewFormat
 		}
 		encoded += cleaned.Len()
 		if encoded > maxContentModerationTestImageBytes {
-			return nil, errReviewMedia
+			return nil, errReviewSize
 		}
 		parts[i].ImageURL = &moderationAPIImageURLRef{URL: "data:image/png;base64," + base64.StdEncoding.EncodeToString(cleaned.Bytes())}
 	}
 	return parts, nil
+}
+
+// The 12k limit is a remote disclosure budget, not a local text length limit.
+// Scan the whole latest turn first; keep local keyword checks and hashing on
+// the original. Merge overlapping risk windows, preserving the tail. Large
+// unrelated code and history are never sent just to fill the budget.
+func focusReviewText(text string) (string, error) {
+	if len(text) <= maxModerationInputRunes || utf8.RuneCountInString(text) <= maxModerationInputRunes {
+		return text, nil
+	}
+	source := []rune(text)
+	var out strings.Builder
+	const span = 512
+	const overlap = 128
+	used, last := 0, 0
+	weakStart, weakEnd := -1, 0
+	add := func(start, end int) bool {
+		if start < last {
+			start = last
+		}
+		if end <= start {
+			return true
+		}
+		if used > 0 && start > last {
+			_, _ = out.WriteString("\n…\n")
+			used += 3
+		}
+		used += end - start
+		if used > maxModerationInputRunes {
+			return false
+		}
+		_, _ = out.WriteString(string(source[start:end]))
+		last = end
+		return true
+	}
+	for i := 0; i < len(source); i += span {
+		start, end := i-overlap, i+span+overlap
+		if start < 0 {
+			start = 0
+		}
+		if end > len(source) {
+			end = len(source)
+		}
+		word, suspicious := screenReviewText(string(source[start:end]))
+		if word != "" {
+			if !add(start, end) {
+				return "", errReviewDense
+			}
+		} else if suspicious && weakStart < 0 {
+			weakStart, weakEnd = start, end
+		}
+	}
+	if used == 0 {
+		// A text trigger spanning an unusually wide separator gap cannot safely
+		// be represented by just one window. Do not treat a missing hit as clean.
+		if word, _ := screenReviewText(text); word != "" {
+			return "", errReviewDense
+		}
+		if weakStart >= 0 {
+			return string(source[weakStart:weakEnd]), nil
+		}
+		// Image-only escalation: preserve the user's intent and last instruction.
+		return string(source[:span]) + "\n…\n" + string(source[len(source)-span:]), nil
+	}
+	return out.String(), nil
 }
