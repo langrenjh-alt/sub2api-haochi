@@ -48,7 +48,7 @@ func foldReviewKeyword(text string) string {
 	var b strings.Builder
 	for _, r := range norm.NFKD.String(text) {
 		if r != '\u0640' && (unicode.IsLetter(r) || unicode.IsNumber(r)) {
-			b.WriteRune(unicode.ToLower(r))
+			_, _ = b.WriteRune(unicode.ToLower(r))
 		}
 	}
 	return b.String()

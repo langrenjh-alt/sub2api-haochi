@@ -77,7 +77,7 @@ func matchReviewText(text string, matcher *contentModerationKeywordMatcher) (str
 	var folded strings.Builder
 	for _, r := range norm.NFKC.String(text) {
 		if unicode.IsLetter(r) || unicode.IsNumber(r) {
-			folded.WriteRune(unicode.ToLower(r))
+			_, _ = folded.WriteRune(unicode.ToLower(r))
 		}
 	}
 	return matcher.Match(folded.String())

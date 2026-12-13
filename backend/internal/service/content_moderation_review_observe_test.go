@@ -161,7 +161,9 @@ func TestOpenCodeReviewObserveBusyDoesNotCacheIncomplete(t *testing.T) {
 		log := observeTurn(t, s, repo, body)
 		require.Equal(t, 2, log.EngineMeta.SkippedImages)
 		require.Equal(t, errReviewBusy.Error(), log.EngineMeta.ImageSkipReason)
-		require.Equal(t, "提示注入", sent.Load().(gjson.Result).String())
+		fallback, ok := sent.Load().(gjson.Result)
+		require.True(t, ok)
+		require.Equal(t, "提示注入", fallback.String())
 		before := s.asyncEnqueued.Load()
 		d, err := s.Check(context.Background(), ContentModerationCheckInput{Protocol: ContentModerationProtocolOpenAIResponses, Body: observedBody(t, "普通文本", good)})
 		require.NoError(t, err)
@@ -171,7 +173,9 @@ func TestOpenCodeReviewObserveBusyDoesNotCacheIncomplete(t *testing.T) {
 	}()
 	log := observeTurn(t, s, repo, body)
 	require.Zero(t, log.EngineMeta.SkippedImages)
-	require.Len(t, sent.Load().(gjson.Result).Array(), 3)
+	complete, ok := sent.Load().(gjson.Result)
+	require.True(t, ok)
+	require.Len(t, complete.Array(), 3)
 	require.Equal(t, int32(2), calls.Load())
 }
 
