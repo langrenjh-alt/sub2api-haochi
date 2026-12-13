@@ -15,7 +15,7 @@
         </div>
         <div>
           <label :for="prefix + '-models'" class="input-label">{{ t('admin.groups.fingerprint.models') }}</label>
-          <textarea :id="prefix + '-models'" class="input font-mono text-sm" rows="2" required spellcheck="false"
+          <textarea :id="prefix + '-models'" class="input font-mono text-sm" rows="5" required spellcheck="false"
             :value="modelValue.models.join('\n')" @input="patch({ models: ($event.target as HTMLTextAreaElement).value.split(/[\n,，]/) })" />
         </div>
       </div>
