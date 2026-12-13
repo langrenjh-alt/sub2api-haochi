@@ -2878,7 +2878,13 @@ func (s *ContentModerationService) markAPIKeyError(key string, errText string, l
 	s.keyHealthMu.Lock()
 	defer s.keyHealthMu.Unlock()
 	state := s.ensureAPIKeyHealthLocked(hash, maskSecretTail(key))
-	if contentModerationFreezeDurationForHTTPStatus(httpStatus) > 0 {
+	freezeDuration := contentModerationFreezeDurationForHTTPStatus(httpStatus)
+	// A 200 with a malformed classification is not a key/HTTP failure.
+	// Keep diagnostics but never turn a schema error into a local keyword strike.
+	if len(engine) > 0 && engine[0] == ContentModerationEngineOpenCodeGo && httpStatus == http.StatusOK {
+		freezeDuration = 0
+	}
+	if freezeDuration > 0 {
 		state.FailureCount++
 	}
 	state.LastError = trimRunes(errText, 180)
@@ -2886,7 +2892,7 @@ func (s *ContentModerationService) markAPIKeyError(key string, errText string, l
 	state.LastLatencyMS = latencyMS
 	state.LastHTTPStatus = httpStatus
 	state.LastTested = true
-	if freezeDuration := contentModerationFreezeDurationForHTTPStatus(httpStatus); freezeDuration > 0 {
+	if freezeDuration > 0 {
 		state.FrozenUntil = time.Now().Add(freezeDuration)
 	}
 }
