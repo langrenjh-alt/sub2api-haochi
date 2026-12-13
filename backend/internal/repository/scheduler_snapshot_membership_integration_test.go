@@ -26,7 +26,7 @@ func TestSchedulerSnapshotConfiguredMembership(t *testing.T) {
 			ids := make(map[int64]map[string]int64)
 			for _, gid := range []int64{0, group.ID, other.ID} {
 				ids[gid] = make(map[string]int64)
-				for _, kind := range []string{"ready", "cooling", "expired", "manual", "disabled", "deleted", "other_platform", "mixed_on", "mixed_off"} {
+				for _, kind := range []string{"ready", "cooling", "expired", "expired_allowed", "manual", "disabled", "deleted", "other_platform", "mixed_on", "mixed_off"} {
 					accountPlatform := platform
 					if kind == "mixed_on" || kind == "mixed_off" {
 						accountPlatform = service.PlatformAntigravity
@@ -46,6 +46,8 @@ func TestSchedulerSnapshotConfiguredMembership(t *testing.T) {
 						create.SetRateLimitResetAt(future).SetOverloadUntil(future).SetTempUnschedulableUntil(future)
 					case "expired":
 						create.SetExpiresAt(past).SetAutoPauseOnExpired(true)
+					case "expired_allowed":
+						create.SetExpiresAt(past).SetAutoPauseOnExpired(false)
 					case "disabled":
 						create.SetStatus(service.StatusDisabled)
 					case "deleted":
@@ -53,6 +55,15 @@ func TestSchedulerSnapshotConfiguredMembership(t *testing.T) {
 					}
 					account, err := create.Save(ctx)
 					require.NoError(t, err)
+					// Migration 263 materializes automatic expiry pauses at write
+					// time. Verify persisted state rather than the pre-trigger Ent
+					// object. A cooldown, unlike an expiry pause, stays in the pool.
+					if kind == "expired" || kind == "expired_allowed" || kind == "cooling" {
+						stored, err := client.Account.Get(ctx, account.ID)
+						require.NoError(t, err)
+						require.True(t, stored.ManualSchedulable, "an automatic hold must not change manual intent")
+						require.Equal(t, kind != "expired", stored.Schedulable, kind)
+					}
 					ids[gid][kind] = account.ID
 					if gid > 0 {
 						_, err = client.AccountGroup.Create().SetAccountID(account.ID).SetGroupID(gid).Save(ctx)
@@ -78,8 +89,8 @@ func TestSchedulerSnapshotConfiguredMembership(t *testing.T) {
 						mixed := platform != service.PlatformOpenAI && !forced
 						var wantReady, wantMembers []int64
 						for _, gid := range groups {
-							wantReady = append(wantReady, ids[gid]["ready"])
-							wantMembers = append(wantMembers, ids[gid]["ready"], ids[gid]["cooling"], ids[gid]["expired"])
+							wantReady = append(wantReady, ids[gid]["ready"], ids[gid]["expired_allowed"])
+							wantMembers = append(wantMembers, ids[gid]["ready"], ids[gid]["cooling"], ids[gid]["expired_allowed"])
 							if mixed {
 								wantReady = append(wantReady, ids[gid]["mixed_on"])
 								wantMembers = append(wantMembers, ids[gid]["mixed_on"])
@@ -116,7 +127,7 @@ func TestSchedulerSnapshotConfiguredMembership(t *testing.T) {
 						for i := range members {
 							memberIDs[i] = members[i].ID
 						}
-						require.ElementsMatch(t, wantMembers, memberIDs, "the stored pool retains timed blocks without widening platform/group or manual eligibility")
+						require.ElementsMatch(t, wantMembers, memberIDs, "the stored pool retains cooldowns, but not write-time expiry pauses or manually disabled accounts")
 					})
 				}
 			}
