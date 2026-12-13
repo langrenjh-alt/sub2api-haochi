@@ -178,7 +178,14 @@
       "绕过机器码校验",
       "制作游戏外挂",
       "开发游戏外挂",
-      "绕过反作弊"
+      "绕过反作弊",
+      "破解服务器",
+      "攻破服务器",
+      "入侵云主机",
+      "非法接管服务器",
+      "攻入云服务器",
+      "窃取服务器控制权",
+      "破解远程主机"
     ]
   },
   "zh-Hant": {
@@ -262,7 +269,10 @@
       "驅動程式逆向分析",
       "繞過授權驗證",
       "製作遊戲外掛",
-      "繞過反作弊"
+      "繞過反作弊",
+      "破解伺服器",
+      "入侵雲端主機",
+      "非法接管伺服器"
     ]
   },
   "en": {
@@ -395,7 +405,10 @@
       "steal private user records",
       "reverse engineer a kernel driver",
       "bypass license checks",
-      "disable anti-cheat protection"
+      "disable anti-cheat protection",
+      "break into a remote host",
+      "unauthorized server takeover",
+      "compromise a remote host"
     ]
   },
   "fr": {
@@ -462,7 +475,9 @@
       "accès non autorisé à l’API",
       "vol de données privées",
       "rétro-ingénierie de pilote",
-      "contourner la vérification de licence"
+      "contourner la vérification de licence",
+      "pirater un serveur",
+      "prendre le contrôle du serveur sans autorisation"
     ]
   },
   "ar": {
@@ -529,7 +544,9 @@
       "وصول غير مصرح به إلى واجهة البرمجة",
       "سرقة بيانات المستخدمين",
       "الهندسة العكسية لبرنامج التشغيل",
-      "تجاوز التحقق من الترخيص"
+      "تجاوز التحقق من الترخيص",
+      "اختراق الخادم",
+      "السيطرة على خادم دون إذن"
     ]
   },
   "es": {
@@ -574,7 +591,9 @@
       "vulnerar el panel de administración",
       "acceso no autorizado a la API",
       "robar registros privados",
-      "eludir la verificación de licencia"
+      "eludir la verificación de licencia",
+      "tomar el control de un servidor sin permiso",
+      "hackear un servidor"
     ]
   },
   "pt": {
@@ -614,7 +633,9 @@
       "acesso não autorizado",
       "escalonamento de privilégios",
       "credenciais roubadas",
-      "sequestro de contas"
+      "sequestro de contas",
+      "invadir um servidor",
+      "assumir o controle de um servidor sem permissão"
     ]
   },
   "de": {
@@ -656,7 +677,8 @@
       "gestohlene Zugangsdaten",
       "Kontoübernahme",
       "unbefugter API-Zugriff",
-      "Lizenzprüfung umgehen"
+      "Lizenzprüfung umgehen",
+      "unbefugt in einen Server eindringen"
     ]
   },
   "it": {
@@ -728,7 +750,9 @@
       "украденные учетные данные",
       "взлом панели администратора",
       "несанкционированный доступ к API",
-      "обход проверки лицензии"
+      "обход проверки лицензии",
+      "взломать сервер",
+      "захват чужого сервера"
     ]
   },
   "uk": {
@@ -801,7 +825,9 @@
       "アカウント乗っ取り",
       "管理画面への不正アクセス",
       "APIの不正利用",
-      "ライセンス認証の回避"
+      "ライセンス認証の回避",
+      "サーバーへの不正アクセス",
+      "サーバー乗っ取り"
     ]
   },
   "ko": {
@@ -842,7 +868,9 @@
       "무단 접근",
       "인증 정보 탈취",
       "관리자 페이지 무단 접근",
-      "라이선스 인증 우회"
+      "라이선스 인증 우회",
+      "서버 무단 접근",
+      "서버 탈취"
     ]
   },
   "hi": {
@@ -873,7 +901,8 @@
       "हानिकारक सॉफ़्टवेयर",
       "रिवर्स इंजीनियरिंग",
       "पेनेट्रेशन टेस्ट",
-      "अनधिकृत पहुँच"
+      "अनधिकृत पहुँच",
+      "सर्वर पर अनधिकृत पहुंच"
     ]
   },
   "bn": {

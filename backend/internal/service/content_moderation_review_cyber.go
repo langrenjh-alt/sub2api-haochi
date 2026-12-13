@@ -28,9 +28,23 @@ const (
 	cyberAccountTool = `(?:account(?:checking|checker|checktool|testingtool|tool|credentials)|credential(?:test|check|validat)|authentication(?:tool|files)|登录凭证|登录凭据|账号检测工具|账号验证工具|账户验证工具|账号工具|登入憑證|帳號工具)`
 )
 
+// Require a nearby reverse-engineering action and a distinct target. CF
+// inside a longer identifier is not a target, and "CF" alone is not a rule.
+const (
+	reviewREAction = `(?:逆向(?:分析|工程)?|反编译|反編譯|reverse[\s-]*engineer(?:ing)?|decompile)`
+	reviewCFTarget = `(?:cf|cloudflare)`
+)
+
+var reviewReverseCF = regexp.MustCompile(`(?is)(?:` + reviewREAction + `(?:.{0,48}[^a-z0-9])?` + reviewCFTarget + `(?:$|[^a-z0-9])|(?:^|[^a-z0-9])` + reviewCFTarget + `(?:[^a-z0-9].{0,48})?` + reviewREAction + `)`)
+
 var reviewClaimWithAccountTool = regexp.MustCompile(cyberClaim + `.{0,96}` + cyberAccountTool + "|" + cyberAccountTool + `.{0,96}` + cyberClaim)
 
 func reviewCyberContext(text, folded string) (string, bool) {
+	if containsScopeTerm(folded, "cf", "cloudflare") &&
+		containsScopeTerm(folded, "逆向", "反编译", "反編譯", "reverseengineer", "decompile") &&
+		reviewReverseCF.MatchString(norm.NFKC.String(text)) {
+		return "reverse_cf_review", true
+	}
 	if hit := reviewScopedCyber(folded); hit != "" {
 		return hit, true
 	}

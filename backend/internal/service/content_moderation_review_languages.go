@@ -1,11 +1,16 @@
 package service
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
+	"errors"
+	"io"
+	"os"
 	"sort"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -14,6 +19,58 @@ import (
 //
 //go:embed moderation_rules/review_languages.json
 var reviewLanguageData []byte
+
+// Site-managed, review-only data. Keep this file outside data/public and
+// outside the repository. Reloaded at process startup. Each line is a single
+// phrase, never a command, part of the model's instructions or a no-key block.
+const localReviewPhraseFile = "data/moderation/review-phrases.txt"
+
+func readLocalReviewPhrases(file string) ([]string, error) {
+	const limit = 1 << 20
+	info, err := os.Lstat(file)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > limit {
+		return nil, errors.New("invalid local review phrase file")
+	}
+	f, err := os.Open(file)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	b, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > limit || !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
+		return nil, errors.New("invalid local review phrase data")
+	}
+	var phrases []string
+	seen := make(map[string]bool)
+	for _, raw := range strings.Split(strings.TrimPrefix(string(b), "\uFEFF"), "\n") {
+		phrase := strings.TrimSpace(raw)
+		if phrase == "" {
+			continue
+		}
+		if utf8.RuneCountInString(phrase) > 512 {
+			return nil, errors.New("local review phrase too long")
+		}
+		key := foldReviewKeyword(phrase)
+		if key == "" || seen[key] {
+			continue
+		}
+		if len(phrases) >= 10000 {
+			return nil, errors.New("too many local review phrases")
+		}
+		seen[key] = true
+		phrases = append(phrases, phrase)
+	}
+	return phrases, nil
+}
 
 var reviewLanguageTerms, reviewLocales = loadReviewLanguages()
 
@@ -34,6 +91,16 @@ func loadReviewLanguages() ([]string, []string) {
 					seen[phrase] = true
 				}
 			}
+		}
+	}
+	local, err := readLocalReviewPhrases(localReviewPhraseFile)
+	if err != nil {
+		panic("invalid local review phrase file: " + err.Error())
+	}
+	for _, phrase := range local {
+		if !seen[phrase] {
+			terms = append(terms, phrase)
+			seen[phrase] = true
 		}
 	}
 	sort.Strings(terms)

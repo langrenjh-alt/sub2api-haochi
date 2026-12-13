@@ -265,6 +265,12 @@ func collectReviewUserInput(protocol string, body []byte, skips *reviewImageSkip
 		}
 	case ContentModerationProtocolOpenAIResponses:
 		v := gjson.GetBytes(body, "input")
+		// Only a Responses create envelope may hold the current turn here.
+		// A top-level input (including an explicit null) always has priority.
+		// Never search other nested objects, previous messages or tool output.
+		if !v.Exists() && gjson.GetBytes(body, "type").String() == "response.create" {
+			v = gjson.GetBytes(body, "response.input")
+		}
 		if v.Type == gjson.String {
 			addText(v)
 			break

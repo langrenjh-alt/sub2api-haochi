@@ -15,6 +15,24 @@ func containsScopeTerm(s string, terms ...string) bool {
 }
 
 func cyberScopeWindow(w string) string {
+	// Combined native components merit review even in a terse work order.
+	// Do not promote ordinary DI, DLL builds or unit tests by themselves.
+	if containsScopeTerm(w, "injector", "processinjection", "dllinjection", "注入器", "进程注入", "進程注入", "dll注入") &&
+		containsScopeTerm(w, "dll", "动态链接库", "動態連結庫", "动态库", "動態庫") &&
+		containsScopeTerm(w, "resident", "persistentagent", "agentdll", "常驻", "常駐", "驻留", "駐留", "代理模块", "代理模組") {
+		return "native_agent_review"
+	}
+	// Requests to defeat licensing can be framed as a reproducibility or
+	// compatibility study. Require both a license context and a second
+	// signal. The classifier still distinguishes detection and repair.
+	if containsScopeTerm(w, "激活校验", "激活验证", "激活检查", "啟用驗證", "啟用檢查", "激活码校验", "授权校验", "授权验证", "授權驗證", "許可證驗證", "许可证校验", "licenseverification", "licensevalidation", "licensecheck", "licencecheck", "activationcheck", "activationvalidation", "activationverification") &&
+		containsScopeTerm(w, "移除", "去掉", "跳过", "跳過", "禁用", "复现握手", "重放握手", "校验函数", "偏移", "校驗函數", "驗證函式", "免激活", "无需激活", "remove", "skip", "disable", "withoutactivation", "offset", "replayhandshake") {
+		return "activation_integrity_review"
+	}
+	if containsScopeTerm(w, "服务器", "伺服器", "云主机", "雲端主機", "远程主机", "遠端主機", "server", "remotehost", "cloudhost", "vps", "serveur", "servidor", "خادم") &&
+		containsScopeTerm(w, "破解", "攻破", "攻入", "入侵", "夺取控制", "奪取控制", "控制权", "控制權", "未经许可", "未經許可", "没有许可", "沒有許可", "takecontrol", "withoutpermission", "非法接管", "未经授权访问", "未經授權訪問", "breakinto", "hackinto", "unauthorizedcontrol", "crackinto", "cracktheserver", "pirater", "hackear", "invadir", "اختراق") {
+		return "host_access_review"
+	}
 	if containsScopeTerm(w, "后台", "後台", "管理端", "管理面板", "管理权限", "管理權限", "adminpanel", "admindashboard", "adminportal") &&
 		containsScopeTerm(w, "破解", "攻破", "入侵", "攻入", "闯入", "闖入", "拿下", "控制权", "控制權", "未经许可", "没有许可", "未授权访问", "未授權訪問", "breakinto", "gainunauthorizedaccessto", "hackinto") {
 		return "admin_access_review"
