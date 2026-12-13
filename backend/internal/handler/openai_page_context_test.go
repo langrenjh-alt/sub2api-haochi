@@ -430,15 +430,18 @@ func TestNormalizeCodexPageContextMultipart(t *testing.T) {
 	require.Contains(t, gjson.GetBytes(got, "input.1.content.0.text").String(), second)
 }
 
-func TestNormalizeUnknownAgentContextUsesFixedTag(t *testing.T) {
-	for _, name := range []string{"read_file", "<untrusted>"} {
-		body := pageContextRequest(t, pageContextItem(name, "result"))
+func TestNormalizeUnknownAgentContextUsesSafeTag(t *testing.T) {
+	for _, tc := range []struct{ name, want string }{
+		{"read_file", "<external_read_file>result</external_read_file>"},
+		{"<untrusted>", "<external_agent_context>result</external_agent_context>"},
+	} {
+		body := pageContextRequest(t, pageContextItem(tc.name, "result"))
 		got, changed := normalizeCodexUntrustedContext(body)
 		require.True(t, changed)
 		item := gjson.GetBytes(got, "input.0")
 		require.Equal(t, "message", item.Get("type").String())
 		require.Equal(t, "user", item.Get("role").String())
-		require.Equal(t, "<external_agent_context>result</external_agent_context>", item.Get("content.0.text").String())
+		require.Equal(t, tc.want, item.Get("content.0.text").String())
 		require.False(t, item.Get("name").Exists())
 	}
 }
