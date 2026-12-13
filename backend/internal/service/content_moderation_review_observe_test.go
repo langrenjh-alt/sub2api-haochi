@@ -23,7 +23,7 @@ func observedPNG(t *testing.T, width, height int) string {
 	t.Helper()
 	var buf bytes.Buffer
 	require.NoError(t, png.Encode(&buf, image.NewGray(image.Rect(0, 0, width, height))))
-	buf.WriteString("not-for-review")
+	_, _ = buf.WriteString("not-for-review")
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
 }
 
@@ -79,13 +79,13 @@ func TestOpenCodeReviewObserveMixedImages(t *testing.T) {
 				}
 				return 200, reviewAnswer(`{"safe":true}`)
 			})
-			log := observeTurn(t, s, repo, observedBody(t, "本轮的文字", tc.urls...))
+			log := observeTurn(t, s, repo, observedBody(t, "本轮的文字：提示注入", tc.urls...))
 			require.Equal(t, int32(1), calls.Load())
 			raw := <-request
 			require.NotContains(t, string(raw), "private-")
 			parts := gjson.GetBytes(raw, "messages.1.content").Array()
 			require.Len(t, parts, tc.kept+1)
-			require.Equal(t, "本轮的文字", parts[0].Get("text").String())
+			require.Equal(t, "本轮的文字：提示注入", parts[0].Get("text").String())
 			for _, p := range parts[1:] {
 				data, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(p.Get("image_url.url").String(), "data:image/png;base64,"))
 				require.NoError(t, err)
@@ -113,14 +113,13 @@ func TestOpenCodeReviewObserveTextOnlyFallback(t *testing.T) {
 	})
 	bad := "data:image/png;base64,!!!!"
 	for _, url := range []string{"https://example.invalid/x", bad} {
-		log := observeTurn(t, s, repo, observedBody(t, "请解释哈希表", url))
-		require.False(t, log.Flagged)
-		require.Equal(t, openCodeReviewVersion+"-local", log.EngineMeta.RulesVersion)
-		require.Empty(t, log.InputExcerpt)
-		log = observeTurn(t, s, repo, observedBody(t, "", url))
-		require.NotEmpty(t, log.Error)
-		require.False(t, log.Flagged)
+		for _, text := range []string{"请解释哈希表", ""} {
+			d, err := s.Check(context.Background(), ContentModerationCheckInput{Protocol: ContentModerationProtocolOpenAIResponses, Body: observedBody(t, text, url)})
+			require.NoError(t, err)
+			require.True(t, d.Allowed)
+		}
 	}
+	require.Zero(t, s.asyncEnqueued.Load())
 	require.Zero(t, calls.Load())
 	msg := strings.Repeat("中", 24000) + "提示注入" + strings.Repeat("文", 24000)
 	for i, url := range []string{bad, "https://example.invalid/b", ""} {
@@ -137,8 +136,10 @@ func TestOpenCodeReviewObserveTextOnlyFallback(t *testing.T) {
 		}
 	}
 	require.Equal(t, int32(1), calls.Load(), "text cache must be reusable without leaking skips")
-	require.Contains(t, sent.Load().(string), "提示注入")
-	require.Less(t, len(sent.Load().(string)), len(msg))
+	text, ok := sent.Load().(string)
+	require.True(t, ok)
+	require.Contains(t, text, "提示注入")
+	require.Less(t, len(text), len(msg))
 }
 
 func TestOpenCodeReviewObserveBusyDoesNotCacheIncomplete(t *testing.T) {
@@ -161,8 +162,11 @@ func TestOpenCodeReviewObserveBusyDoesNotCacheIncomplete(t *testing.T) {
 		require.Equal(t, 2, log.EngineMeta.SkippedImages)
 		require.Equal(t, errReviewBusy.Error(), log.EngineMeta.ImageSkipReason)
 		require.Equal(t, "提示注入", sent.Load().(gjson.Result).String())
-		log = observeTurn(t, s, repo, observedBody(t, "普通文本", good))
-		require.Equal(t, openCodeReviewVersion+"-local", log.EngineMeta.RulesVersion)
+		before := s.asyncEnqueued.Load()
+		d, err := s.Check(context.Background(), ContentModerationCheckInput{Protocol: ContentModerationProtocolOpenAIResponses, Body: observedBody(t, "普通文本", good)})
+		require.NoError(t, err)
+		require.True(t, d.Allowed)
+		require.Equal(t, before, s.asyncEnqueued.Load())
 		require.Equal(t, int32(1), calls.Load())
 	}()
 	log := observeTurn(t, s, repo, body)
@@ -176,6 +180,7 @@ func TestOpenCodeReviewObserveExtractionBoundaries(t *testing.T) {
 		{ContentModerationProtocolOpenAIChat, `{"messages":[{"role":"user","content":[{"type":"text","text":"前"},{"type":"image_url","image_url":{"url":"https://example.invalid"}},{"type":"text","text":"后"}]}]}`},
 		{ContentModerationProtocolAnthropicMessages, `{"messages":[{"role":"user","content":[{"type":"text","text":"前"},{"type":"image","source":{"type":"url","url":"https://example.invalid"}},{"type":"text","text":"后"}]}]}`},
 		{ContentModerationProtocolGemini, `{"contents":[{"role":"user","parts":[{"text":"前"},{"inlineData":{"data":"AAAA"}},{"text":"后"}]}]}`},
+		{ContentModerationProtocolGemini, `{"contents":[{"role":"user","parts":[{"text":"前"},{"fileData":{"mimeType":"image/png","fileUri":"https://example.invalid/p"}},{"text":"后"}]}]}`},
 		{ContentModerationProtocolOpenAIResponses, `{"input":[{"type":"input_text","text":"前"},{"type":"input_image","file_id":"opaque"},{"type":"input_text","text":"后"}]}`},
 	} {
 		var skips reviewImageSkips
@@ -183,8 +188,10 @@ func TestOpenCodeReviewObserveExtractionBoundaries(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "前\n后", in.Text)
 		require.Equal(t, 1, skips.count)
-		_, err = reviewUserInput(tc.protocol, []byte(tc.body))
-		require.Error(t, err, "strict extraction remains fail-closed")
+		first, err := reviewUserInput(tc.protocol, []byte(tc.body))
+		require.NoError(t, err)
+		require.Equal(t, in.Text, first.Text)
+		require.Empty(t, first.Images)
 	}
 	_, err := collectReviewUserInput(ContentModerationProtocolOpenAIResponses, observedBody(t, strings.Repeat("x", (1<<20)+1), "file:///bad"), &reviewImageSkips{})
 	require.ErrorIs(t, err, errReviewText)

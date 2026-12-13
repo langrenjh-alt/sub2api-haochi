@@ -33,7 +33,14 @@ export interface SearchContentModerationAccountsParams {
 }
 
 export interface ContentModerationConfig {
-  opencode_go_rules?: { version: string; community: string[]; additional: string[] }
+  opencode_go_rules?: {
+    version: string
+    community: string[]
+    additional: string[]
+    international?: string[]
+    locales?: string[]
+    effective_terms?: number
+  }
   engine?: ModerationEngine
   engine_configs?: Partial<Record<ModerationEngine, ContentModerationConfig>>
   enabled: boolean

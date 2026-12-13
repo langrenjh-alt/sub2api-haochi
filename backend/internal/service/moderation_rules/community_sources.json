@@ -1,0 +1,23 @@
+{
+  "blobs": {
+    "Vocabulary/COVID-19词库.txt": "0c5c7fecd0741d1cbb5df2a2c7dfa8303d86fadc",
+    "Vocabulary/GFW补充词库.txt": "901d77198aaaadc729e665c10a38321fec8e6592",
+    "Vocabulary/其他词库.txt": "3f14910d8f98eef55beb5eedc7e9bbc89fdd565c",
+    "Vocabulary/反动词库.txt": "2e5e59a62b1e797a44e171e88623d71f7794a68a",
+    "Vocabulary/广告类型.txt": "0777f8c4437ea4aa343ff4a7cef2424264574bda",
+    "Vocabulary/微信输入法/微信输入法内置词库26.11.7.txt": "ac5ee3014b0d8ddee0d5db0b61c0eb45287bc093",
+    "Vocabulary/政治类型.txt": "04f9c44077ecc86f217778a2399afd7f81d56d1f",
+    "Vocabulary/新思想启蒙.txt": "f46046d71db73fb52e85ccddfdbf4414d9347804",
+    "Vocabulary/暴恐词库.txt": "adb13b1c4e314bea6603a6a59854b756691e47ba",
+    "Vocabulary/民生词库.txt": "12a0a5fb0da892d41325443f624feee9c89e5708",
+    "Vocabulary/涉枪涉爆.txt": "bd7affc3213a3fec3e21835297db12d283af2ebd",
+    "Vocabulary/网易前端过滤敏感词库.txt": "3375f1e8214b5b621c166aa50c2da8177028f228",
+    "Vocabulary/色情类型.txt": "d6c8a31904371799d1a75dc9d0342e2da4e4626d",
+    "Vocabulary/色情词库.txt": "ec11d343a902b9be43059c37e38c19f4ba0c1c5d",
+    "Vocabulary/补充词库.txt": "25597ae2a38f2946472da191b0754a24fa502c26",
+    "Vocabulary/贪腐词库.txt": "c21cfdf3a74ecb761cb67a22477f4158fa97757d",
+    "Vocabulary/零时-Tencent.txt": "2d929be88bdaad438a60b049fa989250c855993a",
+    "Vocabulary/非法网址.txt": "7631eb8b685fa6488eaebef8d8dfa92bb5fcadd9"
+  },
+  "commit": "68a595fb24d31bd9f882c081b4252443a69ac57b"
+}

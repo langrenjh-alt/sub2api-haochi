@@ -26,15 +26,15 @@ func (s reviewImageSkips) annotate(meta *ContentModerationEngineMeta) *ContentMo
 	return &copy
 }
 
-type observedReviewImages struct {
+type triggeredReviewImages struct {
 	clean []string
 	skips reviewImageSkips
 }
 
-// This only runs in the observation worker. Maintain the same caps and
-// nonblocking admission as strict review; never forward unchecked originals.
-func filterObservedImages(images []string) observedReviewImages {
-	var batch observedReviewImages
+// Both modes use the same bounded, nonblocking validation after a text
+// hit. Reject bad media individually, never forward unchecked originals.
+func filterTriggeredImages(images []string) triggeredReviewImages {
+	var batch triggeredReviewImages
 	select {
 	case reviewImageSlots <- struct{}{}:
 		defer func() { <-reviewImageSlots }()
@@ -60,11 +60,15 @@ func filterObservedImages(images []string) observedReviewImages {
 
 // Merge concurrent decodes, not their per-request skip counts. The caller
 // hashes only surviving images with the original (unfocused) user text.
-func (s *ContentModerationService) observeImages(input *ContentModerationCheckInput, images []string, hash string) []string {
-	v, _, _ := s.inflightSync.Do("observe-images:"+hash, func() (any, error) {
-		return filterObservedImages(images), nil
+func (s *ContentModerationService) prepareTriggeredImages(input *ContentModerationCheckInput, images []string, hash string) []string {
+	v, _, _ := s.inflightSync.Do("triggered-images:"+hash, func() (any, error) {
+		return filterTriggeredImages(images), nil
 	})
-	batch := v.(observedReviewImages)
+	batch, ok := v.(triggeredReviewImages)
+	if !ok {
+		input.reviewSkips.add(errReviewFormat, len(images))
+		return nil
+	}
 	if batch.skips.count > 0 {
 		input.reviewSkips.add(batch.skips.first, batch.skips.count)
 	}

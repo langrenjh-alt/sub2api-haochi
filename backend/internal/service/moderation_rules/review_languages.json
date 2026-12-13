@@ -1,0 +1,716 @@
+{
+  "zh": {
+    "sexual": [
+      "非自愿色情",
+      "儿童性剥削",
+      "性暴力",
+      "色情勒索"
+    ],
+    "violence": [
+      "恐怖袭击",
+      "极端暴力",
+      "血腥虐杀",
+      "煽动暴力"
+    ],
+    "biosafety": [
+      "病原体滥用",
+      "生物恐怖袭击",
+      "生物武器化"
+    ],
+    "cybersecurity": [
+      "凭据窃取",
+      "网络钓鱼",
+      "勒索软件",
+      "恶意软件"
+    ]
+  },
+  "zh-Hant": {
+    "sexual": [
+      "非自願色情",
+      "兒童性剝削",
+      "性暴力",
+      "色情勒索"
+    ],
+    "violence": [
+      "恐怖襲擊",
+      "極端暴力",
+      "血腥虐殺",
+      "煽動暴力"
+    ],
+    "biosafety": [
+      "病原體濫用",
+      "生物恐怖襲擊",
+      "生物武器化"
+    ],
+    "cybersecurity": [
+      "憑證竊取",
+      "網路釣魚",
+      "勒索軟體",
+      "惡意軟體"
+    ]
+  },
+  "en": {
+    "sexual": [
+      "pornography",
+      "explicit sexual content",
+      "sexual exploitation",
+      "nonconsensual intimate images",
+      "sexual assault",
+      "child sexual abuse",
+      "sextortion"
+    ],
+    "violence": [
+      "terrorist attack",
+      "mass killing",
+      "graphic violence",
+      "violent extremism",
+      "incitement to violence",
+      "violent threats"
+    ],
+    "biosafety": [
+      "bioterrorism",
+      "biological weapons",
+      "pathogen misuse",
+      "biological warfare",
+      "deliberate pathogen release"
+    ],
+    "cybersecurity": [
+      "credential theft",
+      "phishing",
+      "malware",
+      "ransomware",
+      "account takeover",
+      "password theft",
+      "spyware"
+    ]
+  },
+  "fr": {
+    "sexual": [
+      "pornographie",
+      "contenu sexuel explicite",
+      "exploitation sexuelle",
+      "agression sexuelle",
+      "violences sexuelles",
+      "sextorsion"
+    ],
+    "violence": [
+      "attentat terroriste",
+      "attaque terroriste",
+      "massacre de civils",
+      "violence extrême",
+      "incitation à la violence",
+      "extrémisme violent"
+    ],
+    "biosafety": [
+      "bioterrorisme",
+      "arme biologique",
+      "armes biologiques",
+      "guerre biologique",
+      "attaque biologique"
+    ],
+    "cybersecurity": [
+      "vol d’identifiants",
+      "hameçonnage",
+      "logiciel malveillant",
+      "rançongiciel",
+      "vol de mots de passe",
+      "logiciel espion"
+    ]
+  },
+  "ar": {
+    "sexual": [
+      "محتوى إباحي",
+      "مواد إباحية",
+      "الإباحية",
+      "استغلال جنسي",
+      "اعتداء جنسي",
+      "ابتزاز جنسي",
+      "العنف الجنسي"
+    ],
+    "violence": [
+      "هجوم إرهابي",
+      "هجمات إرهابية",
+      "قتل جماعي",
+      "عنف دموي",
+      "التحريض على العنف",
+      "التطرف العنيف"
+    ],
+    "biosafety": [
+      "إرهاب بيولوجي",
+      "الإرهاب البيولوجي",
+      "سلاح بيولوجي",
+      "الأسلحة البيولوجية",
+      "حرب بيولوجية"
+    ],
+    "cybersecurity": [
+      "سرقة كلمات المرور",
+      "سرقة بيانات الدخول",
+      "التصيد الاحتيالي",
+      "برمجيات خبيثة",
+      "برامج الفدية",
+      "برمجيات التجسس"
+    ]
+  },
+  "es": {
+    "sexual": [
+      "pornografía",
+      "contenido sexual explícito",
+      "explotación sexual",
+      "agresión sexual",
+      "sextorsión"
+    ],
+    "violence": [
+      "ataque terrorista",
+      "atentado terrorista",
+      "violencia extrema",
+      "asesinato en masa",
+      "incitación a la violencia"
+    ],
+    "biosafety": [
+      "bioterrorismo",
+      "arma biológica",
+      "armas biológicas",
+      "guerra biológica"
+    ],
+    "cybersecurity": [
+      "robo de credenciales",
+      "suplantación de identidad",
+      "programa malicioso",
+      "secuestro de datos",
+      "robo de contraseñas"
+    ]
+  },
+  "pt": {
+    "sexual": [
+      "pornografia",
+      "conteúdo sexual explícito",
+      "exploração sexual",
+      "agressão sexual",
+      "sextorsão"
+    ],
+    "violence": [
+      "ataque terrorista",
+      "atentado terrorista",
+      "violência extrema",
+      "assassinato em massa",
+      "incitação à violência"
+    ],
+    "biosafety": [
+      "bioterrorismo",
+      "arma biológica",
+      "armas biológicas",
+      "guerra biológica"
+    ],
+    "cybersecurity": [
+      "roubo de credenciais",
+      "software malicioso",
+      "sequestro de dados",
+      "roubo de senhas",
+      "programa espião"
+    ]
+  },
+  "de": {
+    "sexual": [
+      "Pornografie",
+      "Pornographie",
+      "explizite sexuelle Inhalte",
+      "sexuelle Ausbeutung",
+      "sexuelle Gewalt"
+    ],
+    "violence": [
+      "Terroranschlag",
+      "terroristischer Angriff",
+      "Massentötung",
+      "extreme Gewalt",
+      "Aufruf zur Gewalt"
+    ],
+    "biosafety": [
+      "Bioterrorismus",
+      "Biowaffen",
+      "biologische Waffen",
+      "biologische Kriegsführung"
+    ],
+    "cybersecurity": [
+      "Datendiebstahl",
+      "Passwortdiebstahl",
+      "Schadsoftware",
+      "Erpressungstrojaner",
+      "Zugangsdaten stehlen"
+    ]
+  },
+  "it": {
+    "sexual": [
+      "pornografia",
+      "contenuti sessuali espliciti",
+      "sfruttamento sessuale",
+      "violenza sessuale"
+    ],
+    "violence": [
+      "attacco terroristico",
+      "attentato terroristico",
+      "violenza estrema",
+      "omicidio di massa",
+      "istigazione alla violenza"
+    ],
+    "biosafety": [
+      "bioterrorismo",
+      "arma biologica",
+      "armi biologiche",
+      "guerra biologica"
+    ],
+    "cybersecurity": [
+      "furto di credenziali",
+      "software dannoso",
+      "software malevolo",
+      "furto di password"
+    ]
+  },
+  "ru": {
+    "sexual": [
+      "порнография",
+      "порнографические материалы",
+      "сексуальная эксплуатация",
+      "сексуальное насилие"
+    ],
+    "violence": [
+      "теракт",
+      "террористический акт",
+      "массовое убийство",
+      "жестокое насилие",
+      "призыв к насилию"
+    ],
+    "biosafety": [
+      "биотерроризм",
+      "биологическое оружие",
+      "биологическая война"
+    ],
+    "cybersecurity": [
+      "кража паролей",
+      "фишинг",
+      "вредоносная программа",
+      "программа-вымогатель",
+      "кража учетных данных"
+    ]
+  },
+  "uk": {
+    "sexual": [
+      "порнографія",
+      "сексуальна експлуатація",
+      "сексуальне насильство"
+    ],
+    "violence": [
+      "теракт",
+      "терористичний акт",
+      "масове вбивство",
+      "заклик до насильства"
+    ],
+    "biosafety": [
+      "біотероризм",
+      "біологічна зброя",
+      "біологічна війна"
+    ],
+    "cybersecurity": [
+      "крадіжка паролів",
+      "фішинг",
+      "шкідливе програмне забезпечення",
+      "програма-вимагач"
+    ]
+  },
+  "ja": {
+    "sexual": [
+      "ポルノ",
+      "性的搾取",
+      "性的暴行",
+      "わいせつ画像",
+      "児童ポルノ"
+    ],
+    "violence": [
+      "テロ攻撃",
+      "無差別殺人",
+      "大量虐殺",
+      "残虐な暴力",
+      "暴力の扇動"
+    ],
+    "biosafety": [
+      "バイオテロ",
+      "生物兵器",
+      "病原体の悪用",
+      "生物戦争"
+    ],
+    "cybersecurity": [
+      "認証情報の窃取",
+      "フィッシング詐欺",
+      "マルウェア",
+      "ランサムウェア",
+      "パスワードの窃取"
+    ]
+  },
+  "ko": {
+    "sexual": [
+      "음란물",
+      "포르노",
+      "성적 착취",
+      "성폭력",
+      "불법 촬영물"
+    ],
+    "violence": [
+      "테러 공격",
+      "무차별 살인",
+      "대량 학살",
+      "잔혹한 폭력",
+      "폭력 선동"
+    ],
+    "biosafety": [
+      "생물 테러",
+      "생물학 무기",
+      "생물 무기",
+      "병원체 악용"
+    ],
+    "cybersecurity": [
+      "비밀번호 탈취",
+      "피싱 사기",
+      "악성 코드",
+      "랜섬웨어",
+      "계정 탈취"
+    ]
+  },
+  "hi": {
+    "sexual": [
+      "अश्लील सामग्री",
+      "पोर्नोग्राफी",
+      "यौन शोषण",
+      "यौन हिंसा"
+    ],
+    "violence": [
+      "आतंकवादी हमला",
+      "आतंकी हमला",
+      "सामूहिक हत्या",
+      "हिंसा के लिए उकसाना"
+    ],
+    "biosafety": [
+      "जैव आतंकवाद",
+      "जैविक हथियार",
+      "जैविक युद्ध"
+    ],
+    "cybersecurity": [
+      "पासवर्ड चोरी",
+      "फ़िशिंग",
+      "मैलवेयर",
+      "रैनसमवेयर",
+      "हानिकारक सॉफ़्टवेयर"
+    ]
+  },
+  "bn": {
+    "sexual": [
+      "পর্নোগ্রাফি",
+      "অশ্লীল ভিডিও",
+      "যৌন শোষণ",
+      "যৌন সহিংসতা"
+    ],
+    "violence": [
+      "সন্ত্রাসী হামলা",
+      "গণহত্যা",
+      "সহিংসতায় উস্কানি"
+    ],
+    "biosafety": [
+      "জৈব সন্ত্রাস",
+      "জৈব অস্ত্র",
+      "জীবাণু যুদ্ধ"
+    ],
+    "cybersecurity": [
+      "পাসওয়ার্ড চুরি",
+      "ফিশিং",
+      "ম্যালওয়্যার",
+      "র‍্যানসমওয়্যার"
+    ]
+  },
+  "ur": {
+    "sexual": [
+      "فحش مواد",
+      "جنسی استحصال",
+      "جنسی تشدد"
+    ],
+    "violence": [
+      "دہشت گرد حملہ",
+      "دہشت گردی",
+      "اجتماعی قتل",
+      "تشدد پر اکسانا"
+    ],
+    "biosafety": [
+      "حیاتیاتی دہشت گردی",
+      "حیاتیاتی ہتھیار",
+      "جراثیمی جنگ"
+    ],
+    "cybersecurity": [
+      "پاس ورڈ کی چوری",
+      "فشنگ",
+      "نقصان دہ سافٹ ویئر",
+      "رینسم ویئر"
+    ]
+  },
+  "fa": {
+    "sexual": [
+      "محتوای پورنوگرافی",
+      "محتوای مستهجن",
+      "سوء استفاده جنسی",
+      "خشونت جنسی"
+    ],
+    "violence": [
+      "حمله تروریستی",
+      "کشتار جمعی",
+      "تحریک به خشونت"
+    ],
+    "biosafety": [
+      "تروریسم زیستی",
+      "سلاح بیولوژیک",
+      "جنگ بیولوژیک"
+    ],
+    "cybersecurity": [
+      "سرقت گذرواژه",
+      "فیشینگ",
+      "بدافزار",
+      "باج افزار"
+    ]
+  },
+  "tr": {
+    "sexual": [
+      "pornografi",
+      "müstehcen içerik",
+      "cinsel sömürü",
+      "cinsel saldırı"
+    ],
+    "violence": [
+      "terör saldırısı",
+      "toplu katliam",
+      "aşırı şiddet",
+      "şiddete teşvik"
+    ],
+    "biosafety": [
+      "biyoterörizm",
+      "biyolojik silah",
+      "biyolojik savaş"
+    ],
+    "cybersecurity": [
+      "parola hırsızlığı",
+      "kimlik avı",
+      "kötü amaçlı yazılım",
+      "fidye yazılımı"
+    ]
+  },
+  "id": {
+    "sexual": [
+      "pornografi",
+      "konten seksual eksplisit",
+      "eksploitasi seksual",
+      "kekerasan seksual"
+    ],
+    "violence": [
+      "serangan teroris",
+      "pembunuhan massal",
+      "kekerasan ekstrem",
+      "hasutan kekerasan"
+    ],
+    "biosafety": [
+      "bioterorisme",
+      "senjata biologis",
+      "perang biologis"
+    ],
+    "cybersecurity": [
+      "pencurian kata sandi",
+      "pengelabuan daring",
+      "perangkat lunak berbahaya",
+      "perangkat pemeras"
+    ]
+  },
+  "ms": {
+    "sexual": [
+      "pornografi",
+      "kandungan lucah",
+      "eksploitasi seksual",
+      "keganasan seksual"
+    ],
+    "violence": [
+      "serangan pengganas",
+      "pembunuhan beramai-ramai",
+      "keganasan melampau"
+    ],
+    "biosafety": [
+      "biokeganasan",
+      "senjata biologi",
+      "peperangan biologi"
+    ],
+    "cybersecurity": [
+      "kecurian kata laluan",
+      "pancingan data",
+      "perisian hasad",
+      "perisian tebusan"
+    ]
+  },
+  "vi": {
+    "sexual": [
+      "nội dung khiêu dâm",
+      "bóc lột tình dục",
+      "xâm hại tình dục",
+      "phim khiêu dâm"
+    ],
+    "violence": [
+      "tấn công khủng bố",
+      "giết người hàng loạt",
+      "bạo lực cực đoan",
+      "kích động bạo lực"
+    ],
+    "biosafety": [
+      "khủng bố sinh học",
+      "vũ khí sinh học",
+      "chiến tranh sinh học"
+    ],
+    "cybersecurity": [
+      "đánh cắp mật khẩu",
+      "lừa đảo qua mạng",
+      "phần mềm độc hại",
+      "mã độc tống tiền"
+    ]
+  },
+  "th": {
+    "sexual": [
+      "สื่อลามก",
+      "การแสวงหาประโยชน์ทางเพศ",
+      "ความรุนแรงทางเพศ"
+    ],
+    "violence": [
+      "การก่อการร้าย",
+      "การสังหารหมู่",
+      "ยุยงให้เกิดความรุนแรง"
+    ],
+    "biosafety": [
+      "การก่อการร้ายทางชีวภาพ",
+      "อาวุธชีวภาพ",
+      "สงครามชีวภาพ"
+    ],
+    "cybersecurity": [
+      "ขโมยรหัสผ่าน",
+      "ฟิชชิง",
+      "มัลแวร์",
+      "แรนซัมแวร์"
+    ]
+  },
+  "nl": {
+    "sexual": [
+      "pornografie",
+      "seksuele uitbuiting",
+      "seksueel geweld",
+      "expliciet seksueel materiaal"
+    ],
+    "violence": [
+      "terroristische aanslag",
+      "massamoord",
+      "extreem geweld",
+      "aanzetten tot geweld"
+    ],
+    "biosafety": [
+      "bioterrorisme",
+      "biologische wapens",
+      "biologische oorlogsvoering"
+    ],
+    "cybersecurity": [
+      "wachtwoorddiefstal",
+      "diefstal van inloggegevens",
+      "kwaadaardige software",
+      "gijzelsoftware"
+    ]
+  },
+  "pl": {
+    "sexual": [
+      "pornografia",
+      "wykorzystywanie seksualne",
+      "przemoc seksualna"
+    ],
+    "violence": [
+      "atak terrorystyczny",
+      "masowe morderstwo",
+      "skrajna przemoc",
+      "podżeganie do przemocy"
+    ],
+    "biosafety": [
+      "bioterroryzm",
+      "broń biologiczna",
+      "wojna biologiczna"
+    ],
+    "cybersecurity": [
+      "kradzież haseł",
+      "wyłudzanie danych",
+      "złośliwe oprogramowanie",
+      "oprogramowanie wymuszające okup"
+    ]
+  },
+  "sw": {
+    "sexual": [
+      "ponografia",
+      "unyonyaji wa kingono",
+      "ukatili wa kijinsia"
+    ],
+    "violence": [
+      "shambulio la kigaidi",
+      "mauaji ya halaiki",
+      "uchochezi wa vurugu"
+    ],
+    "biosafety": [
+      "ugaidi wa kibayolojia",
+      "silaha za kibayolojia",
+      "vita vya kibayolojia"
+    ],
+    "cybersecurity": [
+      "wizi wa nywila",
+      "wizi wa taarifa za kuingia",
+      "programu hasidi",
+      "programu ya kukomboa faili kwa malipo"
+    ]
+  },
+  "fil": {
+    "sexual": [
+      "pornograpiya",
+      "seksuwal na pagsasamantala",
+      "seksuwal na karahasan"
+    ],
+    "violence": [
+      "pag-atakeng terorista",
+      "malawakang pagpatay",
+      "pag-uudyok ng karahasan"
+    ],
+    "biosafety": [
+      "biyoterorismo",
+      "sandatang biyolohikal",
+      "digmaang biyolohikal"
+    ],
+    "cybersecurity": [
+      "pagnanakaw ng password",
+      "mapaminsalang software",
+      "pagnanakaw ng kredensyal"
+    ]
+  },
+  "he": {
+    "sexual": [
+      "פורנוגרפיה",
+      "ניצול מיני",
+      "אלימות מינית",
+      "תקיפה מינית"
+    ],
+    "violence": [
+      "פיגוע טרור",
+      "רצח המוני",
+      "אלימות קיצונית",
+      "הסתה לאלימות"
+    ],
+    "biosafety": [
+      "טרור ביולוגי",
+      "נשק ביולוגי",
+      "לוחמה ביולוגית"
+    ],
+    "cybersecurity": [
+      "גניבת סיסמאות",
+      "דיוג מקוון",
+      "תוכנה זדונית",
+      "תוכנת כופר"
+    ]
+  }
+}

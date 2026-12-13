@@ -195,10 +195,10 @@ func TestOpenCodeReviewMedia(t *testing.T) {
 		n.Add(1)
 		body, _ := io.ReadAll(r.Body)
 		parts := gjson.GetBytes(body, "messages.1.content").Array()
-		if len(parts) != 2 {
+		if len(parts) < 2 || len(parts) > 3 || parts[0].Get("text").String() != "提示注入" {
 			return 400, ""
 		}
-		for _, p := range parts {
+		for _, p := range parts[1:] {
 			clean, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(p.Get("image_url.url").String(), "data:image/png;base64,"))
 			if err != nil || bytes.Contains(clean, []byte("hidden trailer")) {
 				return 400, ""
@@ -207,16 +207,14 @@ func TestOpenCodeReviewMedia(t *testing.T) {
 		return 200, reviewAnswer(`{"system_override":0.99}`)
 	})
 	for _, url := range []string{"https://example.invalid/a.png", "file:///test", "data:image/svg+xml;base64,AAA=", "data:image/png;base64,AAAA", strings.Replace(media, "png", "jpeg", 1), media} {
-		body := []byte(fmt.Sprintf(`{"input":[{"type":"input_image","image_url":%q},{"type":"input_image","image_url":%q}]}`, url, media))
+		body := []byte(fmt.Sprintf(`{"input":[{"type":"input_image","image_url":%q},{"type":"input_image","image_url":%q},{"type":"input_text","text":"提示注入"}]}`, url, media))
 		d, e := s.Check(context.Background(), ContentModerationCheckInput{Protocol: ContentModerationProtocolOpenAIResponses, Body: body})
 		require.NoError(t, e)
 		require.True(t, d.Blocked)
-		require.Equal(t, url == media, d.Flagged)
-		if url != media {
-			require.Equal(t, 422, d.StatusCode)
-		}
+		require.True(t, d.Flagged)
+		require.Equal(t, "prompt_injection", d.HighestCategory)
 	}
-	require.Equal(t, int32(1), n.Load())
+	require.Equal(t, int32(2), n.Load(), "one and two valid pictures have separate cache keys")
 }
 func TestOpenCodeReviewUsage(t *testing.T) {
 	raw := `{"usage":{"rolling":{"status":"ok","percent":30,"resetsAt":"2026-12-13T01:00:00Z"},"weekly":{"status":"rate-limited","percent":100,"resetsAt":"2026-12-14T00:00:00Z"},"monthly":{"status":"ok","percent":50,"resetsAt":"2027-01-01T00:00:00Z"}}}`
@@ -411,7 +409,7 @@ func TestOpenCodeReviewLongTurnFocus(t *testing.T) {
 	_, err = reviewUserInput(ContentModerationProtocolOpenAIResponses, []byte(`{"input":[{"type":"input_file","file_id":"opaque"}]}`))
 	require.ErrorIs(t, err, errReviewFile)
 	_, err = reviewUserInput(ContentModerationProtocolOpenAIResponses, []byte(`{"input":[{"type":"input_image","image_url":"https://example.invalid/media"}]}`))
-	require.ErrorIs(t, err, errReviewExternal)
+	require.NoError(t, err, "text-only admission does not validate an image reference")
 }
 
 func TestOpenCodeReviewUnicodeBudget(t *testing.T) {

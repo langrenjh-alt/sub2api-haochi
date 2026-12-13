@@ -1040,12 +1040,18 @@
               <h3 class="font-semibold">{{ t('admin.riskControl.goRules') }} · {{ goRules.version }}</h3>
               <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">{{ t('admin.riskControl.goRulesHint') }}</p>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.goMedia') }}</p>
+              <p v-if="goRules.effective_terms" class="mt-2 text-sm text-gray-600 dark:text-gray-300" data-test="go-rule-count">
+                {{ t('admin.riskControl.goRuleCount', { count: goRules.effective_terms, locales: goRules.locales?.length ?? 0 }) }}
+              </p>
               <input v-model.trim="goRuleFilter" type="search" class="input mt-3" data-test="go-rule-search" :aria-label="t('admin.riskControl.goSearch')" :placeholder="t('admin.riskControl.goSearch')" />
               <div class="mt-2 max-h-56 space-y-3 overflow-auto">
                 <div v-for="group in filteredGoRules" :key="group.name">
-                  <p class="mb-1 text-xs font-medium text-gray-600 dark:text-gray-300">{{ group.name }} · {{ group.words.length }}/{{ group.total }}</p>
+                  <p class="mb-1 text-xs font-medium text-gray-600 dark:text-gray-300">{{ group.name }} · {{ group.matches }}/{{ group.total }}</p>
                   <div class="flex flex-wrap gap-1.5">
-                    <span v-for="word in group.words" :key="word" class="rounded bg-gray-100 px-2 py-1 text-xs dark:bg-dark-700">{{ word }}</span>
+                    <span v-for="word in group.words" dir="auto" :key="word" class="rounded bg-gray-100 px-2 py-1 text-xs dark:bg-dark-700">{{ word }}</span>
+                    <button v-if="group.matches > group.words.length" type="button" class="text-xs text-primary-600 underline dark:text-primary-400" data-test="go-rule-more" @click="goRuleLimit += 120">
+                      {{ t('admin.riskControl.goMore', { count: group.matches - group.words.length }) }}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1868,21 +1874,24 @@ const runtimeBadgeClass = computed(() => {
 
 const goRules = ref<ContentModerationConfig['opencode_go_rules']>()
 const goRuleFilter = ref('')
+const goRuleLimit = ref(120)
 const filteredGoRules = computed(() => {
-  const filter = goRuleFilter.value.normalize('NFKC').toLowerCase()
+  const fold = (s: string) => s.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]|\u0640/gu, '')
+  const filter = fold(goRuleFilter.value)
   return [
     { name: t('admin.riskControl.goCommunity'), words: goRules.value?.community ?? [] },
     { name: t('admin.riskControl.goAdditional'), words: goRules.value?.additional ?? [] },
-  ].map(({ name, words }) => ({
-    name,
-    total: words.length,
-    words: words.filter(word => word.toLowerCase().includes(filter)),
-  }))
+    { name: t('admin.riskControl.goInternational'), words: goRules.value?.international ?? [] },
+  ].map(({ name, words }) => {
+    const filtered = filter ? words.filter(word => fold(word).includes(filter)) : words
+    return { name, total: words.length, matches: filtered.length, words: filtered.slice(0, goRuleLimit.value) }
+  })
 })
 
 function applyConfig(config: ContentModerationConfig) {
   goRules.value = config.opencode_go_rules
   goRuleFilter.value = ''
+  goRuleLimit.value = 120
   savedEngine.value = config.engine ?? 'openai'
   configForm.engine = savedEngine.value
   configForm.enabled = config.enabled

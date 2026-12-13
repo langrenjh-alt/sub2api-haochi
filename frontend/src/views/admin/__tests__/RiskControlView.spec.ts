@@ -292,7 +292,7 @@ describe('admin RiskControlView', () => {
       index, key_hash, configured: true, masked: '****' + index, status: 'ok',
     }))
     const go = { ...baseConfig(), engine: 'opencode_go', api_key_count: 2, api_key_configured: true, api_key_statuses: keys }
-    getConfig.mockResolvedValue({ ...baseConfig(), engine_configs: { opencode_go: go }, opencode_go_rules: { version: 'v1', community: ['community'], additional: ['jailbreak'] } })
+    getConfig.mockResolvedValue({ ...baseConfig(), engine_configs: { opencode_go: go }, opencode_go_rules: { version: 'v1', community: ['community'], additional: ['jailbreak'], international: ['hameçonnage', 'عنف دموي'], locales: ['fr', 'ar'], effective_terms: 4 } })
     const meter = { status: 'ok', percent: 20, resets_at: '2026-12-14T01:00:00Z' }
     reviewUsage.mockResolvedValueOnce({ rolling: meter, weekly: { ...meter, percent: 44 }, monthly: { ...meter, percent: 100, status: 'rate-limited' } })
     const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
@@ -319,6 +319,11 @@ describe('admin RiskControlView', () => {
     await wrapper.get('[data-test="go-rules-link"]').trigger('click')
     const rules = wrapper.get('[data-test="go-rules"]')
     expect(rules.text()).toContain('community')
+    expect(rules.get('[data-test="go-rule-count"]').exists()).toBe(true)
+    await rules.get('[data-test="go-rule-search"]').setValue('HAMECONNAGE')
+    expect(rules.text()).toContain('hameçonnage')
+    await rules.get('[data-test="go-rule-search"]').setValue('عُنْف')
+    expect(rules.text()).toContain('عنف دموي')
     await rules.get('[data-test="go-rule-search"]').setValue('JAIL')
     expect(rules.text()).toContain('jailbreak')
     expect(rules.text()).not.toContain('community')

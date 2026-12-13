@@ -183,6 +183,9 @@ type ReviewScreenRules struct {
 	Version        string   `json:"version"`
 	Community      []string `json:"community"`
 	Additional     []string `json:"additional"`
+	International  []string `json:"international"`
+	Locales        []string `json:"locales"`
+	EffectiveTerms int      `json:"effective_terms"`
 }
 
 type ContentModerationConfigView struct {
@@ -329,7 +332,7 @@ type ContentModerationModelFilter struct {
 }
 
 type ContentModerationCheckInput struct {
-	reviewSkips        reviewImageSkips // Only populated when observing OpenCode Go traffic.
+	reviewSkips        reviewImageSkips // Populated only after a local OpenCode Go text hit.
 	riskControlLogOnly bool             // Captured at admission and retained by asynchronous tasks.
 	RequestID          string
 	AccountID          int64
@@ -1017,13 +1020,10 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 	review := cfg.Engine == ContentModerationEngineOpenCodeGo
 	var content ContentModerationInput
 	var keywordText string
+	var reviewBody []byte
 	if review {
-		if cfg.Mode == ContentModerationModeObserve {
-			content, err = collectReviewUserInput(input.Protocol, input.Body, &input.reviewSkips)
-		} else {
-			content, err = reviewUserInput(input.Protocol, input.Body)
-		}
-		input.Body = nil
+		reviewBody, input.Body = input.Body, nil
+		content, err = reviewUserInput(input.Protocol, reviewBody)
 		if err != nil {
 			if cfg.Mode == ContentModerationModePreBlock {
 				s.recordPreBlockSyncMetric(0, ContentModerationActionError)
@@ -1087,9 +1087,6 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 	}
 
 	if content.IsEmpty() {
-		if input.reviewSkips.count > 0 {
-			return s.reviewUnavailable(input, cfg, input.reviewSkips.first), nil
-		}
 		slog.Debug("content_moderation.skip_empty_input",
 			"user_id", input.UserID,
 			"api_key_id", input.APIKeyID,
@@ -1101,7 +1098,25 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 	}
 	var hashText string
 	if review {
+		// This text-only gate is shared by chat, image edits and generation.
+		// Local clean decisions must not depend on (or retain) the images.
 		hashText = reviewHash(content, cfg.Model+":"+input.Protocol)
+		if s.cleanReviewText(content.Text, hashText, runtimeSnapshot.evalDigest) {
+			if cfg.Mode == ContentModerationModePreBlock {
+				s.recordPreBlockSyncMetric(0, ContentModerationActionAllow)
+			}
+			return allow, nil
+		}
+		if s.preBlockAPIKeyAvailableCount(cfg.apiKeys(), cfg.Engine) > 0 {
+			withMedia, mediaErr := collectReviewUserInput(input.Protocol, reviewBody, &input.reviewSkips)
+			if mediaErr != nil {
+				return s.reviewUnavailable(input, cfg, mediaErr), nil
+			}
+			content.Images = withMedia.Images
+			if len(content.Images) != 0 {
+				hashText = reviewHash(content, cfg.Model+":"+input.Protocol)
+			}
+		}
 	} else {
 		content.Normalize()
 		hashText = content.Hash()
@@ -1164,27 +1179,15 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 			}
 			return d, nil
 		}
-		if len(content.Images) > 0 || input.Protocol == ContentModerationProtocolOpenAIImages {
-			return s.reviewUnavailable(input, cfg, errors.New("no available OpenCode Go key for image review")), nil
-		}
 		if cfg.Mode == ContentModerationModePreBlock {
 			s.recordPreBlockSyncMetric(0, ContentModerationActionAllow)
 		}
 		s.recordSkippedImages(input, cfg)
 		return allow, nil
 	}
-	if review && len(content.Images) == 0 && input.Protocol != ContentModerationProtocolOpenAIImages {
-		if s.cleanReviewText(content.Text, hashText, runtimeSnapshot.evalDigest) {
-			s.recordSkippedImages(input, cfg)
-			if cfg.Mode == ContentModerationModePreBlock {
-				s.recordPreBlockSyncMetric(0, ContentModerationActionAllow)
-			}
-			return allow, nil
-		}
-	}
-	// Delay focusing mixed observe turns until after image validation. A
-	// text-only fallback must still screen the complete original user turn.
-	if review && !(cfg.Mode == ContentModerationModeObserve && len(content.Images) > 0) {
+	// Mixed inputs are focused after sanitization, so cache keys still
+	// reflect the complete text and only the images actually reviewed.
+	if review && len(content.Images) == 0 {
 		focused, reviewErr := focusReviewText(content.Text)
 		if reviewErr != nil {
 			return s.reviewUnavailable(input, cfg, reviewErr), nil
@@ -1246,19 +1249,13 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 	// 外链图片内容可变；超过上限的多图每次只随机抽检一张，同一 hash 的放行结论不代表全部图片。
 	// 两种情况都不得复用放行缓存或合并在途请求。
 	review := cfg.Engine == ContentModerationEngineOpenCodeGo
-	prepared := review && !allowBlock && queueDelay != nil && cfg.Mode == ContentModerationModeObserve && len(content.Images) > 0
-	if prepared {
-		content.Images = s.observeImages(&input, content.Images, hashText)
-		if content.IsEmpty() {
-			return s.reviewUnavailable(input, cfg, input.reviewSkips.first)
-		}
+	var textOnlyHash string
+	if review && len(content.Images) > 0 {
+		textOnlyHash = reviewHash(ContentModerationInput{Text: content.Text}, cfg.Model+":"+input.Protocol)
+		content.Images = s.prepareTriggeredImages(&input, content.Images, hashText)
 		// A busy decoder or a partial result must never populate the cache
 		// under the complete request. Reuse the ordinary text key if possible.
 		hashText = reviewHash(content, cfg.Model+":"+input.Protocol)
-		if len(content.Images) == 0 && input.Protocol != ContentModerationProtocolOpenAIImages && s.cleanReviewText(content.Text, hashText, evalDigest) {
-			s.recordSkippedImages(input, cfg)
-			return allow
-		}
 		focused, focusErr := focusReviewText(content.Text)
 		if focusErr != nil {
 			return s.reviewUnavailable(input, cfg, focusErr)
@@ -1294,15 +1291,7 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 				if hit := s.reviewCache.load(sfKey, cfg); hit != nil {
 					return hit, nil
 				}
-				normalized := moderationInput
-				if !prepared {
-					var e error
-					normalized, e = prepareReviewMedia(moderationInput)
-					if e != nil {
-						return nil, e
-					}
-				}
-				value, e := s.callModeration(sharedCtx, cfg, normalized, trackPreBlock)
+				value, e := s.callModeration(sharedCtx, cfg, moderationInput, trackPreBlock)
 				if e != nil {
 					return nil, e
 				}
@@ -1322,6 +1311,14 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 		}
 	} else {
 		result, err = s.callModeration(ctx, cfg, moderationInput, trackPreBlock)
+	}
+	// A provider rejecting a sanitized image is not a classification.
+	// Retry only the already screened text, once, with its own cache key.
+	// Never cache a text result as a verdict for the complete image set.
+	if review && len(content.Images) > 0 && content.Text != "" && errors.Is(err, errReviewImageRejected) {
+		input.reviewSkips.add(errReviewImageRejected, len(content.Images))
+		content.Images = nil
+		return s.checkSync(ctx, input, cfg, content, textOnlyHash, queueDelay, allowBlock)
 	}
 	latency := int(time.Since(start).Milliseconds())
 	if err != nil {
@@ -1348,10 +1345,8 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 				if d := s.reviewKeywordFallback(input, cfg, content); d != nil {
 					return d
 				}
-				if len(content.Images) == 0 && input.Protocol != ContentModerationProtocolOpenAIImages {
-					s.recordSkippedImages(input, cfg)
-					return allow
-				}
+				s.recordSkippedImages(input, cfg)
+				return allow
 			}
 			return s.reviewUnavailable(input, cfg, err)
 		}
@@ -2226,6 +2221,9 @@ func (s *ContentModerationService) callModeration(ctx context.Context, cfg *Cont
 		}
 		if trackLoad {
 			s.finishModerationAPIKeyCall(key, latency, false, cfg.Engine)
+		}
+		if errors.Is(err, errReviewImageRejected) {
+			return nil, err
 		}
 		s.markAPIKeyError(key, err.Error(), latency, httpStatus, cfg.Engine)
 		lastErr = err

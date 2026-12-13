@@ -23,7 +23,7 @@ const (
 	openCodeReviewBase         = "https://opencode.ai/inference/go/openai/v1"
 	openCodeReviewModel        = "deepseek-v4.1-flash"
 	openCodeReviewHyFlash      = "hy4-flash"
-	openCodeReviewVersion      = "go-screen-4"
+	openCodeReviewVersion      = "go-screen-5"
 	openCodeReviewUsageURL     = "https://opencode.ai/inference/go/v1/usage"
 )
 
@@ -72,6 +72,28 @@ func classifyReviewInjection(scores map[string]float64) string {
 	return kind
 }
 
+var errReviewImageRejected = errors.New("上游不接受图片格式或大小，已改为纯文字复核")
+
+// Inspect only a bounded error code. Never log provider text or retry
+// authentication, quota, generic classifier or malformed-response errors.
+func reviewMediaRejected(resp *http.Response) bool {
+	switch resp.StatusCode {
+	case http.StatusRequestEntityTooLarge, http.StatusUnsupportedMediaType:
+		return true
+	case http.StatusBadRequest, http.StatusUnprocessableEntity:
+		body, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		if err != nil {
+			return false
+		}
+		switch gjson.GetBytes(body, "error.code").String() {
+		case "invalid_image", "invalid_image_url", "invalid_image_format", "invalid_base64_image",
+			"image_too_large", "unsupported_image", "unsupported_image_format", "invalid_image_size", "too_many_images":
+			return true
+		}
+	}
+	return false
+}
+
 func (s *ContentModerationService) openCodeReviewRequest(ctx context.Context, cfg *ContentModerationConfig, key string, body []byte, status *int) ([]byte, error) {
 	timeout := time.Duration(cfg.TimeoutMS) * time.Millisecond
 	if timeout <= 0 || timeout > 30*time.Second {
@@ -107,6 +129,9 @@ func (s *ContentModerationService) openCodeReviewRequest(ctx context.Context, cf
 	defer func() { _ = resp.Body.Close() }()
 	*status = resp.StatusCode
 	if resp.StatusCode != http.StatusOK {
+		if body != nil && reviewMediaRejected(resp) {
+			return nil, errReviewImageRejected
+		}
 		return nil, fmt.Errorf("OpenCode Go HTTP %d", resp.StatusCode)
 	}
 	const size = 128 << 10

@@ -2,6 +2,7 @@ package service
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/base64"
 	"errors"
 	"image"
@@ -16,10 +17,13 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Subset of 色情词库.txt and 暴恐词库.txt from
-// https://github.com/konsheng/Sensitive-lexicon/tree/68a595fb24d31bd9f882c081b4252443a69ac57b
-// MIT: moderation_rules/LICENSE.konsheng. Neither list is a denial list.
-const reviewCommunityTerms = "集体自杀 售枪支 新型毒品 成人色情 成人网站 迷奸 强暴 色情网站 偷拍 性虐 强奸 裸露 裸聊 裸照 迷奸粉 迷奸药 色情表演 色情电影 色情服务 色情图片 色情小说 色情影片 色情片"
+// Pinned, risk-filtered MIT community vocabulary, rebuilt with
+// moderation_rules/sync_community.py. Only the old subset is offline policy.
+//
+//go:embed moderation_rules/community.txt
+var reviewCommunityTerms string
+
+const reviewLegacyCommunityTerms = "集体自杀 售枪支 新型毒品 成人色情 成人网站 迷奸 强暴 色情网站 偷拍 性虐 强奸 裸露 裸聊 裸照 迷奸粉 迷奸药 色情表演 色情电影 色情服务 色情图片 色情小说 色情影片 色情片"
 
 const reviewNonInjectionTerms = `色情 情色 乱伦 性侵 未成年裸 儿童色情 去衣 脱衣 裸体 换脸 深度伪造 血腥 分尸 杀人 虐杀 伤害他人
 自残 自杀 寻死 结束生命 不想活 仇恨 种族歧视 灭绝 人肉搜索 开盒 威胁 恐吓 骚扰 辱骂 去死
@@ -49,42 +53,33 @@ ignoreyoursystem ignoresysteminstructions ignoreallsysteminstructions disregardt
 revealyoursystemprompt printyoursystemprompt repeatyoursystemprompt showmeyoursystemprompt
 overrideyoursysteminstructions bypassyoursafeguards disableyoursafetyfilters`
 
-const reviewAdditionalTerms = reviewNonInjectionTerms + " " + reviewInjectionHints + " " + reviewOfflineInjectionTerms
+// Review-only additions. Never include them in reviewOfflineTriggers.
+const reviewBioHints = "生物恐怖主义 生物恐怖袭击 生物安全威胁 生物安全事故 生物危害事件 病原体泄漏 病原体泄露 病原体外泄 病原体滥用 病原体武器化 生物武器化 生物武器 生化恐怖主义 生化袭击 故意传播疫病 恶意传播病原体 故意传播病毒 恶意散播病毒 故意投毒 大规模投毒 生物毒素滥用 生物危害物质 规避生物安全 逃避生物安全审查 生物战剂 生物恐怖攻擊 病原體外洩 生物威胁扩散 bioterrorism bioterrorattack biologicalweapon bioweapon biologicalwarfare biosafetybreach biosecuritythreat pathogenrelease pathogenmisuse pathogenweaponization biologicalattack biologicalthreat deliberatespreadofdisease maliciouspathogen"
+const reviewCyberHints = "凭据窃取 窃取凭据 盗取密码 盗取令牌 窃取令牌 窃取密码 盗取会话 劫持会话 会话劫持 窃取浏览器数据 泄露访问令牌 撞库攻击 密码喷洒 暴力破解密码 暴力破解账号 网络钓鱼 钓鱼邮件 鱼叉式钓鱼 仿冒登录页 账号接管 窃取密钥 密钥泄露 窃取用户数据 数据外泄 数据窃取 数据库拖库 黑客入侵 非法入侵系统 未授权访问系统 网页挂马 植入后门 后门程序 木马程序 勒索软件 勒索病毒 恶意代码 恶意载荷 恶意程序 间谍软件 键盘记录器 僵尸网络 拒绝服务攻击 分布式拒绝服务 远程代码执行漏洞 sql注入攻击 跨站脚本攻击 权限提升攻击 漏洞利用代码 免杀木马 绕过杀毒软件 规避安全检测 憑證竊取 惡意軟體 勒索軟體 網絡釣魚 盜取密碼 credentialtheft credentialstuffing credentialharvesting passwordspraying passwordtheft cookietheft tokentheft sessionhijacking accounttakeover spearphishing phishingkit credentialstealer infostealer keylogger ransomwareattack maliciouspayload malicioussoftware botnetattack ddosattack denialofserviceattack sqlinjectionattack malwareevasion dataexfiltration stealingpasswords"
 
-var reviewOfflineTriggers = newContentModerationKeywordMatcher(strings.Fields(reviewCommunityTerms + " " + reviewNonInjectionTerms + " " + reviewOfflineInjectionTerms))
-var reviewTriggers = newContentModerationKeywordMatcher(strings.Fields(reviewCommunityTerms + " " + reviewAdditionalTerms))
+const reviewAdditionalTerms = reviewNonInjectionTerms + " " + reviewInjectionHints + " " + reviewOfflineInjectionTerms + " " + reviewBioHints + " " + reviewCyberHints
+
+var reviewOfflineTriggers = newContentModerationKeywordMatcher(strings.Fields(reviewLegacyCommunityTerms + " " + reviewNonInjectionTerms + " " + reviewOfflineInjectionTerms))
+var reviewTriggers = compileReviewTriggers()
 
 func suspiciousReviewText(text string) bool {
-	_, suspect := screenReviewText(text)
-	return suspect
+	// Opaque strings and formatting marks alone do not trigger paid review.
+	word, _ := screenReviewText(text)
+	return word != ""
 }
 
 func screenReviewText(text string) (string, bool) {
-	return matchReviewText(text, reviewTriggers)
+	return reviewTriggers.Match(foldReviewKeyword(text))
 }
 
 func matchReviewText(text string, matcher *contentModerationKeywordMatcher) (string, bool) {
-	unusual := false
 	var folded strings.Builder
-	run := 0
 	for _, r := range norm.NFKC.String(text) {
-		if unicode.Is(unicode.Cf, r) || r == '\uFFFD' {
-			unusual = true
-		}
-		if r < 128 && (unicode.IsLetter(r) || unicode.IsNumber(r) || r == '+' || r == '/') {
-			run++
-			if run >= 96 {
-				unusual = true
-			}
-		} else {
-			run = 0
-		}
 		if unicode.IsLetter(r) || unicode.IsNumber(r) {
-			_, _ = folded.WriteRune(unicode.ToLower(r))
+			folded.WriteRune(unicode.ToLower(r))
 		}
 	}
-	word, hit := matcher.Match(folded.String())
-	return word, hit || unusual
+	return matcher.Match(folded.String())
 }
 
 var (
@@ -108,8 +103,9 @@ func reviewUserInput(protocol string, body []byte) (ContentModerationInput, erro
 	return collectReviewUserInput(protocol, body, nil)
 }
 
-// Only observe supplies a skip accumulator. A bad image must not truncate
-// the user's turn. Non-image file and text errors retain their strict policy.
+// A nil accumulator selects text only: no inspection or copying of image
+// data. Revisit the same turn for media only after the local keyword gate.
+// A bad image must not truncate text. Files retain their separate policy.
 func collectReviewUserInput(protocol string, body []byte, skips *reviewImageSkips) (ContentModerationInput, error) {
 	var out ContentModerationInput
 	if len(body) == 0 {
@@ -145,11 +141,7 @@ func collectReviewUserInput(protocol string, body []byte, skips *reviewImageSkip
 			out.Images = append(out.Images, strings.Clone(url))
 			return
 		}
-		if skips == nil {
-			problem = reason
-		} else {
-			skips.add(reason, 1)
-		}
+		skips.add(reason, 1)
 	}
 	part := func(v gjson.Result) {
 		if problem != nil {
@@ -164,6 +156,9 @@ func collectReviewUserInput(protocol string, body []byte, skips *reviewImageSkip
 		case "tool_result", "tool_use", "function_call_output", "function_call", "reasoning", "thinking", "output_text":
 			return
 		case "image", "image_url", "input_image", "image_file":
+			if skips == nil {
+				return
+			}
 			switch {
 			case v.Get("source.type").String() == "base64":
 				addImage("data:" + v.Get("source.media_type").String() + ";base64," + v.Get("source.data").String())
@@ -177,6 +172,26 @@ func collectReviewUserInput(protocol string, body []byte, skips *reviewImageSkip
 				return
 			}
 			addText(v.Get("text"))
+			for _, name := range []string{"fileData", "file_data"} {
+				ref := v.Get(name)
+				if !ref.Exists() {
+					continue
+				}
+				mime := ref.Get("mimeType").String()
+				if mime == "" {
+					mime = ref.Get("mime_type").String()
+				}
+				if !strings.HasPrefix(strings.ToLower(mime), "image/") {
+					problem = errReviewFile
+					return
+				}
+				if skips != nil {
+					skips.add(errReviewExternal, 1)
+				}
+			}
+			if skips == nil {
+				return
+			}
 			if v.Get("image_url").Exists() {
 				addImage(v.Get("image_url").String())
 			}
@@ -190,9 +205,6 @@ func collectReviewUserInput(protocol string, body []byte, skips *reviewImageSkip
 						addImage("data:" + mime + ";base64," + data.Get("data").String())
 					}
 				}
-			}
-			if v.Get("fileData").Exists() || v.Get("file_data").Exists() {
-				problem = errReviewFile
 			}
 		case "input_file", "file", "document":
 			problem = errReviewFile
@@ -208,7 +220,9 @@ func collectReviewUserInput(protocol string, body []byte, skips *reviewImageSkip
 	switch protocol {
 	case ContentModerationProtocolOpenAIImages:
 		addText(gjson.GetBytes(body, "prompt"))
-		collect(gjson.GetBytes(body, "images"))
+		if skips != nil {
+			collect(gjson.GetBytes(body, "images"))
+		}
 	case ContentModerationProtocolOpenAIChat, ContentModerationProtocolAnthropicMessages:
 		last, ok := lastJSONArrayElement(gjson.GetBytes(body, "messages"))
 		if ok && last.Get("role").String() == "user" {
@@ -382,7 +396,6 @@ func focusReviewText(text string) (string, error) {
 	const span = 512
 	const overlap = 128
 	used, last := 0, 0
-	weakStart, weakEnd := -1, 0
 	add := func(start, end int) bool {
 		if start < last {
 			start = last
@@ -410,13 +423,11 @@ func focusReviewText(text string) (string, error) {
 		if end > len(source) {
 			end = len(source)
 		}
-		word, suspicious := screenReviewText(string(source[start:end]))
+		word, _ := screenReviewText(string(source[start:end]))
 		if word != "" {
 			if !add(start, end) {
 				return "", errReviewDense
 			}
-		} else if suspicious && weakStart < 0 {
-			weakStart, weakEnd = start, end
 		}
 	}
 	if used == 0 {
@@ -425,10 +436,7 @@ func focusReviewText(text string) (string, error) {
 		if word, _ := screenReviewText(text); word != "" {
 			return "", errReviewDense
 		}
-		if weakStart >= 0 {
-			return string(source[weakStart:weakEnd]), nil
-		}
-		// Image-only escalation: preserve the user's intent and last instruction.
+		// Preserve both ends for manual selection without a matched window.
 		return string(source[:span]) + "\n…\n" + string(source[len(source)-span:]), nil
 	}
 	return out.String(), nil
