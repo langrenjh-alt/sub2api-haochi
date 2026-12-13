@@ -351,7 +351,7 @@
                     </td>
                     <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-700 dark:text-gray-300">
                       <div>{{ categoryLabel(row.highest_category) || '-' }}</div>
-                      <div v-if="!row.engine_meta?.upstream_filtered" class="text-xs text-gray-400">{{ percent(row.highest_score) }}</div>
+                      <div v-if="!row.engine_meta?.upstream_filtered && row.action !== 'cyber_policy'" class="text-xs text-gray-400">{{ percent(row.highest_score) }}</div>
                       <div v-if="row.matched_keyword" class="mt-0.5 text-xs font-medium text-red-600 dark:text-red-300" :title="t('admin.riskControl.matchedKeyword') + ': ' + row.matched_keyword">
                         {{ t('admin.riskControl.matchedKeyword') }}: {{ row.matched_keyword }}
                       </div>
@@ -1179,7 +1179,18 @@
         <div v-if="inputDetailRow" class="space-y-5">
           <div class="text-sm break-words" data-test="audit-engine-meta">
             <span class="font-medium">{{ t('admin.riskControl.auditSource') }}: </span>
-            <template v-if="inputDetailRow.engine_meta">
+            <template v-if="inputDetailRow.action === 'cyber_policy' && inputDetailRow.engine_meta?.cyber_stage">
+              <span data-test="cyber-stage">{{ t('admin.riskControl.cyberStage.' + inputDetailRow.engine_meta.cyber_stage) }}</span>
+              <span v-if="inputDetailRow.engine_meta.cyber_score != null" data-test="cyber-score">
+                · {{ t('admin.riskControl.cyberLocalScore') }} {{ percent(inputDetailRow.engine_meta.cyber_score) }}
+                <template v-if="inputDetailRow.engine_meta.cyber_threshold != null">
+                  · {{ t('admin.riskControl.cyberThreshold') }} {{ percent(inputDetailRow.engine_meta.cyber_threshold) }}
+                </template>
+              </span>
+              · {{ inputDetailRow.engine_meta.model }} · {{ inputDetailRow.engine_meta.rules_version }}
+              <p class="mt-1">{{ t('admin.riskControl.cyberNote') }}</p>
+            </template>
+            <template v-else-if="inputDetailRow.engine_meta">
               {{ engineLabel(inputDetailRow.engine_meta.engine) }} · {{ inputDetailRow.engine_meta.model || '-' }} · {{ inputDetailRow.engine_meta.rules_version || '-' }}
               <span v-if="inputDetailRow.engine_meta.skipped_images"> · {{ t('admin.riskControl.skippedImages', { count: inputDetailRow.engine_meta.skipped_images }) }}</span>
               <span v-if="inputDetailRow.engine_meta.injection_kind"> · {{ t(`admin.riskControl.injectionKind.${inputDetailRow.engine_meta.injection_kind}`) }}</span>
@@ -1205,7 +1216,7 @@
             <div class="rounded-lg border border-gray-100 bg-gray-50 p-4 dark:border-dark-700 dark:bg-dark-800/70">
               <p class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.table.highest') }}</p>
               <p class="mt-1 truncate text-sm font-semibold text-gray-900 dark:text-white">
-                {{ categoryLabel(inputDetailRow.highest_category) || '-' }}<span v-if="!inputDetailRow.engine_meta?.upstream_filtered"> / {{ percent(inputDetailRow.highest_score) }}</span>
+                {{ categoryLabel(inputDetailRow.highest_category) || '-' }}<span v-if="!inputDetailRow.engine_meta?.upstream_filtered && inputDetailRow.action !== 'cyber_policy'"> / {{ percent(inputDetailRow.highest_score) }}</span>
               </p>
             </div>
             <div v-if="inputDetailRow.matched_keyword" class="rounded-lg border border-red-100 bg-red-50 p-4 dark:border-red-900/60 dark:bg-red-900/20">
@@ -1789,7 +1800,7 @@ const riskThresholdRows = computed<RiskThresholdRow[]>(() => (
 
 const inputDetailText = computed(() => {
   if (!inputDetailRow.value) return '-'
-  return inputDetailRow.value.input_excerpt || inputDetailRow.value.error || '-'
+  return inputSummaryText(inputDetailRow.value)
 })
 
 const queueUsagePercent = computed(() => `${Math.min(100, Math.max(0, status.value?.queue_usage_percent ?? 0)).toFixed(1)}%`)
@@ -2118,6 +2129,9 @@ function canUnbanRow(row: ContentModerationLog): boolean {
 }
 
 function inputSummaryText(row: ContentModerationLog): string {
+  if (row.action === 'cyber_policy' && row.engine_meta?.cyber_stage) {
+    return row.input_excerpt || t('admin.riskControl.cyberNoText')
+  }
   return row.input_excerpt || row.error || '-'
 }
 

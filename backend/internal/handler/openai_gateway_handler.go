@@ -5288,6 +5288,10 @@ func (h *OpenAIGatewayHandler) recordCyberPolicyIfMarked(c *gin.Context, apiKey 
 		CreatedAt:       time.Now(),
 	}
 	cyberLogOnly := h.cyberPolicyLogOnly(c, apiKey)
+	var evidence *service.CyberReviewEvidence
+	if cmSvc != nil && !cyberLogOnly {
+		evidence = takeCyberReview(c, cyberBlockBody, accountID)
+	}
 	if gwSvc != nil && apiKey != nil && !cyberLogOnly {
 		block := buildCyberSessionBlock(apiKey.ID, c, cyberBlockBody)
 		if len(block.Keys) > 0 {
@@ -5301,6 +5305,7 @@ func (h *OpenAIGatewayHandler) recordCyberPolicyIfMarked(c *gin.Context, apiKey 
 		defer cancel()
 		if cmSvc != nil {
 			cmSvc.RecordCyberPolicyEvent(ctx, service.CyberPolicyRecordInput{
+				Evidence:        evidence,
 				LogOnly:         cyberLogOnly,
 				RequestID:       requestID,
 				UserID:          userID,
@@ -5358,6 +5363,7 @@ func clearCyberPolicyAttemptState(c *gin.Context, resetRecorded bool) {
 		return
 	}
 	service.ClearOpsCyberPolicy(c)
+	c.Set(cyberReviewTraceKey, (*service.CyberReviewTrace)(nil))
 	if resetRecorded {
 		c.Set(cyberPolicyRecordedKey, false)
 	}

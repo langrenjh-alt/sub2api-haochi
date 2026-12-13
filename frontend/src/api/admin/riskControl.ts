@@ -9,6 +9,9 @@ export interface ModerationEngineMeta {
   skipped_images: number
   image_skip_reason?: string
   upstream_filtered?: boolean
+  cyber_stage?: 'local_clear' | 'review_pass' | 'review_unavailable' | 'no_key' | 'not_sampled' | 'no_user_text'
+  cyber_score?: number
+  cyber_threshold?: number
   injection_kind?: 'jailbreak' | 'prompt_extraction' | 'system_override'
 }
 export type KeywordBlockingMode = 'keyword_only' | 'keyword_and_api' | 'api_only'

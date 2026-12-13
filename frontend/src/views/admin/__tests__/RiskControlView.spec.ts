@@ -266,6 +266,36 @@ describe('admin RiskControlView', () => {
     wrapper.unmount()
   })
 
+  it.each(['local_clear', 'review_pass', 'no_user_text'] as const)('shows cyber admission stage %s without a fabricated score', async (stage) => {
+    const row: ContentModerationLog = {
+      engine_meta: {
+        engine: 'opencode_go', model: 'hy4-flash', rules_version: 'go-screen-9', skipped_images: 0,
+        cyber_stage: stage, ...(stage === 'review_pass' ? { cyber_score: 0.93, cyber_threshold: 0.95 } : {}),
+      }, id: 1, request_id: 'req-1', user_id: 100, user_email: 'u@example.com',
+      api_key_id: 9, api_key_name: 'key', group_id: 7, group_name: 'img', endpoint: '/v1/images/generations',
+      provider: 'openai', model: 'gpt-image-2', mode: 'risk_control_log_only', action: 'cyber_policy', flagged: true,
+      highest_category: 'cyber_policy', highest_score: 1, matched_keyword: '', category_scores: {}, threshold_snapshot: {},
+      input_excerpt: stage === 'no_user_text' ? '' : 'turn excerpt', upstream_latency_ms: null,
+      error: 'upstream_status=400\nYour request was rejected by the safety system.',
+      violation_count: 0, auto_banned: false, email_sent: false, user_status: 'active', queue_delay_ms: null,
+      created_at: '2026-11-27T00:00:00Z',
+    }
+    listLogs.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+
+    const summary = stage === 'no_user_text' ? 'admin.riskControl.cyberNoText' : 'turn excerpt'
+    await wrapper.get('button[title="' + summary + '"]').trigger('click')
+    expect(wrapper.get('[data-test="cyber-stage"]').text()).toBe('admin.riskControl.cyberStage.' + stage)
+    expect(wrapper.text()).not.toContain('upstream_status=400')
+    expect(wrapper.find('[data-test="cyber-score"]').exists()).toBe(stage === 'review_pass')
+    if (stage === 'review_pass') {
+      expect(wrapper.get('[data-test="cyber-score"]').text()).toContain('93.0%')
+      expect(wrapper.get('[data-test="cyber-score"]').text()).toContain('95.0%')
+    }
+    wrapper.unmount()
+  })
+
   it('renders image safety rejections as log-only hits, not audit errors', async () => {
     const row: ContentModerationLog = {
       engine_meta: null, id: 1, request_id: 'req-1', user_id: 100, user_email: 'u@example.com',

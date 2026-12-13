@@ -38,13 +38,16 @@ type UpdateContentModerationEngineInput struct {
 }
 
 type ContentModerationEngineMeta struct {
-	UpstreamFiltered bool   `json:"upstream_filtered,omitempty"`
-	Engine           string `json:"engine"`
-	Model            string `json:"model"`
-	RulesVersion     string `json:"rules_version"`
-	SkippedImages    int    `json:"skipped_images"`
-	ImageSkipReason  string `json:"image_skip_reason,omitempty"`
-	InjectionKind    string `json:"injection_kind,omitempty"`
+	CyberStage       string   `json:"cyber_stage,omitempty"`
+	CyberScore       *float64 `json:"cyber_score,omitempty"`
+	CyberThreshold   float64  `json:"cyber_threshold,omitempty"`
+	UpstreamFiltered bool     `json:"upstream_filtered,omitempty"`
+	Engine           string   `json:"engine"`
+	Model            string   `json:"model"`
+	RulesVersion     string   `json:"rules_version"`
+	SkippedImages    int      `json:"skipped_images"`
+	ImageSkipReason  string   `json:"image_skip_reason,omitempty"`
+	InjectionKind    string   `json:"injection_kind,omitempty"`
 }
 
 func moderationEngine(engine string) string {

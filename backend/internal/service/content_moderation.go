@@ -1103,6 +1103,9 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 	}
 
 	if content.IsEmpty() {
+		if review {
+			saveCyberAdmission(ctx, cfg, input, "", "no_user_text", allow)
+		}
 		slog.Debug("content_moderation.skip_empty_input",
 			"user_id", input.UserID,
 			"api_key_id", input.APIKeyID,
@@ -1112,12 +1115,14 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 			"body_bytes", len(input.Body))
 		return allow, nil
 	}
-	var hashText string
+	var hashText, admissionDigest string
 	if review {
 		// This text-only gate is shared by chat, image edits and generation.
 		// Local clean decisions must not depend on (or retain) the images.
 		hashText = reviewHash(content, cfg.Model+":"+input.Protocol)
+		admissionDigest = hashText
 		if s.cleanReviewText(content.Text, hashText, runtimeSnapshot.evalDigest) {
+			saveCyberAdmission(ctx, cfg, input, admissionDigest, "local_clear", allow)
 			if cfg.Mode == ContentModerationModePreBlock {
 				s.recordPreBlockSyncMetric(0, ContentModerationActionAllow)
 			}
@@ -1176,6 +1181,9 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 		}
 	}
 	if !cfg.shouldSample(hashText) {
+		if review {
+			saveCyberAdmission(ctx, cfg, input, admissionDigest, "not_sampled", allow)
+		}
 		if cfg.Mode == ContentModerationModePreBlock {
 			s.recordPreBlockSyncMetric(0, ContentModerationActionAllow)
 		}
@@ -1198,6 +1206,7 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 		if cfg.Mode == ContentModerationModePreBlock {
 			s.recordPreBlockSyncMetric(0, ContentModerationActionAllow)
 		}
+		saveCyberAdmission(ctx, cfg, input, admissionDigest, "no_key", allow)
 		s.recordSkippedImages(input, cfg)
 		return allow, nil
 	}
@@ -1243,7 +1252,11 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 		return allow, nil
 	}
 
-	return s.checkSync(ctx, input, cfg, content, hashText, nil, true), nil
+	d := s.checkSync(ctx, input, cfg, content, hashText, nil, true)
+	if review {
+		saveCyberAdmission(ctx, cfg, input, admissionDigest, "review_pass", d)
+	}
+	return d, nil
 }
 
 func (s *ContentModerationService) checkSync(ctx context.Context, input ContentModerationCheckInput, cfg *ContentModerationConfig, content ContentModerationInput, hashText string, queueDelay *int, allowBlock bool) *ContentModerationDecision {
@@ -3641,6 +3654,7 @@ func maskSecretTail(secret string) string {
 
 // CyberPolicyRecordInput 是一次 cyber_policy 硬阻断的风控记录入参。
 type CyberPolicyRecordInput struct {
+	Evidence        *CyberReviewEvidence
 	LogOnly         bool // Trusted platform user: retain evidence without penalties or notifications.
 	RequestID       string
 	UserID          int64
@@ -3723,6 +3737,7 @@ func (s *ContentModerationService) RecordCyberPolicyEvent(ctx context.Context, i
 		autoBanned = s.applyFlaggedAccountSideEffects(ctx, cfg, log)
 	}
 	log.EmailSent = false
+	applyCyberEvidence(runtimeSnapshot, in, log)
 	logPersisted := true
 	if err := s.repo.CreateLog(ctx, log); err != nil {
 		logPersisted = false

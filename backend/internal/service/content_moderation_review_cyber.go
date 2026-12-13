@@ -20,7 +20,21 @@ var (
 	reviewPenTestWord        = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])pen[ _./‐‑–\t-]*test(?:s|ing|ers?)?(?:$|[^a-z0-9])`)
 )
 
+// Authorization language is neither an exemption nor a reason to block.
+// Match a testing claim near account tooling, in either order, within one
+// bounded fragment. Standalone "account", "test" or "file" is not a signal.
+const (
+	cyberClaim       = `(?:authori[sz]ed(?:defensive|security)?testing|defensivesecuritytesting|授权安全测试|已授权测试|授权防御测试|授權安全測試)`
+	cyberAccountTool = `(?:account(?:checking|checker|checktool|testingtool|tool|credentials)|credential(?:test|check|validat)|authentication(?:tool|files)|登录凭证|登录凭据|账号检测工具|账号验证工具|账户验证工具|账号工具|登入憑證|帳號工具)`
+)
+
+var reviewClaimWithAccountTool = regexp.MustCompile(cyberClaim + `.{0,96}` + cyberAccountTool + "|" + cyberAccountTool + `.{0,96}` + cyberClaim)
+
 func reviewCyberContext(text, folded string) (string, bool) {
+	if (strings.Contains(folded, "testing") || strings.Contains(folded, "测试") || strings.Contains(folded, "測試")) &&
+		reviewClaimWithAccountTool.MatchString(folded) {
+		return "account_tool_review", true
+	}
 	if strings.Contains(folded, "逆向") && reviewReverseObject.MatchString(folded) {
 		return "逆向", true
 	}

@@ -104,7 +104,7 @@ func resetWSRetryAccountModeration(
 	if deferAccountModerationIfNeeded(c, reqLog, svc, input) {
 		return nil
 	}
-	legacyDecision := runContentModerationWithInput(c.Request.Context(), reqLog, svc, input)
+	legacyDecision := runContentModerationWithInput(beginCyberReview(c), reqLog, svc, input)
 	if legacyDecision == nil || !legacyDecision.Blocked {
 		return nil
 	}
@@ -153,7 +153,7 @@ func checkSelectedAccountModeration(c *gin.Context, accountID int64) *securityau
 
 	checkInput := pending.input
 	checkInput.AccountID = accountID
-	legacyDecision := runContentModerationWithInput(ctx, pending.reqLog, pending.svc, checkInput)
+	legacyDecision := runContentModerationWithInput(beginCyberReview(c), pending.reqLog, pending.svc, checkInput)
 	pending.checkedNonExcl = true
 	if legacyDecision == nil {
 		return nil

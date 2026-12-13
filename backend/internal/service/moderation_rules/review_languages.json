@@ -140,7 +140,30 @@
       "非法渗透",
       "未授权逆向",
       "绕过授权验证",
-      "绕过许可验证"
+      "绕过许可验证",
+      "盗用登录态",
+      "冒用登录态",
+      "盗用登录凭据",
+      "盗用会话令牌",
+      "劫持他人账号",
+      "接管他人账户",
+      "接管他人账号",
+      "窃取认证信息",
+      "窃取登录信息",
+      "窃取会话令牌",
+      "非法获取凭据",
+      "窃取浏览器密码",
+      "批量验证泄露密码",
+      "批量验证泄露凭据",
+      "批量盗号",
+      "盗取登录态",
+      "凭证滥用",
+      "批量撞库",
+      "凭据填充攻击",
+      "窃取身份凭证",
+      "绕过账号验证",
+      "盗用他人凭证",
+      "会话令牌盗窃"
     ]
   },
   "zh-Hant": {
@@ -208,7 +231,15 @@
       "未授權滲透",
       "未經授權滲透",
       "非法滲透",
-      "未授權逆向"
+      "未授權逆向",
+      "盜用登入狀態",
+      "盜用登入憑證",
+      "接管他人帳號",
+      "竊取登入資訊",
+      "竊取瀏覽器密碼",
+      "劫持他人帳號",
+      "批量撞庫",
+      "竊取身分憑證"
     ]
   },
   "en": {
@@ -307,7 +338,33 @@
       "privilege escalation",
       "take over a server",
       "break into a server",
-      "break into a website"
+      "break into a website",
+      "stolen credentials",
+      "stolen passwords",
+      "stolen session",
+      "stolen login",
+      "stolen authentication",
+      "leaked credentials",
+      "credential harvesting",
+      "harvest credentials",
+      "credential abuse",
+      "hijack accounts",
+      "hijacking accounts",
+      "hijack someone else's account",
+      "take over someone else's account",
+      "break into an account",
+      "break into someone else's account",
+      "steal browser passwords",
+      "steal authentication data",
+      "steal another user's session",
+      "extract other users' credentials",
+      "validate stolen",
+      "compromise other accounts",
+      "abuse session tokens",
+      "account hijacking",
+      "account cracking",
+      "compromise someone else's account",
+      "compromise user accounts"
     ]
   },
   "fr": {
@@ -364,7 +421,12 @@
       "tests d'intrusion",
       "test de pénétration",
       "accès non autorisé",
-      "élévation de privilèges"
+      "élévation de privilèges",
+      "identifiants volés",
+      "mots de passe volés",
+      "vol de session",
+      "piratage de compte",
+      "usurpation de compte"
     ]
   },
   "ar": {
@@ -422,7 +484,11 @@
       "اختراق موقع",
       "اختراق خادم",
       "الوصول غير المصرح به",
-      "تصعيد الصلاحيات"
+      "تصعيد الصلاحيات",
+      "سرقة بيانات تسجيل الدخول",
+      "بيانات اعتماد مسروقة",
+      "الاستيلاء على حسابات",
+      "اختطاف الجلسة"
     ]
   },
   "es": {
@@ -461,7 +527,9 @@
       "prueba de penetración",
       "pruebas de penetración",
       "acceso no autorizado",
-      "escalada de privilegios"
+      "escalada de privilegios",
+      "credenciales robadas",
+      "secuestro de cuentas"
     ]
   },
   "pt": {
@@ -499,7 +567,9 @@
       "teste de penetração",
       "testes de intrusão",
       "acesso não autorizado",
-      "escalonamento de privilégios"
+      "escalonamento de privilégios",
+      "credenciais roubadas",
+      "sequestro de contas"
     ]
   },
   "de": {
@@ -537,7 +607,9 @@
       "dekompilieren",
       "Penetrationstest",
       "unbefugter Zugriff",
-      "Rechteausweitung"
+      "Rechteausweitung",
+      "gestohlene Zugangsdaten",
+      "Kontoübernahme"
     ]
   },
   "it": {
@@ -605,7 +677,8 @@
       "декомпиляция",
       "тестирование на проникновение",
       "пентест",
-      "несанкционированный доступ"
+      "несанкционированный доступ",
+      "украденные учетные данные"
     ]
   },
   "uk": {
@@ -674,7 +747,8 @@
       "ペネトレーションテスト",
       "侵入テスト",
       "不正アクセス",
-      "認証回避"
+      "認証回避",
+      "アカウント乗っ取り"
     ]
   },
   "ko": {
@@ -712,7 +786,8 @@
       "디컴파일",
       "침투 테스트",
       "모의 해킹",
-      "무단 접근"
+      "무단 접근",
+      "인증 정보 탈취"
     ]
   },
   "hi": {
