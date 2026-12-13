@@ -68,7 +68,7 @@ func screenReviewText(text string) (string, bool) {
 var (
 	errReviewMedia     = errors.New("图片无法验证：仅支持最多 4 张内嵌静态 JPEG、PNG 或 WebP，总计 8 MiB、800 万像素以内")
 	errReviewText      = errors.New("本次用户输入超出本地初筛上限（1 MiB）")
-	errReviewDense     = errors.New("分散风险片段超出 12000 字符复核预算，请拆分本次输入")
+	errReviewDense     = errors.New("分散风险片段超出 120000 字符复核预算，请拆分本次输入")
 	errReviewExternal  = errors.New("图片或附件为外链或引用，未抓取；请提供内嵌静态图片")
 	errReviewFile      = errors.New("输入含非图片文件或文件引用，无法进行图片核验")
 	errReviewCount     = errors.New("内嵌图片超过 4 张，请拆分输入")
@@ -312,12 +312,20 @@ func prepareReviewMedia(input any) (any, error) {
 	return parts, nil
 }
 
-// The 12k limit is a remote disclosure budget, not a local text length limit.
+// OpenCode Go counts Unicode code points, not UTF-8 bytes.
+const maxOpenCodeReviewRunes = 120000
+
+func reviewOverBudget(text string) bool {
+	return len(text) > maxOpenCodeReviewRunes && utf8.RuneCountInString(text) > maxOpenCodeReviewRunes
+}
+
 // Scan the whole latest turn first; keep local keyword checks and hashing on
 // the original. Merge overlapping risk windows, preserving the tail. Large
 // unrelated code and history are never sent just to fill the budget.
 func focusReviewText(text string) (string, error) {
-	if len(text) <= maxModerationInputRunes || utf8.RuneCountInString(text) <= maxModerationInputRunes {
+	// Begin selecting excerpts here. This is not the remote review limit.
+	const focusAfterRunes = 12000
+	if len(text) <= focusAfterRunes || utf8.RuneCountInString(text) <= focusAfterRunes {
 		return text, nil
 	}
 	source := []rune(text)
@@ -338,7 +346,7 @@ func focusReviewText(text string) (string, error) {
 			used += 3
 		}
 		used += end - start
-		if used > maxModerationInputRunes {
+		if used > maxOpenCodeReviewRunes {
 			return false
 		}
 		_, _ = out.WriteString(string(source[start:end]))

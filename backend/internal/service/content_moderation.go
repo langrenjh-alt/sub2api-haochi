@@ -179,9 +179,10 @@ type ContentModerationConfig struct {
 }
 
 type ReviewScreenRules struct {
-	Version    string   `json:"version"`
-	Community  []string `json:"community"`
-	Additional []string `json:"additional"`
+	MaxReviewChars int      `json:"max_review_chars"`
+	Version        string   `json:"version"`
+	Community      []string `json:"community"`
+	Additional     []string `json:"additional"`
 }
 
 type ContentModerationConfigView struct {
@@ -867,7 +868,7 @@ func (s *ContentModerationService) TestAPIKeys(ctx context.Context, input TestCo
 		cfg.Model, cfg.BaseURL = model, openCodeReviewBase
 	}
 	cfg.normalize()
-	testInput, imageCount, err := buildModerationTestInput(input.Prompt, input.Images)
+	testInput, imageCount, err := buildModerationTestInput(input.Prompt, input.Images, engine)
 	if err != nil {
 		return nil, err
 	}
@@ -3107,8 +3108,15 @@ func moderationAPIKeyHash(key string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func buildModerationTestInput(prompt string, images []string) (any, int, error) {
-	prompt = trimRunes(normalizeContentModerationText(prompt), maxModerationInputRunes)
+func buildModerationTestInput(prompt string, images []string, engine ...string) (any, int, error) {
+	if len(engine) > 0 && engine[0] == ContentModerationEngineOpenCodeGo {
+		prompt = strings.TrimSpace(prompt)
+		if reviewOverBudget(prompt) {
+			return nil, 0, infraerrors.BadRequest("GO_REVIEW_TEXT_LIMIT", "单次测试最多 120000 个字符，请拆分后重试")
+		}
+	} else {
+		prompt = trimRunes(normalizeContentModerationText(prompt), maxModerationInputRunes)
+	}
 	normalizedImages := make([]string, 0, len(images))
 	for _, image := range images {
 		image = strings.TrimSpace(image)

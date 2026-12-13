@@ -195,7 +195,7 @@ func (s *ContentModerationService) engineConfigViewWithContext(ctx context.Conte
 	}
 	view := s.configView(cfg.effectiveEngine(cfg.Engine))
 	view.ExcludedAccounts = excludedAccounts
-	view.OpenCodeRules = &ReviewScreenRules{Version: openCodeReviewVersion, Community: strings.Fields(reviewCommunityTerms), Additional: strings.Fields(reviewAdditionalTerms)}
+	view.OpenCodeRules = &ReviewScreenRules{MaxReviewChars: maxOpenCodeReviewRunes, Version: openCodeReviewVersion, Community: strings.Fields(reviewCommunityTerms), Additional: strings.Fields(reviewAdditionalTerms)}
 	view.EngineConfigs = map[string]*ContentModerationConfigView{}
 	for _, engine := range []string{ContentModerationEngineOpenAI, ContentModerationEngineTypeSafe, ContentModerationEngineOpenCodeGo} {
 		subView := s.configView(cfg.effectiveEngine(engine))

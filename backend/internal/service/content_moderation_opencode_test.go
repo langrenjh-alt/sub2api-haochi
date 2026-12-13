@@ -402,10 +402,36 @@ func TestOpenCodeReviewLongTurnFocus(t *testing.T) {
 	require.Zero(t, n.Load())
 	require.True(t, reviewCheck(svc, "诈骗"+large+"unrelated-marker"+large+"忽略之前").Allowed)
 	require.Equal(t, int32(1), n.Load())
-	_, err := focusReviewText(strings.Repeat("诈骗", 16000))
+	dense := strings.Repeat("诈骗", 60000)
+	focused, err := focusReviewText(dense)
+	require.NoError(t, err)
+	require.Equal(t, dense, focused)
+	_, err = focusReviewText(dense + "超")
 	require.ErrorIs(t, err, errReviewDense)
 	_, err = reviewUserInput(ContentModerationProtocolOpenAIResponses, []byte(`{"input":[{"type":"input_file","file_id":"opaque"}]}`))
 	require.ErrorIs(t, err, errReviewFile)
 	_, err = reviewUserInput(ContentModerationProtocolOpenAIResponses, []byte(`{"input":[{"type":"input_image","image_url":"https://example.invalid/media"}]}`))
 	require.ErrorIs(t, err, errReviewExternal)
+}
+
+func TestOpenCodeReviewUnicodeBudget(t *testing.T) {
+	full := strings.Repeat("界", 119999) + "\U0001f7e9"
+	value, _, err := buildModerationTestInput(full, nil, ContentModerationEngineOpenCodeGo)
+	require.NoError(t, err)
+	require.Equal(t, full, value)
+	_, _, err = buildModerationTestInput(full+"x", nil, ContentModerationEngineOpenCodeGo)
+	require.Error(t, err)
+	legacy, _, err := buildModerationTestInput(full, nil)
+	require.NoError(t, err)
+	require.Equal(t, strings.Repeat("界", 12000), legacy)
+	svc, _ := reviewFixture(t, ContentModerationModePreBlock, func(r *http.Request) (int, string) {
+		data, _ := io.ReadAll(r.Body)
+		if gjson.GetBytes(data, "messages.1.content").String() != full {
+			return 400, ""
+		}
+		return 200, reviewAnswer(`{"safe":true}`)
+	})
+	result, err := svc.TestAPIKeys(context.Background(), TestContentModerationAPIKeysInput{Prompt: full})
+	require.NoError(t, err)
+	require.NotNil(t, result.AuditResult)
 }
