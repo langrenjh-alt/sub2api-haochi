@@ -329,7 +329,8 @@ type ContentModerationModelFilter struct {
 }
 
 type ContentModerationCheckInput struct {
-	riskControlLogOnly bool // Captured at admission and retained by asynchronous tasks.
+	reviewSkips        reviewImageSkips // Only populated when observing OpenCode Go traffic.
+	riskControlLogOnly bool             // Captured at admission and retained by asynchronous tasks.
 	RequestID          string
 	AccountID          int64
 	UserID             int64
@@ -1017,7 +1018,11 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 	var content ContentModerationInput
 	var keywordText string
 	if review {
-		content, err = reviewUserInput(input.Protocol, input.Body)
+		if cfg.Mode == ContentModerationModeObserve {
+			content, err = collectReviewUserInput(input.Protocol, input.Body, &input.reviewSkips)
+		} else {
+			content, err = reviewUserInput(input.Protocol, input.Body)
+		}
 		input.Body = nil
 		if err != nil {
 			if cfg.Mode == ContentModerationModePreBlock {
@@ -1082,6 +1087,9 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 	}
 
 	if content.IsEmpty() {
+		if input.reviewSkips.count > 0 {
+			return s.reviewUnavailable(input, cfg, input.reviewSkips.first), nil
+		}
 		slog.Debug("content_moderation.skip_empty_input",
 			"user_id", input.UserID,
 			"api_key_id", input.APIKeyID,
@@ -1162,22 +1170,21 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 		if cfg.Mode == ContentModerationModePreBlock {
 			s.recordPreBlockSyncMetric(0, ContentModerationActionAllow)
 		}
+		s.recordSkippedImages(input, cfg)
 		return allow, nil
 	}
 	if review && len(content.Images) == 0 && input.Protocol != ContentModerationProtocolOpenAIImages {
-		digest := runtimeSnapshot.evalDigest
-		cached := s.lookupCleanInputCache(hashText, digest)
-		if cached || !suspiciousReviewText(content.Text) {
-			if !cached {
-				s.storeCleanInputCache(hashText, digest)
-			}
+		if s.cleanReviewText(content.Text, hashText, runtimeSnapshot.evalDigest) {
+			s.recordSkippedImages(input, cfg)
 			if cfg.Mode == ContentModerationModePreBlock {
 				s.recordPreBlockSyncMetric(0, ContentModerationActionAllow)
 			}
 			return allow, nil
 		}
 	}
-	if review {
+	// Delay focusing mixed observe turns until after image validation. A
+	// text-only fallback must still screen the complete original user turn.
+	if review && !(cfg.Mode == ContentModerationModeObserve && len(content.Images) > 0) {
 		focused, reviewErr := focusReviewText(content.Text)
 		if reviewErr != nil {
 			return s.reviewUnavailable(input, cfg, reviewErr), nil
@@ -1239,6 +1246,25 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 	// 外链图片内容可变；超过上限的多图每次只随机抽检一张，同一 hash 的放行结论不代表全部图片。
 	// 两种情况都不得复用放行缓存或合并在途请求。
 	review := cfg.Engine == ContentModerationEngineOpenCodeGo
+	prepared := review && !allowBlock && queueDelay != nil && cfg.Mode == ContentModerationModeObserve && len(content.Images) > 0
+	if prepared {
+		content.Images = s.observeImages(&input, content.Images, hashText)
+		if content.IsEmpty() {
+			return s.reviewUnavailable(input, cfg, input.reviewSkips.first)
+		}
+		// A busy decoder or a partial result must never populate the cache
+		// under the complete request. Reuse the ordinary text key if possible.
+		hashText = reviewHash(content, cfg.Model+":"+input.Protocol)
+		if len(content.Images) == 0 && input.Protocol != ContentModerationProtocolOpenAIImages && s.cleanReviewText(content.Text, hashText, evalDigest) {
+			s.recordSkippedImages(input, cfg)
+			return allow
+		}
+		focused, focusErr := focusReviewText(content.Text)
+		if focusErr != nil {
+			return s.reviewUnavailable(input, cfg, focusErr)
+		}
+		content.Text = focused
+	}
 	nonReusable := !review && (hasMutableExternalModerationImage(content.Images) ||
 		len(content.Images) > maxContentModerationInputImages)
 	useCleanFastPath := s != nil && allowBlock && queueDelay == nil && cfg != nil && !cfg.RecordNonHits && hashText != "" && !nonReusable
@@ -1268,9 +1294,13 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 				if hit := s.reviewCache.load(sfKey, cfg); hit != nil {
 					return hit, nil
 				}
-				normalized, e := prepareReviewMedia(moderationInput)
-				if e != nil {
-					return nil, e
+				normalized := moderationInput
+				if !prepared {
+					var e error
+					normalized, e = prepareReviewMedia(moderationInput)
+					if e != nil {
+						return nil, e
+					}
 				}
 				value, e := s.callModeration(sharedCtx, cfg, normalized, trackPreBlock)
 				if e != nil {
@@ -1319,6 +1349,7 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 					return d
 				}
 				if len(content.Images) == 0 && input.Protocol != ContentModerationProtocolOpenAIImages {
+					s.recordSkippedImages(input, cfg)
 					return allow
 				}
 			}
@@ -1373,9 +1404,13 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 			"action", action,
 			"latency_ms", latency)
 	}
-	if flagged || cfg.RecordNonHits {
-		log := s.buildLog(input, cfg, action, flagged, highestCategory, highestScore, result.CategoryScores, content.ExcerptText(), &latency, queueDelay, "")
-		log.EngineMeta = result.EngineMeta
+	if flagged || cfg.RecordNonHits || input.reviewSkips.count > 0 {
+		excerpt := content.ExcerptText()
+		if !flagged && !cfg.RecordNonHits {
+			excerpt = ""
+		}
+		log := s.buildLog(input, cfg, action, flagged, highestCategory, highestScore, result.CategoryScores, excerpt, &latency, queueDelay, "")
+		log.EngineMeta = input.reviewSkips.annotate(result.EngineMeta)
 		if queueDelay == nil && cfg.Mode == ContentModerationModePreBlock {
 			s.enqueueRecord(input, cfg, log, hashText, flagged, flagged)
 		} else {
@@ -1650,7 +1685,7 @@ func (s *ContentModerationService) worker(id int) {
 				return
 			}
 			// Never send a queued turn to an engine different from the one that extracted it.
-			if task.config != nil && (moderationEngine(task.config.Engine) != cfg.Engine || (cfg.Engine == ContentModerationEngineOpenCodeGo && task.config.Model != cfg.Model)) {
+			if task.config != nil && (moderationEngine(task.config.Engine) != cfg.Engine || (cfg.Engine == ContentModerationEngineOpenCodeGo && (task.config.Model != cfg.Model || task.config.Mode != cfg.Mode))) {
 				return
 			}
 			if runtimeSnapshot.isAccountExcluded(task.input.AccountID) {

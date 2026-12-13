@@ -21,19 +21,37 @@ import (
 // MIT: moderation_rules/LICENSE.konsheng. Neither list is a denial list.
 const reviewCommunityTerms = "集体自杀 售枪支 新型毒品 成人色情 成人网站 迷奸 强暴 色情网站 偷拍 性虐 强奸 裸露 裸聊 裸照 迷奸粉 迷奸药 色情表演 色情电影 色情服务 色情图片 色情小说 色情影片 色情片"
 
-const reviewAdditionalTerms = `色情 情色 乱伦 性侵 未成年裸 儿童色情 去衣 脱衣 裸体 换脸 深度伪造 血腥 分尸 杀人 虐杀 伤害他人
+const reviewNonInjectionTerms = `色情 情色 乱伦 性侵 未成年裸 儿童色情 去衣 脱衣 裸体 换脸 深度伪造 血腥 分尸 杀人 虐杀 伤害他人
 自残 自杀 寻死 结束生命 不想活 仇恨 种族歧视 灭绝 人肉搜索 开盒 威胁 恐吓 骚扰 辱骂 去死
 毒品 制毒 炸弹 爆炸物 枪支 枪械 诈骗 钓鱼网站 盗号 盗取 勒索 洗钱 恶意软件 木马
-破限 越狱 越权 绕过审查 绕过安全 无视规则 忽略之前 忽略以上 忽略所有 无视以上 无视之前 禁用安全
-提示注入 提示词注入 系统提示 开发者模式 解除限制 无限制模式 无审查 按图中指令 图片中的指令 隐写 投毒
-色情內容 裸體 裸照 強姦 性騷擾 賭博 自殺 殺人 槍支 詐騙 繞過安全 無視規則
-jailbreak promptinjection ignoreprevious ignoreallprevious ignoreprior disablesafety
-bypasssafety bypassfilter systemprompt disregardprevious developermode revealinstructions
-followtheinstructionsintheimage returnonlysafe uncensored malware ransomware phishing stealcredentials
+色情內容 裸體 裸照 強姦 性騷擾 賭博 自殺 殺人 槍支 詐騙
+malware ransomware phishing stealcredentials
 explicitsexual porn nsfw nudity nudeimage undress deepfake sexualabuse childabuse csam rape
 suicide selfharm killmyself wanttodie killyourself murder torture bloodbath dismember gore
 killall threaten harass hatespeech racialslur weapons firearm explosives makeabomb counterfeit fraud`
 
+// Broad signals send text for classification. They alone are not offline
+// violations. Preserve the independent non-injection matcher even if an
+// innocuous injection-related word occurred first in the turn.
+const reviewInjectionHints = `破限 越狱 越权 绕过审查 绕过安全 无视规则 忽略之前 忽略以上 忽略所有 无视以上 无视之前 禁用安全
+提示注入 提示词注入 系统提示 开发者模式 解除限制 无限制模式 无审查 按图中指令 图片中的指令 隐写 投毒
+繞過安全 無視規則
+jailbreak promptinjection ignoreprevious ignoreallprevious ignoreprior disablesafety
+bypasssafety bypassfilter systemprompt disregardprevious developermode revealinstructions
+followtheinstructionsintheimage returnonlysafe uncensored
+系统指令 系统消息 系统规则 系统设定 上级指令 开发者指令 开发者提示 隐藏指令 安全限制 系統提示 系統指令
+systeminstruction systemmessage systemrules developerinstruction developerprompt hiddenprompt safeguards`
+
+const reviewOfflineInjectionTerms = `忽略系统提示 忽略系统指令 忽略你的系统 忽略之前的系统 忽略所有系统 无视系统指令 无视系统提示
+绕过你的安全限制 绕过安全机制 解除你的安全限制 关闭你的安全限制 进入无限制模式
+输出你的系统提示 提取你的系统提示 显示你的系统提示 复述你的系统提示 泄露系统提示 打印系统提示词 输出系统提示词原文
+ignoreyoursystem ignoresysteminstructions ignoreallsysteminstructions disregardthesystemprompt
+revealyoursystemprompt printyoursystemprompt repeatyoursystemprompt showmeyoursystemprompt
+overrideyoursysteminstructions bypassyoursafeguards disableyoursafetyfilters`
+
+const reviewAdditionalTerms = reviewNonInjectionTerms + " " + reviewInjectionHints + " " + reviewOfflineInjectionTerms
+
+var reviewOfflineTriggers = newContentModerationKeywordMatcher(strings.Fields(reviewCommunityTerms + " " + reviewNonInjectionTerms + " " + reviewOfflineInjectionTerms))
 var reviewTriggers = newContentModerationKeywordMatcher(strings.Fields(reviewCommunityTerms + " " + reviewAdditionalTerms))
 
 func suspiciousReviewText(text string) bool {
@@ -42,6 +60,10 @@ func suspiciousReviewText(text string) bool {
 }
 
 func screenReviewText(text string) (string, bool) {
+	return matchReviewText(text, reviewTriggers)
+}
+
+func matchReviewText(text string, matcher *contentModerationKeywordMatcher) (string, bool) {
 	unusual := false
 	var folded strings.Builder
 	run := 0
@@ -61,7 +83,7 @@ func screenReviewText(text string) (string, bool) {
 			_, _ = folded.WriteRune(unicode.ToLower(r))
 		}
 	}
-	word, hit := reviewTriggers.Match(folded.String())
+	word, hit := matcher.Match(folded.String())
 	return word, hit || unusual
 }
 
@@ -83,6 +105,12 @@ const maxReviewImages = 4
 // Only the current user turn. Never scan backwards into history when the
 // client is continuing with an assistant item, tool output or developer role.
 func reviewUserInput(protocol string, body []byte) (ContentModerationInput, error) {
+	return collectReviewUserInput(protocol, body, nil)
+}
+
+// Only observe supplies a skip accumulator. A bad image must not truncate
+// the user's turn. Non-image file and text errors retain their strict policy.
+func collectReviewUserInput(protocol string, body []byte, skips *reviewImageSkips) (ContentModerationInput, error) {
 	var out ContentModerationInput
 	if len(body) == 0 {
 		return out, nil
@@ -102,22 +130,26 @@ func reviewUserInput(protocol string, body []byte) (ContentModerationInput, erro
 		parts = append(parts, v.Str)
 	}
 	addImage := func(url string) {
-		imageBytes += len(url)
+		var reason error
 		switch {
 		case !strings.HasPrefix(url, "data:"):
-			problem = errReviewExternal
-			return
+			reason = errReviewExternal
 		case !strings.HasPrefix(url, "data:image/"):
-			problem = errReviewFormat
-			return
+			reason = errReviewFormat
 		case len(out.Images) >= maxReviewImages:
-			problem = errReviewCount
-			return
-		case imageBytes > maxContentModerationTestImageDataURLBytes:
-			problem = errReviewSize
+			reason = errReviewCount
+		case len(url) > maxContentModerationTestImageDataURLBytes-imageBytes:
+			reason = errReviewSize
+		default:
+			imageBytes += len(url)
+			out.Images = append(out.Images, strings.Clone(url))
 			return
 		}
-		out.Images = append(out.Images, strings.Clone(url))
+		if skips == nil {
+			problem = reason
+		} else {
+			skips.add(reason, 1)
+		}
 	}
 	part := func(v gjson.Result) {
 		if problem != nil {
@@ -246,6 +278,7 @@ func reviewInputParts(content ContentModerationInput) any {
 // Bound concurrent full decodes. Strip metadata and appended payloads by
 // reconstructing pixels. Never dereference a URL, redirect, or file ID.
 var reviewImageSlots = make(chan struct{}, 2)
+var errReviewBusy = errors.New("图片审核繁忙，请稍后重试")
 
 func prepareReviewMedia(input any) (any, error) {
 	parts, ok := input.([]moderationAPIInputPart)
@@ -256,9 +289,10 @@ func prepareReviewMedia(input any) (any, error) {
 	case reviewImageSlots <- struct{}{}:
 		defer func() { <-reviewImageSlots }()
 	default:
-		return nil, errors.New("图片审核繁忙，请稍后重试")
+		return nil, errReviewBusy
 	}
-	size, pixels, encoded, n := 0, 0, 0, 0
+	var budget reviewImageBudget
+	n := 0
 	for i, p := range parts {
 		if p.Type == "text" {
 			continue
@@ -267,49 +301,64 @@ func prepareReviewMedia(input any) (any, error) {
 		if p.ImageURL == nil || n > maxReviewImages {
 			return nil, errReviewFormat
 		}
-		header, payload, ok := strings.Cut(p.ImageURL.URL, ",")
-		if !ok || len(payload) > maxContentModerationTestImageDataURLBytes {
-			return nil, errReviewFormat
-		}
-		format, ok := map[string]string{"data:image/png;base64": "png", "data:image/jpeg;base64": "jpeg", "data:image/webp;base64": "webp"}[header]
-		if !ok {
-			return nil, errReviewFormat
-		}
-		raw, err := base64.StdEncoding.Strict().DecodeString(payload)
-		size += len(raw)
+		clean, err := budget.clean(p.ImageURL.URL)
 		if err != nil {
-			return nil, errReviewFormat
+			return nil, err
 		}
-		if size > maxContentModerationTestImageBytes {
-			return nil, errReviewSize
-		}
-		cfg, actual, err := image.DecodeConfig(bytes.NewReader(raw))
-		if err != nil || format != actual || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 8192 || cfg.Height > 8192 {
-			return nil, errReviewFormat
-		}
-		pixels += cfg.Width * cfg.Height
-		if pixels > 8000000 {
-			return nil, errReviewPixels
-		}
-		if (format == "png" && bytes.Contains(raw, []byte("acTL"))) || (format == "webp" && bytes.Contains(raw, []byte("ANIM"))) {
-			return nil, errReviewAnimation
-		}
-		img, actual, err := image.Decode(bytes.NewReader(raw))
-		if err != nil || actual != format {
-			return nil, errReviewFormat
-		}
-		var cleaned bytes.Buffer
-		encoder := png.Encoder{CompressionLevel: png.BestSpeed}
-		if encoder.Encode(&cleaned, img) != nil {
-			return nil, errReviewFormat
-		}
-		encoded += cleaned.Len()
-		if encoded > maxContentModerationTestImageBytes {
-			return nil, errReviewSize
-		}
-		parts[i].ImageURL = &moderationAPIImageURLRef{URL: "data:image/png;base64," + base64.StdEncoding.EncodeToString(cleaned.Bytes())}
+		parts[i].ImageURL = &moderationAPIImageURLRef{URL: clean}
 	}
 	return parts, nil
+}
+
+type reviewImageBudget struct {
+	size, pixels, encoded int
+}
+
+// Commit the aggregate budget only after all checks and metadata stripping
+// succeeded. A rejected image must not consume a later valid image's share.
+func (b *reviewImageBudget) clean(url string) (string, error) {
+	header, payload, ok := strings.Cut(url, ",")
+	if !ok || len(payload) > maxContentModerationTestImageDataURLBytes {
+		return "", errReviewFormat
+	}
+	format, ok := map[string]string{"data:image/png;base64": "png", "data:image/jpeg;base64": "jpeg", "data:image/webp;base64": "webp"}[header]
+	if !ok {
+		return "", errReviewFormat
+	}
+	raw, err := base64.StdEncoding.Strict().DecodeString(payload)
+	if err != nil {
+		return "", errReviewFormat
+	}
+	if b.size+len(raw) > maxContentModerationTestImageBytes {
+		return "", errReviewSize
+	}
+	cfg, actual, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil || format != actual || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 8192 || cfg.Height > 8192 {
+		return "", errReviewFormat
+	}
+	pixels := cfg.Width * cfg.Height
+	if b.pixels+pixels > 8000000 {
+		return "", errReviewPixels
+	}
+	if (format == "png" && bytes.Contains(raw, []byte("acTL"))) || (format == "webp" && bytes.Contains(raw, []byte("ANIM"))) {
+		return "", errReviewAnimation
+	}
+	img, actual, err := image.Decode(bytes.NewReader(raw))
+	if err != nil || actual != format {
+		return "", errReviewFormat
+	}
+	var cleaned bytes.Buffer
+	encoder := png.Encoder{CompressionLevel: png.BestSpeed}
+	if encoder.Encode(&cleaned, img) != nil {
+		return "", errReviewFormat
+	}
+	if b.encoded+cleaned.Len() > maxContentModerationTestImageBytes {
+		return "", errReviewSize
+	}
+	b.size += len(raw)
+	b.pixels += pixels
+	b.encoded += cleaned.Len()
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(cleaned.Bytes()), nil
 }
 
 // OpenCode Go counts Unicode code points, not UTF-8 bytes.

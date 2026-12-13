@@ -16,9 +16,10 @@ func reviewHash(in ContentModerationInput, protocol string) string {
 }
 
 type reviewCacheEntry struct {
-	key     string
-	scores  map[string]float64
-	expires time.Time
+	key           string
+	scores        map[string]float64
+	injectionKind string
+	expires       time.Time
 }
 
 // Fixed memory bound even on unique-input floods. Direct-mapped collisions
@@ -38,7 +39,9 @@ func (c *openCodeReviewCache) load(key string, cfg *ContentModerationConfig) *mo
 	if e.key != key || !time.Now().Before(e.expires) {
 		return nil
 	}
-	return &moderationAPIResult{CategoryScores: maps.Clone(e.scores), EngineMeta: moderationAttemptMeta(cfg, ContentModerationInput{})}
+	meta := moderationAttemptMeta(cfg, ContentModerationInput{})
+	meta.InjectionKind = e.injectionKind
+	return &moderationAPIResult{CategoryScores: maps.Clone(e.scores), EngineMeta: meta}
 }
 func reviewSlot(key string) int {
 	d := sha256.Sum256([]byte(key))
@@ -50,14 +53,18 @@ func (c *openCodeReviewCache) store(key string, result *moderationAPIResult) {
 	if len(c.entries) == 0 {
 		c.entries = make([]reviewCacheEntry, 4096)
 	}
-	c.entries[reviewSlot(key)] = reviewCacheEntry{key, maps.Clone(result.CategoryScores), time.Now().Add(5 * time.Minute)}
+	entry := reviewCacheEntry{key: key, scores: maps.Clone(result.CategoryScores), expires: time.Now().Add(5 * time.Minute)}
+	if result.EngineMeta != nil {
+		entry.injectionKind = result.EngineMeta.InjectionKind
+	}
+	c.entries[reviewSlot(key)] = entry
 }
 
 // A failed review is not evidence of a violation. Never add a strike, ban,
 // or flagged hash. Pre-block stops the unaudited request; observe never does.
 func (s *ContentModerationService) reviewUnavailable(input ContentModerationCheckInput, cfg *ContentModerationConfig, err error) *ContentModerationDecision {
 	log := s.buildLog(input, cfg, ContentModerationActionError, false, "", 0, nil, "", nil, nil, err.Error())
-	log.EngineMeta = moderationAttemptMeta(cfg, ContentModerationInput{})
+	log.EngineMeta = input.reviewSkips.annotate(moderationAttemptMeta(cfg, ContentModerationInput{}))
 	s.enqueueRecord(input, cfg, log, "", false, false)
 	if cfg.Mode == ContentModerationModePreBlock && !input.riskControlLogOnly {
 		status, msg := http.StatusServiceUnavailable, "内容复核服务暂不可用，请稍后重试"
@@ -74,7 +81,7 @@ func (s *ContentModerationService) reviewUnavailable(input ContentModerationChec
 // weak heuristics (e.g. a long opaque string) are not offline violations.
 // Preserve evidence without adding strikes or poisoning the model hash cache.
 func (s *ContentModerationService) reviewKeywordFallback(input ContentModerationCheckInput, cfg *ContentModerationConfig, content ContentModerationInput) *ContentModerationDecision {
-	word, _ := screenReviewText(content.Text)
+	word, _ := matchReviewText(content.Text, reviewOfflineTriggers)
 	if word == "" {
 		return nil
 	}
@@ -86,7 +93,7 @@ func (s *ContentModerationService) reviewKeywordFallback(input ContentModeration
 	scores := map[string]float64{contentModerationKeywordCategory: 1}
 	log := s.buildLog(input, cfg, action, true, contentModerationKeywordCategory, 1, scores, content.ExcerptText(), nil, nil, "")
 	log.MatchedKeyword = word
-	log.EngineMeta = &ContentModerationEngineMeta{Engine: cfg.Engine, RulesVersion: openCodeReviewVersion + "-local"}
+	log.EngineMeta = input.reviewSkips.annotate(&ContentModerationEngineMeta{Engine: cfg.Engine, RulesVersion: openCodeReviewVersion + "-local"})
 	s.enqueueRecord(input, cfg, log, "", false, false)
 	d := &ContentModerationDecision{Allowed: !block, Blocked: block, Flagged: true, Action: action, HighestCategory: contentModerationKeywordCategory, HighestScore: 1, CategoryScores: scores}
 	if block {

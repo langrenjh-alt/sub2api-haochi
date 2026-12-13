@@ -7,6 +7,8 @@ export interface ModerationEngineMeta {
   model: string
   rules_version: string
   skipped_images: number
+  image_skip_reason?: string
+  injection_kind?: 'jailbreak' | 'prompt_extraction' | 'system_override'
 }
 export type KeywordBlockingMode = 'keyword_only' | 'keyword_and_api' | 'api_only'
 export type ContentModerationModelFilterType = 'all' | 'include' | 'exclude'

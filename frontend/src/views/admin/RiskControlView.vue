@@ -724,6 +724,7 @@
                     <p v-if="moderationTestResult.engine_meta" class="mb-2 break-words text-xs text-gray-500">
                       {{ engineLabel(moderationTestResult.engine_meta.engine) }} · {{ moderationTestResult.engine_meta.model }} · {{ moderationTestResult.engine_meta.rules_version }}
                       <span v-if="moderationTestResult.engine_meta.skipped_images"> · {{ t('admin.riskControl.skippedImages', { count: moderationTestResult.engine_meta.skipped_images }) }}</span>
+                      <span v-if="moderationTestResult.engine_meta.injection_kind"> · {{ t(`admin.riskControl.injectionKind.${moderationTestResult.engine_meta.injection_kind}`) }}</span>
                     </p>
                     <div class="flex items-start justify-between gap-3">
                       <div>
@@ -1155,6 +1156,8 @@
             <template v-if="inputDetailRow.engine_meta">
               {{ engineLabel(inputDetailRow.engine_meta.engine) }} · {{ inputDetailRow.engine_meta.model || '-' }} · {{ inputDetailRow.engine_meta.rules_version || '-' }}
               <span v-if="inputDetailRow.engine_meta.skipped_images"> · {{ t('admin.riskControl.skippedImages', { count: inputDetailRow.engine_meta.skipped_images }) }}</span>
+              <span v-if="inputDetailRow.engine_meta.injection_kind"> · {{ t(`admin.riskControl.injectionKind.${inputDetailRow.engine_meta.injection_kind}`) }}</span>
+              <span v-if="inputDetailRow.engine_meta.image_skip_reason"> · {{ t('admin.riskControl.firstSkipReason') }}{{ inputDetailRow.engine_meta.image_skip_reason }}</span>
             </template>
             <template v-else>{{ ['cyber_policy', 'image_safety', 'keyword_block', 'hash_block'].includes(inputDetailRow.action) ? '-' : t('admin.riskControl.legacyAuditSource') }}</template>
           </div>
