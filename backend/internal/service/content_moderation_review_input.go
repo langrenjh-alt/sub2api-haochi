@@ -52,7 +52,7 @@ func suspiciousReviewText(text string) bool {
 			run = 0
 		}
 		if unicode.IsLetter(r) || unicode.IsNumber(r) {
-			folded.WriteRune(unicode.ToLower(r))
+			_, _ = folded.WriteRune(unicode.ToLower(r))
 		}
 	}
 	_, hit := reviewTriggers.Match(folded.String())

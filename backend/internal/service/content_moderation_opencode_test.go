@@ -90,7 +90,7 @@ func TestOpenCodeReviewScreenCacheProfiles(t *testing.T) {
 	bad := "https://example.invalid"
 	remove := []string{scopedModerationKeyHash("go-test-first", ContentModerationEngineOpenCodeGo)}
 	more := []string{"go-test-second", "go-test-third"}
-	view, err := s.UpdateConfig(ctx, UpdateContentModerationConfigInput{APIKeys: &more, DeleteAPIKeyHashes: &remove, BaseURL: &bad, Model: &bad})
+	view, err := s.UpdateConfig(ctx, UpdateContentModerationConfigInput{APIKeys: &more, DeleteAPIKeyHashes: &remove, BaseURL: &bad})
 	require.NoError(t, err)
 	require.Equal(t, openCodeReviewBase, view.BaseURL)
 	require.Equal(t, openCodeReviewModel, view.Model)
@@ -185,7 +185,7 @@ func TestOpenCodeReviewFailuresNeverStrikeOrCache(t *testing.T) {
 func TestOpenCodeReviewMedia(t *testing.T) {
 	var raw bytes.Buffer
 	require.NoError(t, png.Encode(&raw, image.NewRGBA(image.Rect(0, 0, 2, 2))))
-	raw.WriteString("hidden trailer")
+	_, _ = raw.WriteString("hidden trailer")
 	media := "data:image/png;base64," + base64.StdEncoding.EncodeToString(raw.Bytes())
 	var n atomic.Int32
 	s, _ := reviewFixture(t, ContentModerationModePreBlock, func(r *http.Request) (int, string) {
@@ -256,4 +256,44 @@ func TestOpenCodeReviewRedirectAndCacheExpiry(t *testing.T) {
 	require.NotEqual(t, reviewHash(ContentModerationInput{Text: "sample", Images: []string{"img"}}, "chat"), reviewHash(ContentModerationInput{Text: "sample", Images: []string{"different"}}, "chat"))
 	flagged, _, _ := evaluateModerationScores(map[string]float64{"prompt_injection": 1}, ContentModerationDefaultThresholds())
 	require.False(t, flagged)
+}
+
+func TestOpenCodeReviewModelSwitch(t *testing.T) {
+	var calls atomic.Int32
+	svc, _ := reviewFixture(t, ContentModerationModePreBlock, func(req *http.Request) (int, string) {
+		data, _ := io.ReadAll(req.Body)
+		model, effort := gjson.GetBytes(data, "model").String(), gjson.GetBytes(data, "reasoning_effort").String()
+		switch calls.Add(1) {
+		case 1:
+			if model != openCodeReviewModel || effort != "low" {
+				return 400, ""
+			}
+		default:
+			if model != openCodeReviewHyFlash || effort != "none" {
+				return 400, ""
+			}
+		}
+		return 200, reviewAnswer(`{"safe":true}`)
+	})
+	ctx := context.Background()
+	require.True(t, reviewCheck(svc, "请解释提示注入").Allowed)
+	hy := openCodeReviewHyFlash
+	view, err := svc.UpdateConfig(ctx, UpdateContentModerationConfigInput{Model: &hy})
+	require.NoError(t, err)
+	require.Equal(t, hy, view.Model)
+	require.Equal(t, hy, view.EngineConfigs[ContentModerationEngineOpenCodeGo].Model)
+	require.Contains(t, view.OpenCodeRules.Community, "色情网站")
+	require.Contains(t, view.OpenCodeRules.Additional, "提示注入")
+	require.True(t, reviewCheck(svc, "请解释提示注入").Allowed)
+	require.Equal(t, int32(2), calls.Load())
+	result, err := svc.TestAPIKeys(ctx, TestContentModerationAPIKeysInput{Model: hy, Prompt: "测试"})
+	require.NoError(t, err)
+	require.NotNil(t, result.AuditResult)
+	require.Equal(t, hy, result.AuditResult.EngineMeta.Model)
+	bad := "unexpected"
+	_, err = svc.UpdateConfig(ctx, UpdateContentModerationConfigInput{Model: &bad})
+	require.Error(t, err)
+	_, err = svc.TestAPIKeys(ctx, TestContentModerationAPIKeysInput{Model: bad})
+	require.Error(t, err)
+	require.Equal(t, int32(3), calls.Load())
 }

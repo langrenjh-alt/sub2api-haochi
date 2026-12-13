@@ -31,6 +31,7 @@ export interface SearchContentModerationAccountsParams {
 }
 
 export interface ContentModerationConfig {
+  opencode_go_rules?: { version: string; community: string[]; additional: string[] }
   engine?: ModerationEngine
   engine_configs?: Partial<Record<ModerationEngine, ContentModerationConfig>>
   enabled: boolean

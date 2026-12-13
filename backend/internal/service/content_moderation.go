@@ -178,7 +178,14 @@ type ContentModerationConfig struct {
 	CyberPolicyExcludeFromBanCount bool `json:"cyber_policy_exclude_from_ban_count"`
 }
 
+type ReviewScreenRules struct {
+	Version    string   `json:"version"`
+	Community  []string `json:"community"`
+	Additional []string `json:"additional"`
+}
+
 type ContentModerationConfigView struct {
+	OpenCodeRules                  *ReviewScreenRules                      `json:"opencode_go_rules,omitempty"`
 	Engine                         string                                  `json:"engine"`
 	EngineConfigs                  map[string]*ContentModerationConfigView `json:"engine_configs,omitempty"`
 	Enabled                        bool                                    `json:"enabled"`
@@ -852,6 +859,13 @@ func (s *ContentModerationService) TestAPIKeys(ctx context.Context, input TestCo
 			cfg.ProxyID = nil
 		}
 	}
+	if engine == ContentModerationEngineOpenCodeGo {
+		model, _, e := reviewModelOptions(cfg.Model)
+		if e != nil {
+			return nil, e
+		}
+		cfg.Model, cfg.BaseURL = model, openCodeReviewBase
+	}
 	cfg.normalize()
 	testInput, imageCount, err := buildModerationTestInput(input.Prompt, input.Images)
 	if err != nil {
@@ -1072,7 +1086,7 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 	}
 	var hashText string
 	if review {
-		hashText = reviewHash(content, input.Protocol)
+		hashText = reviewHash(content, cfg.Model+":"+input.Protocol)
 	} else {
 		content.Normalize()
 		hashText = content.Hash()
@@ -1599,7 +1613,7 @@ func (s *ContentModerationService) worker(id int) {
 				return
 			}
 			// Never send a queued turn to an engine different from the one that extracted it.
-			if task.config != nil && moderationEngine(task.config.Engine) != cfg.Engine {
+			if task.config != nil && (moderationEngine(task.config.Engine) != cfg.Engine || (cfg.Engine == ContentModerationEngineOpenCodeGo && task.config.Model != cfg.Model)) {
 				return
 			}
 			if runtimeSnapshot.isAccountExcluded(task.input.AccountID) {

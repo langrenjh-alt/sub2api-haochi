@@ -21,9 +21,22 @@ const (
 	openCodeInjectionThreshold = 0.90
 	openCodeReviewBase         = "https://opencode.ai/inference/go/openai/v1"
 	openCodeReviewModel        = "deepseek-v4.1-flash"
+	openCodeReviewHyFlash      = "hy4-flash"
 	openCodeReviewVersion      = "go-screen-1"
 	openCodeReviewUsageURL     = "https://opencode.ai/inference/go/v1/usage"
 )
+
+// The models share the chat endpoint and image formats but not reasoning levels.
+func reviewModelOptions(model string) (string, string, error) {
+	switch strings.TrimSpace(model) {
+	case "", openCodeReviewModel:
+		return openCodeReviewModel, "low", nil
+	case openCodeReviewHyFlash:
+		return openCodeReviewHyFlash, "none", nil
+	default:
+		return "", "", infraerrors.BadRequest("INVALID_GO_REVIEW_MODEL", "请选择 DeepSeek V4.1 Flash 或 Hy4 Flash")
+	}
+}
 
 // Each model request is an independent, one-turn classification. No tools,
 // conversation history, application prompts, identifiers or third-party URLs.
@@ -109,8 +122,12 @@ func parseReviewUsage(raw []byte) (*OpenCodeGoUsageData, error) {
 }
 
 func (s *ContentModerationService) callOpenCodeReview(ctx context.Context, cfg *ContentModerationConfig, key string, input any, status *int) (*moderationAPIResult, error) {
+	model, effort, err := reviewModelOptions(cfg.Model)
+	if err != nil {
+		return nil, err
+	}
 	body, err := json.Marshal(map[string]any{
-		"model": openCodeReviewModel, "reasoning_effort": "low", "stream": false, "max_tokens": 1024,
+		"model": model, "reasoning_effort": effort, "stream": false, "max_tokens": 1024,
 		"response_format": map[string]string{"type": "json_object"},
 		"messages":        []map[string]any{{"role": "system", "content": openCodeReviewPrompt}, {"role": "user", "content": input}},
 	})

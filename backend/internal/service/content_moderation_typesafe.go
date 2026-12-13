@@ -109,7 +109,7 @@ func moderationAttemptMeta(cfg *ContentModerationConfig, input ContentModeration
 	meta := &ContentModerationEngineMeta{Engine: moderationEngine(cfg.Engine)}
 	if cfg.Engine == ContentModerationEngineOpenCodeGo {
 		meta.RulesVersion = openCodeReviewVersion
-		meta.Model = openCodeReviewModel
+		meta.Model = cfg.Model
 	}
 	if cfg.Engine == ContentModerationEngineTypeSafe {
 		meta.RulesVersion = TypeSafeModerationRulesVersion

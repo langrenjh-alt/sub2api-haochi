@@ -441,7 +441,8 @@
                 <Select data-test="audit-engine-select" :model-value="configForm.engine" :options="engineOptions" :disabled="apiKeyTesting || saving" @update:model-value="switchEngine" />
               </div>
               <div v-if="configForm.engine === 'opencode_go'" class="lg:col-span-2 space-y-1 rounded-lg bg-primary-50 p-3 text-sm text-primary-900 dark:bg-primary-900/20 dark:text-primary-200" role="status">
-                <strong>DeepSeek V4.1 Flash · low · JSON</strong>
+                <strong>{{ configForm.model === 'hy4-flash' ? 'Hy4 Flash · none' : 'DeepSeek V4.1 Flash · low' }} · JSON</strong>
+                <button type="button" class="ml-3 font-medium underline" data-test="go-rules-link" @click="activeSettingsTab = 'keywords'">{{ t('admin.riskControl.goRules') }}</button>
                 <p>{{ t('admin.riskControl.goScreen') }}</p>
                 <p>{{ t('admin.riskControl.goMedia') }}</p>
                 <p>{{ t('admin.riskControl.goShared') }}</p>
@@ -455,7 +456,11 @@
               </div>
               <div>
                 <label class="input-label">{{ t('admin.riskControl.model') }}</label>
-                <input v-model.trim="configForm.model" data-test="audit-model" :readonly="configForm.engine === 'opencode_go'" type="text" class="input" :placeholder="configForm.engine === 'typesafe' ? 'jev-latest' : 'omni-moderation-latest'" />
+                <select v-if="configForm.engine === 'opencode_go'" v-model="configForm.model" data-test="audit-model" class="input" :disabled="apiKeyTesting || saving" @change="moderationTestResult = null">
+                  <option value="deepseek-v4.1-flash">DeepSeek V4.1 Flash · low</option>
+                  <option value="hy4-flash">Hy4 Flash · none</option>
+                </select>
+                <input v-else v-model.trim="configForm.model" data-test="audit-model" type="text" class="input" :placeholder="configForm.engine === 'typesafe' ? 'jev-latest' : 'omni-moderation-latest'" />
               </div>
               <div>
                 <label class="input-label">{{ t('admin.riskControl.timeoutMs') }}</label>
@@ -1030,6 +1035,21 @@
           </div>
 
           <div v-else-if="activeSettingsTab === 'keywords'" class="space-y-5">
+            <section v-if="goRules" class="rounded-lg border border-gray-200 p-4 dark:border-dark-600" data-test="go-rules">
+              <h3 class="font-semibold">{{ t('admin.riskControl.goRules') }} · {{ goRules.version }}</h3>
+              <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">{{ t('admin.riskControl.goRulesHint') }}</p>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.goMedia') }}</p>
+              <input v-model.trim="goRuleFilter" type="search" class="input mt-3" data-test="go-rule-search" :aria-label="t('admin.riskControl.goSearch')" :placeholder="t('admin.riskControl.goSearch')" />
+              <div class="mt-2 max-h-56 space-y-3 overflow-auto">
+                <div v-for="group in filteredGoRules" :key="group.name">
+                  <p class="mb-1 text-xs font-medium text-gray-600 dark:text-gray-300">{{ group.name }} · {{ group.words.length }}/{{ group.total }}</p>
+                  <div class="flex flex-wrap gap-1.5">
+                    <span v-for="word in group.words" :key="word" class="rounded bg-gray-100 px-2 py-1 text-xs dark:bg-dark-700">{{ word }}</span>
+                  </div>
+                </div>
+              </div>
+              <a class="mt-2 inline-block text-xs text-primary-600 hover:underline dark:text-primary-400" href="https://github.com/konsheng/Sensitive-lexicon/tree/68a595fb24d31bd9f882c081b4252443a69ac57b" target="_blank" rel="noopener noreferrer">Konsheng / Sensitive-lexicon · MIT ↗</a>
+            </section>
             <div
               class="flex items-start gap-3 rounded-lg border p-4"
               :class="keywordNotice.toneClass"
@@ -1370,7 +1390,7 @@ function switchEngine(value: string | number | boolean | null) {
 function engineDraftFromConfig(config: ContentModerationConfig | undefined, engine: ModerationEngine): EngineDraft {
   return {
     base_url: engine === 'opencode_go' ? 'https://opencode.ai/inference/go/openai/v1' : config?.base_url || (engine === 'typesafe' ? 'https://api.typesafe.ai' : 'https://api.openai.com'),
-    model: engine === 'opencode_go' ? 'deepseek-v4.1-flash' : config?.model || (engine === 'typesafe' ? 'jev-latest' : 'omni-moderation-latest'),
+    model: engine === 'opencode_go' ? (config?.model === 'hy4-flash' ? 'hy4-flash' : 'deepseek-v4.1-flash') : config?.model || (engine === 'typesafe' ? 'jev-latest' : 'omni-moderation-latest'),
     proxy_id: config?.proxy_id ?? null, api_keys_text: '', api_key_configured: config?.api_key_configured ?? false,
     api_key_masked: config?.api_key_masked ?? '', api_key_count: config?.api_key_count ?? 0,
     api_key_masks: [...(config?.api_key_masks ?? [])], api_key_statuses: [...(config?.api_key_statuses ?? [])],
@@ -1843,7 +1863,23 @@ const runtimeBadgeClass = computed(() => {
   return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300'
 })
 
+const goRules = ref<ContentModerationConfig['opencode_go_rules']>()
+const goRuleFilter = ref('')
+const filteredGoRules = computed(() => {
+  const filter = goRuleFilter.value.normalize('NFKC').toLowerCase()
+  return [
+    { name: t('admin.riskControl.goCommunity'), words: goRules.value?.community ?? [] },
+    { name: t('admin.riskControl.goAdditional'), words: goRules.value?.additional ?? [] },
+  ].map(({ name, words }) => ({
+    name,
+    total: words.length,
+    words: words.filter(word => word.toLowerCase().includes(filter)),
+  }))
+})
+
 function applyConfig(config: ContentModerationConfig) {
+  goRules.value = config.opencode_go_rules
+  goRuleFilter.value = ''
   savedEngine.value = config.engine ?? 'openai'
   configForm.engine = savedEngine.value
   configForm.enabled = config.enabled

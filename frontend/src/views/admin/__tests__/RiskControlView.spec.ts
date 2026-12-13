@@ -292,7 +292,7 @@ describe('admin RiskControlView', () => {
       index, key_hash, configured: true, masked: '****' + index, status: 'ok',
     }))
     const go = { ...baseConfig(), engine: 'opencode_go', api_key_count: 2, api_key_configured: true, api_key_statuses: keys }
-    getConfig.mockResolvedValue({ ...baseConfig(), engine_configs: { opencode_go: go } })
+    getConfig.mockResolvedValue({ ...baseConfig(), engine_configs: { opencode_go: go }, opencode_go_rules: { version: 'v1', community: ['community'], additional: ['jailbreak'] } })
     const meter = { status: 'ok', percent: 20, resets_at: '2026-12-14T01:00:00Z' }
     reviewUsage.mockResolvedValueOnce({ rolling: meter, weekly: { ...meter, percent: 44 }, monthly: { ...meter, percent: 100, status: 'rate-limited' } })
     const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
@@ -300,9 +300,10 @@ describe('admin RiskControlView', () => {
     await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
     wrapper.findComponent('[data-test="audit-engine-select"]').vm.$emit('update:modelValue', 'opencode_go')
     await flushPromises()
-    const model = wrapper.get('[data-test="audit-model"]').element as HTMLInputElement
-    expect(model.value).toBe('deepseek-v4.1-flash')
-    expect(model.readOnly).toBe(true)
+    const model = wrapper.get('[data-test="audit-model"]')
+    expect((model.element as HTMLSelectElement).value).toBe('deepseek-v4.1-flash')
+    await model.setValue('hy4-flash')
+    expect(wrapper.text()).toContain('Hy4 Flash · none')
     expect(reviewUsage).not.toHaveBeenCalled()
     const buttons = wrapper.findAll('[data-test="go-usage"]')
     expect(buttons).toHaveLength(2)
@@ -315,7 +316,16 @@ describe('admin RiskControlView', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('admin.riskControl.goFailure')
     expect(wrapper.findAll('progress')).toHaveLength(0)
+    await wrapper.get('[data-test="go-rules-link"]').trigger('click')
+    const rules = wrapper.get('[data-test="go-rules"]')
+    expect(rules.text()).toContain('community')
+    await rules.get('[data-test="go-rule-search"]').setValue('JAIL')
+    expect(rules.text()).toContain('jailbreak')
+    expect(rules.text()).not.toContain('community')
     expect(updateConfig).not.toHaveBeenCalled()
+    await findButtonByText(wrapper, 'admin.riskControl.saveConfig').trigger('click')
+    await flushPromises()
+    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({ engine: 'opencode_go', model: 'hy4-flash' }))
     wrapper.unmount()
   })
 

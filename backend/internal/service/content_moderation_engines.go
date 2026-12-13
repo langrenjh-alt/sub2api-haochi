@@ -69,23 +69,27 @@ func moderationEngineDefaults(engine string) *ContentModerationEngineConfig {
 
 func (cfg *ContentModerationConfig) engineProfile(engine string) *ContentModerationEngineConfig {
 	var p ContentModerationEngineConfig
-	if engine == ContentModerationEngineTypeSafe {
+	switch engine {
+	case ContentModerationEngineTypeSafe:
 		if cfg.TypeSafe == nil {
 			return moderationEngineDefaults(engine)
 		}
 		p = *cfg.TypeSafe
-	} else if engine == ContentModerationEngineOpenCodeGo {
+	case ContentModerationEngineOpenCodeGo:
 		if cfg.OpenCodeGo == nil {
 			return moderationEngineDefaults(engine)
 		}
 		p = *cfg.OpenCodeGo
-		p.BaseURL, p.Model, p.RetryCount = openCodeReviewBase, openCodeReviewModel, 0
+		p.BaseURL, p.RetryCount = openCodeReviewBase, 0
+		if p.Model == "" {
+			p.Model = openCodeReviewModel
+		}
 		if p.TimeoutMS <= 0 {
 			p.TimeoutMS = 12000
 		}
 		p.Thresholds = mergeContentModerationThresholds(ContentModerationDefaultThresholds(), p.Thresholds)
 		p.Thresholds["prompt_injection"] = openCodeInjectionThreshold
-	} else {
+	default:
 		p = ContentModerationEngineConfig{BaseURL: cfg.BaseURL, Model: cfg.Model, ProxyID: cfg.ProxyID, APIKeys: cfg.apiKeys(), TimeoutMS: cfg.TimeoutMS, RetryCount: cfg.RetryCount, Thresholds: cfg.Thresholds}
 	}
 	p.ProxyID = cloneInt64Ptr(p.ProxyID)
@@ -160,7 +164,11 @@ func (s *ContentModerationService) updateEngineProfile(ctx context.Context, cfg 
 		}
 	}
 	if engine == ContentModerationEngineOpenCodeGo {
-		p.BaseURL, p.Model, p.RetryCount = openCodeReviewBase, openCodeReviewModel, 0
+		model, _, err := reviewModelOptions(p.Model)
+		if err != nil {
+			return err
+		}
+		p.BaseURL, p.Model, p.RetryCount = openCodeReviewBase, model, 0
 	}
 	check := cloneContentModerationConfig(cfg)
 	check.Engine = engine
@@ -169,11 +177,12 @@ func (s *ContentModerationService) updateEngineProfile(ctx context.Context, cfg 
 		return err
 	}
 	p = &ContentModerationEngineConfig{BaseURL: check.BaseURL, Model: check.Model, ProxyID: check.ProxyID, APIKeys: check.APIKeys, TimeoutMS: check.TimeoutMS, RetryCount: check.RetryCount, Thresholds: check.Thresholds}
-	if engine == ContentModerationEngineTypeSafe {
+	switch engine {
+	case ContentModerationEngineTypeSafe:
 		cfg.TypeSafe = p
-	} else if engine == ContentModerationEngineOpenCodeGo {
+	case ContentModerationEngineOpenCodeGo:
 		cfg.OpenCodeGo = p
-	} else {
+	default:
 		cfg.applyEngineProfile(p)
 	}
 	return nil
@@ -186,6 +195,7 @@ func (s *ContentModerationService) engineConfigViewWithContext(ctx context.Conte
 	}
 	view := s.configView(cfg.effectiveEngine(cfg.Engine))
 	view.ExcludedAccounts = excludedAccounts
+	view.OpenCodeRules = &ReviewScreenRules{Version: openCodeReviewVersion, Community: strings.Fields(reviewCommunityTerms), Additional: strings.Fields(reviewAdditionalTerms)}
 	view.EngineConfigs = map[string]*ContentModerationConfigView{}
 	for _, engine := range []string{ContentModerationEngineOpenAI, ContentModerationEngineTypeSafe, ContentModerationEngineOpenCodeGo} {
 		subView := s.configView(cfg.effectiveEngine(engine))
