@@ -130,15 +130,17 @@ func (h *SettingHandler) GetRateLimit429CooldownSettings(c *gin.Context) {
 	}
 
 	response.Success(c, dto.RateLimit429CooldownSettings{
-		Enabled:         settings.Enabled,
-		CooldownSeconds: settings.CooldownSeconds,
+		Enabled:               settings.Enabled,
+		CooldownSeconds:       settings.CooldownSeconds,
+		OpenAIOAuthMaxRetries: settings.OpenAIOAuthMaxRetries,
 	})
 }
 
 // UpdateRateLimit429CooldownSettingsRequest 更新429默认回避配置请求
 type UpdateRateLimit429CooldownSettingsRequest struct {
-	Enabled         bool `json:"enabled"`
-	CooldownSeconds int  `json:"cooldown_seconds"`
+	OpenAIOAuthMaxRetries *int `json:"openai_oauth_max_retries"`
+	Enabled               bool `json:"enabled"`
+	CooldownSeconds       int  `json:"cooldown_seconds"`
 }
 
 // UpdateRateLimit429CooldownSettings 更新429默认回避配置
@@ -150,9 +152,18 @@ func (h *SettingHandler) UpdateRateLimit429CooldownSettings(c *gin.Context) {
 		return
 	}
 
+	current, err := h.settingService.GetRateLimit429CooldownSettings(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	if req.OpenAIOAuthMaxRetries != nil {
+		current.OpenAIOAuthMaxRetries = *req.OpenAIOAuthMaxRetries
+	}
 	settings := &service.RateLimit429CooldownSettings{
-		Enabled:         req.Enabled,
-		CooldownSeconds: req.CooldownSeconds,
+		OpenAIOAuthMaxRetries: current.OpenAIOAuthMaxRetries,
+		Enabled:               req.Enabled,
+		CooldownSeconds:       req.CooldownSeconds,
 	}
 
 	if err := h.settingService.SetRateLimit429CooldownSettings(c.Request.Context(), settings); err != nil {
@@ -167,8 +178,9 @@ func (h *SettingHandler) UpdateRateLimit429CooldownSettings(c *gin.Context) {
 	}
 
 	response.Success(c, dto.RateLimit429CooldownSettings{
-		Enabled:         updatedSettings.Enabled,
-		CooldownSeconds: updatedSettings.CooldownSeconds,
+		Enabled:               updatedSettings.Enabled,
+		CooldownSeconds:       updatedSettings.CooldownSeconds,
+		OpenAIOAuthMaxRetries: updatedSettings.OpenAIOAuthMaxRetries,
 	})
 }
 

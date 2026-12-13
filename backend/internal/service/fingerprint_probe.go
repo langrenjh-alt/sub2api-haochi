@@ -28,7 +28,7 @@ func (r *FingerprintRunner) probe(ctx context.Context, j fingerprintJob) (fp.Ver
 		return unknown("no_reference"), 0
 	}
 	a, err := r.accounts.GetByID(ctx, j.AccountID)
-	if err != nil || a == nil || !a.IsOpenAIOAuth() || !a.IsActive() || a.IsShadow() || a.IsOpenAIPersonalAccessToken() || a.IsOpenAIAgentIdentity() {
+	if err != nil || a == nil || !a.IsOpenAIOAuth() || !a.CanFingerprintMonitor() || a.IsShadow() || a.IsOpenAIPersonalAccessToken() || a.IsOpenAIAgentIdentity() {
 		return unknown("ineligible"), 0
 	}
 	if a.ProxyID != nil && a.Proxy == nil {
@@ -45,6 +45,10 @@ func (r *FingerprintRunner) probe(ctx context.Context, j fingerprintJob) (fp.Ver
 	samples := make([]lmfpd.Output, 0, 3)
 	// The job lease bounds this account to one monitor lane independently of all business slots.
 	for _, c := range challenges {
+		owned, err := r.store.Owns(ctx, j)
+		if err != nil || !owned {
+			return unknown("cancelled"), 0
+		}
 		reply, reason, delay := r.sendChallenge(ctx, a, token, j.Model, c.Prompt)
 		if reason != "" {
 			return unknown(reason), delay
@@ -79,7 +83,7 @@ func (r *FingerprintRunner) sendChallenge(ctx context.Context, a *Account, token
 	req.Header.Set("User-Agent", canonical.userAgent)
 	setOpenAIChatGPTAccountHeaders(req.Header, a)
 	enforceCodexIdentityHeadersWithUA(req.Header, a.GetOpenAIUserAgent())
-	a.ApplyHeaderOverrides(req.Header)
+	a.ApplyHeaderOverrides(ctx, req.Header)
 	proxyURL := ""
 	if a.Proxy != nil {
 		proxyURL = a.Proxy.URL()

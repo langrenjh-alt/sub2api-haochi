@@ -124,6 +124,20 @@ func (_u *GroupUpdate) AddRateMultiplier(v float64) *GroupUpdate {
 	return _u
 }
 
+// SetRateLimitMonitor sets the "rate_limit_monitor" field.
+func (_u *GroupUpdate) SetRateLimitMonitor(v domain.RateLimitMonitor) *GroupUpdate {
+	_u.mutation.SetRateLimitMonitor(v)
+	return _u
+}
+
+// SetNillableRateLimitMonitor sets the "rate_limit_monitor" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableRateLimitMonitor(v *domain.RateLimitMonitor) *GroupUpdate {
+	if v != nil {
+		_u.SetRateLimitMonitor(*v)
+	}
+	return _u
+}
+
 // SetFingerprintMonitor sets the "fingerprint_monitor" field.
 func (_u *GroupUpdate) SetFingerprintMonitor(v domain.FingerprintMonitor) *GroupUpdate {
 	_u.mutation.SetFingerprintMonitor(v)
@@ -212,6 +226,20 @@ func (_u *GroupUpdate) SetNillablePeakRateMultiplier(v *float64) *GroupUpdate {
 // AddPeakRateMultiplier adds value to the "peak_rate_multiplier" field.
 func (_u *GroupUpdate) AddPeakRateMultiplier(v float64) *GroupUpdate {
 	_u.mutation.AddPeakRateMultiplier(v)
+	return _u
+}
+
+// SetSiwcEnabled sets the "siwc_enabled" field.
+func (_u *GroupUpdate) SetSiwcEnabled(v bool) *GroupUpdate {
+	_u.mutation.SetSiwcEnabled(v)
+	return _u
+}
+
+// SetNillableSiwcEnabled sets the "siwc_enabled" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableSiwcEnabled(v *bool) *GroupUpdate {
+	if v != nil {
+		_u.SetSiwcEnabled(*v)
+	}
 	return _u
 }
 
@@ -1051,6 +1079,20 @@ func (_u *GroupUpdate) SetNillableForceOpenaiFast(v *bool) *GroupUpdate {
 	return _u
 }
 
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (_u *GroupUpdate) SetForceOpenaiUltrafast(v bool) *GroupUpdate {
+	_u.mutation.SetForceOpenaiUltrafast(v)
+	return _u
+}
+
+// SetNillableForceOpenaiUltrafast sets the "force_openai_ultrafast" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableForceOpenaiUltrafast(v *bool) *GroupUpdate {
+	if v != nil {
+		_u.SetForceOpenaiUltrafast(*v)
+	}
+	return _u
+}
+
 // SetFreeOpenaiFast sets the "free_openai_fast" field.
 func (_u *GroupUpdate) SetFreeOpenaiFast(v bool) *GroupUpdate {
 	_u.mutation.SetFreeOpenaiFast(v)
@@ -1678,6 +1720,9 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedRateMultiplier(); ok {
 		_spec.AddField(group.FieldRateMultiplier, field.TypeFloat64, value)
 	}
+	if value, ok := _u.mutation.RateLimitMonitor(); ok {
+		_spec.SetField(group.FieldRateLimitMonitor, field.TypeJSON, value)
+	}
 	if value, ok := _u.mutation.FingerprintMonitor(); ok {
 		_spec.SetField(group.FieldFingerprintMonitor, field.TypeJSON, value)
 	}
@@ -1698,6 +1743,9 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedPeakRateMultiplier(); ok {
 		_spec.AddField(group.FieldPeakRateMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.SiwcEnabled(); ok {
+		_spec.SetField(group.FieldSiwcEnabled, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.IsExclusive(); ok {
 		_spec.SetField(group.FieldIsExclusive, field.TypeBool, value)
@@ -1960,6 +2008,9 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.ForceOpenaiFast(); ok {
 		_spec.SetField(group.FieldForceOpenaiFast, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ForceOpenaiUltrafast(); ok {
+		_spec.SetField(group.FieldForceOpenaiUltrafast, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.FreeOpenaiFast(); ok {
 		_spec.SetField(group.FieldFreeOpenaiFast, field.TypeBool, value)
@@ -2427,6 +2478,20 @@ func (_u *GroupUpdateOne) AddRateMultiplier(v float64) *GroupUpdateOne {
 	return _u
 }
 
+// SetRateLimitMonitor sets the "rate_limit_monitor" field.
+func (_u *GroupUpdateOne) SetRateLimitMonitor(v domain.RateLimitMonitor) *GroupUpdateOne {
+	_u.mutation.SetRateLimitMonitor(v)
+	return _u
+}
+
+// SetNillableRateLimitMonitor sets the "rate_limit_monitor" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableRateLimitMonitor(v *domain.RateLimitMonitor) *GroupUpdateOne {
+	if v != nil {
+		_u.SetRateLimitMonitor(*v)
+	}
+	return _u
+}
+
 // SetFingerprintMonitor sets the "fingerprint_monitor" field.
 func (_u *GroupUpdateOne) SetFingerprintMonitor(v domain.FingerprintMonitor) *GroupUpdateOne {
 	_u.mutation.SetFingerprintMonitor(v)
@@ -2515,6 +2580,20 @@ func (_u *GroupUpdateOne) SetNillablePeakRateMultiplier(v *float64) *GroupUpdate
 // AddPeakRateMultiplier adds value to the "peak_rate_multiplier" field.
 func (_u *GroupUpdateOne) AddPeakRateMultiplier(v float64) *GroupUpdateOne {
 	_u.mutation.AddPeakRateMultiplier(v)
+	return _u
+}
+
+// SetSiwcEnabled sets the "siwc_enabled" field.
+func (_u *GroupUpdateOne) SetSiwcEnabled(v bool) *GroupUpdateOne {
+	_u.mutation.SetSiwcEnabled(v)
+	return _u
+}
+
+// SetNillableSiwcEnabled sets the "siwc_enabled" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableSiwcEnabled(v *bool) *GroupUpdateOne {
+	if v != nil {
+		_u.SetSiwcEnabled(*v)
+	}
 	return _u
 }
 
@@ -3354,6 +3433,20 @@ func (_u *GroupUpdateOne) SetNillableForceOpenaiFast(v *bool) *GroupUpdateOne {
 	return _u
 }
 
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (_u *GroupUpdateOne) SetForceOpenaiUltrafast(v bool) *GroupUpdateOne {
+	_u.mutation.SetForceOpenaiUltrafast(v)
+	return _u
+}
+
+// SetNillableForceOpenaiUltrafast sets the "force_openai_ultrafast" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableForceOpenaiUltrafast(v *bool) *GroupUpdateOne {
+	if v != nil {
+		_u.SetForceOpenaiUltrafast(*v)
+	}
+	return _u
+}
+
 // SetFreeOpenaiFast sets the "free_openai_fast" field.
 func (_u *GroupUpdateOne) SetFreeOpenaiFast(v bool) *GroupUpdateOne {
 	_u.mutation.SetFreeOpenaiFast(v)
@@ -4011,6 +4104,9 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	if value, ok := _u.mutation.AddedRateMultiplier(); ok {
 		_spec.AddField(group.FieldRateMultiplier, field.TypeFloat64, value)
 	}
+	if value, ok := _u.mutation.RateLimitMonitor(); ok {
+		_spec.SetField(group.FieldRateLimitMonitor, field.TypeJSON, value)
+	}
 	if value, ok := _u.mutation.FingerprintMonitor(); ok {
 		_spec.SetField(group.FieldFingerprintMonitor, field.TypeJSON, value)
 	}
@@ -4031,6 +4127,9 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.AddedPeakRateMultiplier(); ok {
 		_spec.AddField(group.FieldPeakRateMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.SiwcEnabled(); ok {
+		_spec.SetField(group.FieldSiwcEnabled, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.IsExclusive(); ok {
 		_spec.SetField(group.FieldIsExclusive, field.TypeBool, value)
@@ -4293,6 +4392,9 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.ForceOpenaiFast(); ok {
 		_spec.SetField(group.FieldForceOpenaiFast, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ForceOpenaiUltrafast(); ok {
+		_spec.SetField(group.FieldForceOpenaiUltrafast, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.FreeOpenaiFast(); ok {
 		_spec.SetField(group.FieldFreeOpenaiFast, field.TypeBool, value)

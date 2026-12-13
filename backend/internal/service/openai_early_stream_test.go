@@ -61,12 +61,14 @@ func TestEarlyStreamErrors(t *testing.T) {
 				c.Request = httptest.NewRequest("POST", "/v1/responses", nil)
 				_, _, err := callEarlyHandler(kind, c, &http.Response{StatusCode: 200, Header: http.Header{}, Body: r}, time.Now(), 100)
 				require.Error(t, err)
-				if delay < 120*time.Millisecond {
-					require.True(t, rec.first.IsZero(), rec.Body.String())
-				} else {
-					require.Contains(t, rec.Body.String(), "response.failed")
-					require.NotContains(t, rec.Body.String(), "REAL_BODY")
-				}
+				// These handlers run without StartOpenAIActiveStream. A failed
+				// response before any real content remains eligible for failover,
+				// even after the configured timer. The explicit writer's error
+				// contract is tested by TestActiveStreamErrorsAndCancellation.
+				var failover *UpstreamFailoverError
+				require.ErrorAs(t, err, &failover)
+				require.True(t, rec.first.IsZero(), rec.Body.String())
+				require.Empty(t, rec.Body.String())
 			})
 		}
 	}
@@ -186,10 +188,15 @@ func TestEarlyStreamProtocols(t *testing.T) {
 				elapsed := rec.first.Sub(start).Milliseconds()
 				if test == "fast_body" {
 					require.Less(t, elapsed, int64(110))
-				} else if (test == "large_guard" && kind == "chat") || (test == "off" && (kind == "responses" || kind == "passthrough")) {
+				} else if kind == "responses" || kind == "passthrough" || test == "large_guard" {
+					// Direct Responses and guarded bodies wait for real output.
 					require.GreaterOrEqual(t, elapsed, int64(320))
-				} else if test != "off" {
+				} else if kind == "chat" && test != "off" {
 					require.InDelta(t, 120, elapsed, 65)
+				} else {
+					// The bridge forwards the role immediately, as does raw chat
+					// with its timer disabled.
+					require.Less(t, elapsed, int64(110))
 				}
 				if test == "visible" && (kind == "responses" || kind == "passthrough") {
 					require.GreaterOrEqual(t, *ttft, 320)
@@ -231,7 +238,14 @@ func TestEarlyStreamTwoHop(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, <-upErr)
 			require.NotNil(t, ttft)
-			require.InDelta(t, 120, *ttft, 80)
+			switch kind {
+			case "responses", "passthrough":
+				require.GreaterOrEqual(t, *ttft, 320)
+			case "bridge":
+				require.Less(t, *ttft, 110)
+			case "chat":
+				require.InDelta(t, 120, *ttft, 80)
+			}
 			require.Equal(t, 3, usage)
 			require.Contains(t, rec.Body.String(), "REAL_BODY")
 			t.Logf("two_hop=%s downstream_ttft_ms=%d body_at_ms=350 usage=7/3", kind, *ttft)

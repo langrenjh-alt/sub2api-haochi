@@ -369,6 +369,7 @@ func sanitizeGroupOpenAIFast(group *Group) {
 	if group == nil || !groupSupportsOpenAIFast(group.Platform) {
 		if group != nil {
 			group.ForceOpenAIFast = false
+			group.ForceOpenAIUltrafast = false
 			group.FreeOpenAIFast = false
 		}
 	}
@@ -495,6 +496,13 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		return nil, infraerrors.BadRequest("INVALID_PEAK_RATE_CONFIG", err.Error())
 	}
 
+	rateMonitor := domain.DefaultRateLimitMonitor()
+	if input.RateLimitMonitor != nil {
+		rateMonitor, err = input.RateLimitMonitor.Validate()
+		if err != nil {
+			return nil, infraerrors.BadRequest("INVALID_RATE_LIMIT_MONITOR", err.Error())
+		}
+	}
 	rotation := domain.DefaultGroupIPRotation()
 	if input.IPRotation != nil {
 		rotation, err = input.IPRotation.Validate()
@@ -626,6 +634,7 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		PeakRateMultiplier:           peakRateMultiplier,
 
 		FingerprintMonitor:                 monitor,
+		RateLimitMonitor:                   rateMonitor,
 		IPRotation:                         rotation,
 		RefundConcurrencyEnabled:           input.RefundConcurrencyEnabled,
 		RefundConcurrencyNewRequestPercent: refundPercent,
@@ -654,9 +663,11 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		AllowMessagesDispatch:           input.AllowMessagesDispatch,
 		AllowLive:                       input.AllowLive,
 		ForceOpenAIFast:                 input.ForceOpenAIFast,
+		ForceOpenAIUltrafast:            input.ForceOpenAIUltrafast,
 		FreeOpenAIFast:                  input.FreeOpenAIFast,
 		RequireOAuthOnly:                input.RequireOAuthOnly,
 		RequirePrivacySet:               input.RequirePrivacySet,
+		SIWCEnabled:                     input.SIWCEnabled,
 		DefaultMappedModel:              input.DefaultMappedModel,
 		MessagesDispatchModelConfig:     normalizeOpenAIMessagesDispatchModelConfig(input.MessagesDispatchModelConfig),
 		ModelAllowlist:                  modelAllowlist,
@@ -937,6 +948,13 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if err := ValidatePeakRateConfig(group.SubscriptionType, group.PeakRateEnabled, group.PeakStart, group.PeakEnd, group.PeakRateMultiplier); err != nil {
 		return nil, infraerrors.BadRequest("INVALID_PEAK_RATE_CONFIG", err.Error())
 	}
+	if input.RateLimitMonitor != nil {
+		monitor, err := input.RateLimitMonitor.Validate()
+		if err != nil {
+			return nil, infraerrors.BadRequest("INVALID_RATE_LIMIT_MONITOR", err.Error())
+		}
+		group.RateLimitMonitor = monitor
+	}
 	if input.IPRotation != nil {
 		rotation, err := input.IPRotation.Validate()
 		if err != nil {
@@ -1072,6 +1090,9 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if input.ForceOpenAIFast != nil {
 		group.ForceOpenAIFast = *input.ForceOpenAIFast
 	}
+	if input.ForceOpenAIUltrafast != nil {
+		group.ForceOpenAIUltrafast = *input.ForceOpenAIUltrafast
+	}
 	if input.FreeOpenAIFast != nil {
 		group.FreeOpenAIFast = *input.FreeOpenAIFast
 	}
@@ -1080,6 +1101,9 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	}
 	if input.RequirePrivacySet != nil {
 		group.RequirePrivacySet = *input.RequirePrivacySet
+	}
+	if input.SIWCEnabled != nil {
+		group.SIWCEnabled = *input.SIWCEnabled
 	}
 	if input.DefaultMappedModel != nil {
 		group.DefaultMappedModel = *input.DefaultMappedModel

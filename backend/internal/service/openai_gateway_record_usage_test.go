@@ -476,6 +476,8 @@ func TestOpenAIGatewayServiceRecordUsage_PeakRateAffectsTokenModeImageOutputToke
 		},
 		User:    &User{ID: 2004},
 		Account: &Account{ID: 3004},
+		// The peak window excludes 23:59, so do not depend on the wall clock.
+		PricingAt: time.Date(2026, time.January, 15, 12, 0, 0, 0, time.UTC),
 	})
 
 	require.NoError(t, err)
@@ -3268,6 +3270,20 @@ func TestGroupBillsOpenAIFastAtStandardRequiresOpenAIAccount(t *testing.T) {
 		&Account{Platform: PlatformGrok, Type: AccountTypeAPIKey},
 		"priority",
 	))
+}
+
+// The East release discounts the customer charge for Ultrafast too, but
+// only for groups with FreeOpenAIFast. Forcing the tier alone is not a discount.
+func TestGroupBillsOpenAIFastAtStandardUltrafast(t *testing.T) {
+	account := &Account{Platform: PlatformOpenAI, Type: AccountTypeOAuth}
+	for _, forced := range []bool{false, true} {
+		group := &Group{Platform: PlatformOpenAI, ForceOpenAIUltrafast: forced}
+		key := &APIKey{Group: group}
+		require.False(t, groupBillsOpenAIFastAtStandard(key, account, OpenAIFastTierUltrafast))
+		group.FreeOpenAIFast = true
+		require.True(t, groupBillsOpenAIFastAtStandard(key, account, OpenAIFastTierUltrafast))
+		require.False(t, groupBillsOpenAIFastAtStandard(key, account, "flex"))
+	}
 }
 
 func TestOpenAIGatewayServiceRecordUsage_ServiceTierNeverRaisedByUpstreamResponse(t *testing.T) {

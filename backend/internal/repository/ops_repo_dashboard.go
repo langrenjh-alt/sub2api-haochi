@@ -70,7 +70,7 @@ SELECT
  AVG(output_tps),
  COUNT(*)
 FROM (
- SELECT ul.output_tokens * 1000.0 / NULLIF(ul.duration_ms, 0) AS output_tps
+ SELECT ul.output_tokens * 1000.0 / NULLIF((CASE WHEN ul.usage_settlement->>'status' = 'pending' THEN NULL WHEN ul.usage_settlement->>'status' = 'aggregate' THEN (ul.usage_settlement->>'duration_ms')::numeric ELSE ul.duration_ms END), 0) AS output_tps
  FROM usage_logs ul
  ` + join + `
  ` + where + `

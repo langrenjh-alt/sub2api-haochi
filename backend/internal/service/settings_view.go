@@ -580,6 +580,8 @@ type OverloadCooldownSettings struct {
 
 // RateLimit429CooldownSettings 429默认回避配置
 type RateLimit429CooldownSettings struct {
+	OpenAIOAuthMaxRetries int `json:"openai_oauth_max_retries"`
+
 	// Enabled 是否在无法解析上游重置时间时应用默认429回避
 	Enabled bool `json:"enabled"`
 	// CooldownSeconds 默认回避时长（秒）
@@ -624,8 +626,9 @@ func DefaultOverloadCooldownSettings() *OverloadCooldownSettings {
 // DefaultRateLimit429CooldownSettings 返回默认的429回避配置（启用，5秒）
 func DefaultRateLimit429CooldownSettings() *RateLimit429CooldownSettings {
 	return &RateLimit429CooldownSettings{
-		Enabled:         true,
-		CooldownSeconds: 5,
+		OpenAIOAuthMaxRetries: 10,
+		Enabled:               true,
+		CooldownSeconds:       5,
 	}
 }
 

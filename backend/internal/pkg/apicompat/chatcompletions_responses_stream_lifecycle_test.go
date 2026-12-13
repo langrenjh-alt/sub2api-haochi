@@ -278,7 +278,11 @@ func TestStream_ValidToolCallAtOutputLimitKeepsIncompleteResponse(t *testing.T) 
 			sawArgsDone = true
 			require.Equal(t, `{}`, event.Arguments)
 		case "response.completed":
+			t.Fatal("output limit must not emit a completed event")
+		case "response.incomplete":
 			require.NotNil(t, event.Response)
+			require.NotNil(t, event.Response.IncompleteDetails)
+			require.Equal(t, "max_output_tokens", event.Response.IncompleteDetails.Reason)
 			sawIncomplete = event.Response.Status == "incomplete"
 		}
 	}

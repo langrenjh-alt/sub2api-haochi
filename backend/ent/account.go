@@ -59,6 +59,16 @@ type Account struct {
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 	// Auto pause scheduling when account expires.
 	AutoPauseOnExpired bool `json:"auto_pause_on_expired,omitempty"`
+	// RateLimitMonitorPermanent holds the value of the "rate_limit_monitor_permanent" field.
+	RateLimitMonitorPermanent bool `json:"rate_limit_monitor_permanent,omitempty"`
+	// RateLimitMonitorUntil holds the value of the "rate_limit_monitor_until" field.
+	RateLimitMonitorUntil *time.Time `json:"rate_limit_monitor_until,omitempty"`
+	// Human scheduling intent; independent of automatic holds
+	ManualSchedulable bool `json:"manual_schedulable,omitempty"`
+	// FingerprintManualEpoch holds the value of the "fingerprint_manual_epoch" field.
+	FingerprintManualEpoch int64 `json:"fingerprint_manual_epoch,omitempty"`
+	// SQL-owned pre-429 scheduling switch for restoration
+	RateLimitMonitorSavedSchedulable *bool `json:"rate_limit_monitor_saved_schedulable,omitempty"`
 	// Independent group/model fingerprint scheduling holds
 	FingerprintHoldCount int `json:"fingerprint_hold_count,omitempty"`
 	// Schedulable holds the value of the "schedulable" field.
@@ -173,15 +183,15 @@ func (*Account) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case account.FieldCredentials, account.FieldExtra:
 			values[i] = new([]byte)
-		case account.FieldAutoPauseOnExpired, account.FieldSchedulable:
+		case account.FieldAutoPauseOnExpired, account.FieldRateLimitMonitorPermanent, account.FieldManualSchedulable, account.FieldRateLimitMonitorSavedSchedulable, account.FieldSchedulable:
 			values[i] = new(sql.NullBool)
 		case account.FieldRateMultiplier:
 			values[i] = new(sql.NullFloat64)
-		case account.FieldID, account.FieldProxyID, account.FieldProxyFallbackOriginID, account.FieldConcurrency, account.FieldLoadFactor, account.FieldPriority, account.FieldFingerprintHoldCount, account.FieldParentAccountID:
+		case account.FieldID, account.FieldProxyID, account.FieldProxyFallbackOriginID, account.FieldConcurrency, account.FieldLoadFactor, account.FieldPriority, account.FieldFingerprintManualEpoch, account.FieldFingerprintHoldCount, account.FieldParentAccountID:
 			values[i] = new(sql.NullInt64)
 		case account.FieldName, account.FieldNotes, account.FieldPlatform, account.FieldType, account.FieldStatus, account.FieldErrorMessage, account.FieldTempUnschedulableReason, account.FieldSessionWindowStatus, account.FieldQuotaDimension:
 			values[i] = new(sql.NullString)
-		case account.FieldCreatedAt, account.FieldUpdatedAt, account.FieldDeletedAt, account.FieldLastUsedAt, account.FieldExpiresAt, account.FieldRateLimitedAt, account.FieldRateLimitResetAt, account.FieldOverloadUntil, account.FieldTempUnschedulableUntil, account.FieldSessionWindowStart, account.FieldSessionWindowEnd:
+		case account.FieldCreatedAt, account.FieldUpdatedAt, account.FieldDeletedAt, account.FieldLastUsedAt, account.FieldExpiresAt, account.FieldRateLimitMonitorUntil, account.FieldRateLimitedAt, account.FieldRateLimitResetAt, account.FieldOverloadUntil, account.FieldTempUnschedulableUntil, account.FieldSessionWindowStart, account.FieldSessionWindowEnd:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -335,6 +345,38 @@ func (_m *Account) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field auto_pause_on_expired", values[i])
 			} else if value.Valid {
 				_m.AutoPauseOnExpired = value.Bool
+			}
+		case account.FieldRateLimitMonitorPermanent:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field rate_limit_monitor_permanent", values[i])
+			} else if value.Valid {
+				_m.RateLimitMonitorPermanent = value.Bool
+			}
+		case account.FieldRateLimitMonitorUntil:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field rate_limit_monitor_until", values[i])
+			} else if value.Valid {
+				_m.RateLimitMonitorUntil = new(time.Time)
+				*_m.RateLimitMonitorUntil = value.Time
+			}
+		case account.FieldManualSchedulable:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field manual_schedulable", values[i])
+			} else if value.Valid {
+				_m.ManualSchedulable = value.Bool
+			}
+		case account.FieldFingerprintManualEpoch:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field fingerprint_manual_epoch", values[i])
+			} else if value.Valid {
+				_m.FingerprintManualEpoch = value.Int64
+			}
+		case account.FieldRateLimitMonitorSavedSchedulable:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field rate_limit_monitor_saved_schedulable", values[i])
+			} else if value.Valid {
+				_m.RateLimitMonitorSavedSchedulable = new(bool)
+				*_m.RateLimitMonitorSavedSchedulable = value.Bool
 			}
 		case account.FieldFingerprintHoldCount:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -558,6 +600,25 @@ func (_m *Account) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("auto_pause_on_expired=")
 	builder.WriteString(fmt.Sprintf("%v", _m.AutoPauseOnExpired))
+	builder.WriteString(", ")
+	builder.WriteString("rate_limit_monitor_permanent=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RateLimitMonitorPermanent))
+	builder.WriteString(", ")
+	if v := _m.RateLimitMonitorUntil; v != nil {
+		builder.WriteString("rate_limit_monitor_until=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("manual_schedulable=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ManualSchedulable))
+	builder.WriteString(", ")
+	builder.WriteString("fingerprint_manual_epoch=")
+	builder.WriteString(fmt.Sprintf("%v", _m.FingerprintManualEpoch))
+	builder.WriteString(", ")
+	if v := _m.RateLimitMonitorSavedSchedulable; v != nil {
+		builder.WriteString("rate_limit_monitor_saved_schedulable=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("fingerprint_hold_count=")
 	builder.WriteString(fmt.Sprintf("%v", _m.FingerprintHoldCount))

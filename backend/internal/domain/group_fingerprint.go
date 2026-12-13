@@ -15,7 +15,7 @@ type FingerprintMonitor struct {
 }
 
 func DefaultFingerprintMonitor() FingerprintMonitor {
-	return FingerprintMonitor{IntervalMinutes: 10, Models: []string{"gpt-6-astra", "gpt-6.1-sol"}}
+	return FingerprintMonitor{IntervalMinutes: 10, Models: []string{"gpt-6-astra", "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra"}}
 }
 
 var fingerprintModelID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)

@@ -635,10 +635,27 @@ export interface Group {
   messages_dispatch_model_config?: OpenAIMessagesDispatchModelConfig
   require_oauth_only: boolean
   require_privacy_set: boolean
+  // 分组 SIWC 开关：ChatGPT 账号改用 Sign in with ChatGPT 调用模型
+  siwc_enabled?: boolean
   created_at: string
   updated_at: string
 }
 
+export interface RateLimitMonitor {
+ enabled: boolean
+ window_minutes: number
+ threshold: number
+ pause_minutes: number
+}
+export interface RateLimitMonitorState extends Omit<RateLimitMonitor, 'enabled'> {
+ group_id: number
+ group_name: string
+ count: number
+ last_error_at: string | null
+ triggered_at: string | null
+ paused_until: string | null
+ permanent: boolean
+}
 export interface IPRotation {
   enabled: boolean
   interval_minutes: number
@@ -671,12 +688,14 @@ export interface AdminGroup extends Group {
   // 管理端的 name / description 始终是原字段，各语言译文另放在 i18n 里
   i18n?: GroupI18n
   force_openai_fast: boolean
+  force_openai_ultrafast: boolean
   free_openai_fast: boolean
   model_pricing: import('@/api/admin/channels').ChannelModelPricing[]
   // 分组利润控制（openai/anthropic/gemini/grok/antigravity 分组可启用；margin/buffer 为小数存储）。
   // 仅管理员可见：与 rate_multiplier 相乘即可反推上游成本上限，不得下放到 Group。
   ip_rotation?: IPRotation
   fingerprint_monitor?: FingerprintMonitor
+  rate_limit_monitor?: RateLimitMonitor
   refund_concurrency_enabled?: boolean
   refund_concurrency_new_request_percent?: number
   profit_control_enabled: boolean
@@ -850,6 +869,7 @@ export interface CreateGroupRequest {
   monthly_limit_usd?: number | null
   long_context_pricing_enabled?: boolean
   force_openai_fast?: boolean
+  force_openai_ultrafast?: boolean
   free_openai_fast?: boolean
   model_pricing?: import('@/api/admin/channels').ChannelModelPricing[]
   allow_image_generation?: boolean
@@ -880,6 +900,7 @@ export interface CreateGroupRequest {
   // 分组利润控制（五个 token 平台；margin/buffer 为小数）
   ip_rotation?: IPRotation
   fingerprint_monitor?: FingerprintMonitor
+  rate_limit_monitor?: RateLimitMonitor
   refund_concurrency_enabled?: boolean
   refund_concurrency_new_request_percent?: number
   profit_control_enabled?: boolean
@@ -922,6 +943,7 @@ export interface UpdateGroupRequest {
   monthly_limit_usd?: number | null
   long_context_pricing_enabled?: boolean
   force_openai_fast?: boolean
+  force_openai_ultrafast?: boolean
   free_openai_fast?: boolean
   model_pricing?: import('@/api/admin/channels').ChannelModelPricing[]
   allow_image_generation?: boolean
@@ -952,6 +974,7 @@ export interface UpdateGroupRequest {
   // 分组利润控制（五个 token 平台；margin/buffer 为小数）
   ip_rotation?: IPRotation
   fingerprint_monitor?: FingerprintMonitor
+  rate_limit_monitor?: RateLimitMonitor
   refund_concurrency_enabled?: boolean
   refund_concurrency_new_request_percent?: number
   profit_control_enabled?: boolean
@@ -1306,6 +1329,9 @@ export interface GrokModelDiagnostics {
 
 export interface Account {
   fingerprint_tracks?: FingerprintTrack[]
+  rate_limit_monitor_states?: RateLimitMonitorState[]
+  rate_limit_monitor_until?: string | null
+  rate_limit_monitor_permanent?: boolean
   id: number
   name: string
   notes?: string | null
@@ -1324,6 +1350,7 @@ export interface Account {
     model_rate_limits?: Record<string, { rate_limited_at: string; rate_limit_reset_at: string }>
     antigravity_credits_overages?: Record<string, { activated_at: string; active_until: string }>
     upstream_billing_probe_enabled?: boolean
+    upstream_billing_group_sync_enabled?: boolean
     upstream_billing_rate_sync_enabled?: boolean
     upstream_billing_probe?: UpstreamBillingProbeSnapshot
     codex_reset_credit_snapshot?: {
@@ -1375,6 +1402,7 @@ export interface Account {
 
   // Rate limit & scheduling fields
   schedulable: boolean
+  manual_schedulable?: boolean
   rate_limited_at: string | null
   rate_limit_reset_at: string | null
   overload_until: string | null
@@ -1477,6 +1505,7 @@ export interface WindowStats {
 
 export interface UsageProgress {
   utilization: number // Percentage (0-100+, 100 = 100%)
+  utilization_unknown?: boolean
   resets_at: string | null
   remaining_seconds: number
   window_stats?: WindowStats | null // 窗口期统计（从窗口开始到当前的使用量）
@@ -1485,6 +1514,19 @@ export interface UsageProgress {
 }
 
 // Antigravity 单个模型的配额信息
+export interface AntigravityQuotaWindow {
+  window: string // '5h' or 'weekly'
+  utilization: number // 0-100
+  resets_at: string | null
+}
+
+export interface AntigravityQuotaGroup {
+  key: string // bucket prefix: 'gemini' or '3p' (Claude and GPT)
+  name: string
+  description?: string
+  windows: AntigravityQuotaWindow[]
+}
+
 export interface AntigravityModelQuota {
   utilization: number // 使用率 0-100
   reset_time: string  // 重置时间 ISO8601
@@ -1548,6 +1590,8 @@ export interface AccountUsageInfo {
   gemini_pro_minute?: UsageProgress | null
   gemini_flash_minute?: UsageProgress | null
   antigravity_quota?: Record<string, AntigravityModelQuota> | null
+  // Per-group 5-hour and weekly windows (retrieveUserQuotaSummary); every model of a group shares them.
+  antigravity_quota_groups?: AntigravityQuotaGroup[] | null
   grok_request_quota?: GrokQuotaWindow | null
   grok_token_quota?: GrokQuotaWindow | null
   grok_retry_after_seconds?: number | null
@@ -1644,6 +1688,7 @@ export interface CreateAccountRequest {
   expires_at?: number | null
   auto_pause_on_expired?: boolean
   upstream_billing_probe_enabled?: boolean
+  upstream_billing_group_sync_enabled?: boolean
   confirm_mixed_channel_risk?: boolean
 }
 
@@ -1664,6 +1709,7 @@ export interface UpdateAccountRequest {
   expires_at?: number | null
   auto_pause_on_expired?: boolean
   upstream_billing_probe_enabled?: boolean
+  upstream_billing_group_sync_enabled?: boolean
   upstream_billing_rate_sync_enabled?: boolean
   confirm_mixed_channel_risk?: boolean
 }
@@ -1850,6 +1896,7 @@ export type ImageSizeSource = 'output' | 'input' | 'default' | 'legacy'
 export type ImageSizeBreakdown = Record<string, number>
 
 export interface UsageLog {
+ usage_settlement?: {status: "pending" | "aggregate" | "settled" | "unknown"; summary_request_id?: string; reason?: string; round_id: string; part: number; duration_ms: number};
   id: number
   user_id: number
   api_key_id: number
@@ -1870,6 +1917,8 @@ export interface UsageLog {
   cache_read_tokens: number
   cache_creation_5m_tokens: number
   cache_creation_1h_tokens: number
+  cache_creation_30m_tokens?: number
+  cache_creation_12h_tokens?: number
 
   input_cost: number
   output_cost: number
@@ -2118,8 +2167,9 @@ export interface EndpointStat {
   endpoint: string
   requests: number
   total_tokens: number
-  cost: number
-  actual_cost: number
+  cost: number // 标准计费
+  actual_cost: number // 实际扣除
+  account_cost?: number // 账号成本（仅管理员接口返回）
 }
 
 export interface GroupStat {

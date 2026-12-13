@@ -5,6 +5,8 @@ package service
 var SensitiveCredentialKeys = []string{
 	// OAuth
 	"access_token", "refresh_token", "id_token", "agent_private_key",
+	// Sign in with ChatGPT (SIWC) token set stored alongside the Codex OAuth fields.
+	"siwc_access_token", "siwc_refresh_token", "siwc_id_token",
 	// API Key 类
 	"api_key", "session_key", "cookie",
 	// Grok Web SSO / password (must never persist or echo after Build OAuth)

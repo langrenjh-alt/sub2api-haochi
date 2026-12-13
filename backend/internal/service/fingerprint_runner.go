@@ -58,7 +58,7 @@ func ProvideFingerprintRunner(store FingerprintStore, accounts AccountRepository
 func (r *FingerprintRunner) Stop() { r.cancel(); <-r.done }
 func (r *FingerprintRunner) loop(ctx context.Context) {
 	defer close(r.done)
-	const parallel = 8
+	const parallel = 16
 	available := make(chan struct{}, parallel)
 	var wg sync.WaitGroup
 	defer wg.Wait()
@@ -86,6 +86,7 @@ func (r *FingerprintRunner) loop(ctx context.Context) {
 				go func() {
 					defer wg.Done()
 					defer func() { <-available }()
+					defer r.abandon(j)
 					jobCtx, cancel := context.WithTimeout(ctx, fingerprintJobTimeout)
 					defer cancel()
 					var retryNotBefore *time.Time
@@ -114,6 +115,18 @@ func (r *FingerprintRunner) loop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
+		}
+	}
+}
+
+func (r *FingerprintRunner) abandon(j FingerprintJob) {
+	if store, ok := r.store.(interface {
+		Abandon(context.Context, FingerprintJob) error
+	}); ok {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if err := store.Abandon(ctx, j); err != nil {
+			slog.Warn("fingerprint lease release", "error", err)
 		}
 	}
 }

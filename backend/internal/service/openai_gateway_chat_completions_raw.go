@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -84,7 +85,7 @@ func (s *OpenAIGatewayService) forwardAsRawChatCompletionsWithStartTime(
 	// 2. Resolve model mapping (same as ForwardAsChatCompletions)
 	billingModel := resolveOpenAIForwardModel(account, originalModel, defaultMappedModel)
 	upstreamModel := normalizeOpenAIModelForUpstream(account, billingModel)
-	if err := validateGPT61SolCompatRequest(body, upstreamModel); err != nil {
+	if err := validateGPT61CompatRequest(body, upstreamModel); err != nil {
 		writeChatCompletionsError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return nil, err
 	}
@@ -315,13 +316,25 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 	}
 	requestID := resp.Header.Get("x-request-id")
 	writeStreamHeaders := s.newStreamHeaderWriter(c, resp.Header)
-	baseScanner := s.newUpstreamSSEScanner(resp.Body)
 	early := s.newEarlyStream(c.Request.Context(), startTime)
 
 	var usage OpenAIUsage
 	var firstTokenMs *int
 	clientDisconnected := false
 	clientOutputStarted := false
+	flushPending := false
+	flushToClient := func() {
+		if flushPending && !clientDisconnected && clientOutputStarted {
+			c.Writer.Flush()
+		}
+		flushPending = false
+	}
+	var reader io.Reader = resp.Body
+	if !early.enabled() {
+		// The fast path scans synchronously, so its read can flush on the request goroutine.
+		reader = &flushBeforeUpstreamRead{r: resp.Body, flush: flushToClient}
+	}
+	baseScanner := s.newUpstreamSSEScanner(reader)
 	pendingLines := make([]string, 0, 8)
 	refusalDetector := newOpenAIChatSilentRefusalDetector(requestBodyLen)
 	var terminal openAIRawStreamTerminalState
@@ -371,7 +384,8 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 		}
 		pendingLines = nil
 		clientOutputStarted = true
-		c.Writer.Flush()
+		flushPending = true
+		flushToClient()
 	}
 	scanner := newOpenAITimedScanner(baseScanner, resp.Body, early, releaseEarly)
 	defer scanner.Close()
@@ -399,17 +413,13 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 
 		line = s.replaceModelInSSELine(line, upstreamModel, originalModel)
 		writeLine(line)
-		if line == "" {
+		flushPending = true
+		if early.enabled() && line == "" {
 			releaseEarly()
-			if !clientDisconnected && clientOutputStarted {
-				c.Writer.Flush()
-			}
-			continue
-		}
-		if !clientDisconnected && clientOutputStarted {
-			c.Writer.Flush()
+			flushToClient()
 		}
 	}
+	flushToClient()
 
 	resultWithUsage := func() *OpenAIForwardResult {
 		return &OpenAIForwardResult{

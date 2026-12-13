@@ -42,6 +42,8 @@ import type {
  * @param filters - Optional filters
  * @returns Paginated list of accounts
  */
+export async function resetRateLimitMonitor(id: number): Promise<void> { await apiClient.post(`/admin/accounts/${id}/rate-limit-monitor/reset`) }
+
 export async function list(
   page: number = 1,
   pageSize: number = 20,
@@ -1050,6 +1052,23 @@ export async function probeUpstreamBilling(id: number): Promise<UpstreamBillingP
   return data
 }
 
+export type UpstreamGroupSource = { account_id: number } | {
+  platform: string
+  base_url: string
+  api_key: string
+  proxy_id?: number | null
+}
+
+export async function previewUpstreamGroup(source: UpstreamGroupSource, signal?: AbortSignal) {
+  const { data } = await apiClient.post<{ group_name?: string; group_description?: string }>(
+    '/admin/accounts/upstream-billing-probe/group-preview', source, { signal }
+  )
+  const fields: { name?: string; notes?: string } = {}
+  if (data.group_name?.trim()) fields.name = data.group_name
+  if (data.group_description?.trim()) fields.notes = data.group_description
+  return fields
+}
+
 export async function probeUpstreamBillingBatch(accountIds: number[]): Promise<UpstreamBillingProbeResult[]> {
   const { data } = await apiClient.post<{ results: UpstreamBillingProbeResult[] }>(
     '/admin/accounts/upstream-billing-probe/batch',
@@ -1134,7 +1153,117 @@ export async function refreshOpenCodeGoUsage(id: number): Promise<OpenCodeGoUsag
   return data
 }
 
+export interface SIWCModelEntry {
+  slug: string
+  display_name: string
+  visibility: string
+}
+
+export interface SIWCStatus {
+  status: string
+  authorized: boolean
+  plan_usage_scope: boolean
+  client_id?: string
+  host_id?: string
+  subject?: string
+  email?: string
+  scope?: string
+  expires_at?: string
+  authorized_at?: string
+  last_refresh_at?: string
+  last_error?: string
+  has_access_token: boolean
+  has_refresh_token: boolean
+  needs_reauthorize: boolean
+  account_id: number
+  account_name?: string
+  authorization_hint?: string
+}
+
+export interface SIWCAuthURLResult {
+  auth_url: string
+  session_id: string
+  redirect_uri: string
+  expires_at: string
+  first_login: boolean
+}
+
+export interface SIWCProbeResult {
+  status: SIWCStatus
+  count: number
+  models: SIWCModelEntry[]
+}
+
+/** GET /admin/openai/accounts/:id/siwc — current SIWC authorization state. */
+export async function getSIWCStatus(id: number): Promise<SIWCStatus> {
+  const { data } = await apiClient.get<SIWCStatus>(`/admin/openai/accounts/${id}/siwc`)
+  return data
+}
+
+/** POST /admin/openai/accounts/:id/siwc/authorize — start an authorization attempt. */
+export async function authorizeSIWC(id: number): Promise<SIWCAuthURLResult> {
+  const { data } = await apiClient.post<SIWCAuthURLResult>(
+    `/admin/openai/accounts/${id}/siwc/authorize`
+  )
+  return data
+}
+
+/** POST /admin/openai/accounts/:id/siwc/exchange — complete with the pasted callback URL. */
+export async function exchangeSIWC(
+  id: number,
+  payload: { session_id: string; callback_url: string }
+): Promise<SIWCStatus> {
+  const { data } = await apiClient.post<SIWCStatus>(
+    `/admin/openai/accounts/${id}/siwc/exchange`,
+    payload
+  )
+  return data
+}
+
+/** POST /admin/openai/accounts/:id/siwc/refresh — force a token refresh. */
+export async function refreshSIWC(id: number): Promise<SIWCStatus> {
+  const { data } = await apiClient.post<SIWCStatus>(`/admin/openai/accounts/${id}/siwc/refresh`)
+  return data
+}
+
+/** DELETE /admin/openai/accounts/:id/siwc — revoke remote token and clear local state. */
+export async function revokeSIWC(id: number): Promise<{ remote_revoked: boolean }> {
+  const { data } = await apiClient.delete<{ remote_revoked: boolean }>(
+    `/admin/openai/accounts/${id}/siwc`
+  )
+  return data
+}
+
+/** POST /admin/openai/accounts/:id/siwc/probe — call the SIWC model catalog. */
+export async function probeSIWC(id: number): Promise<SIWCProbeResult> {
+  const { data } = await apiClient.post<SIWCProbeResult>(`/admin/openai/accounts/${id}/siwc/probe`)
+  return data
+}
+
+export interface SIWCAutoAuthorizeInput {
+  mode: 'password' | 'cookie'
+  email?: string
+  password?: string
+  totp_secret?: string
+  workspace?: string
+  cookies?: unknown
+}
+
+/** POST /admin/openai/accounts/:id/siwc/auto — headless login/consent. */
+export async function autoAuthorizeSIWC(
+  id: number,
+  payload: SIWCAutoAuthorizeInput
+): Promise<SIWCStatus> {
+  const { data } = await apiClient.post<SIWCStatus>(
+    `/admin/openai/accounts/${id}/siwc/auto`,
+    payload,
+    { timeout: 360000 }
+  )
+  return data
+}
+
 export const accountsAPI = {
+  resetRateLimitMonitor,
   list,
   listWithEtag,
   getUpstreamBillingRatesWithEtag,
@@ -1150,6 +1279,13 @@ export const accountsAPI = {
   testAccount,
   refreshCredentials,
   applyOAuthCredentials,
+  getSIWCStatus,
+  authorizeSIWC,
+  exchangeSIWC,
+  autoAuthorizeSIWC,
+  refreshSIWC,
+  revokeSIWC,
+  probeSIWC,
   getStats,
   clearError,
   getUsage,
@@ -1190,6 +1326,7 @@ export const accountsAPI = {
   updateUpstreamBillingProbeSettings,
   setUpstreamBillingProbeEnabled,
   probeUpstreamBilling,
+  previewUpstreamGroup,
   probeUpstreamBillingBatch,
   getOllamaCloudUsageSettings,
   updateOllamaCloudUsageSettings,

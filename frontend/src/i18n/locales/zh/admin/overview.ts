@@ -1135,6 +1135,26 @@ export default {
         peakMultiplier: '高峰倍率',
         multiplierHint: '作用于 token 计费倍率；token 计费的图片 token 同样适用，0 表示高峰 token 请求按 0 倍计费'
       },
+      rateLimitMonitor: {
+        "title": "429 监测",
+        "hint": "按本组每个账号的真实上游 429 错误独立统计滑动窗口；同一账号多个分组分别判定，任一分组触发暂停后，该账号暂停所有分组的新调度。",
+        "window_minutes": "统计窗口（分钟）",
+        "threshold": "触发次数",
+        "pause_minutes": "暂停调度（分钟）",
+        "pauseHint": "0：只统计，不额外暂停；-1：永久暂停，需手动重置。修改本组策略或关闭开关会清除本组计数和暂停。原有限流规则仍独立生效。",
+        "invalid": "窗口请输入 1–10080，次数请输入 1–10000，暂停请输入 -1–525600 的整数。",
+        "column": "429 状态",
+        "permanent": "永久暂停",
+        "paused": "暂停调度",
+        "monitoring": "监测中",
+        "off": "未启用",
+        "count": "近 {minutes} 分钟：{count} 次 / 阈值 {threshold}",
+        "until": "恢复时间：{time}",
+        "last": "最近 429：{time}",
+        "reset": "重置 429 状态",
+        "resetConfirm": "清除该账号所有分组的 429 计数和监测暂停？人工暂停、原有限流及降智监测状态保持不变。",
+        "resetFailed": "重置 429 状态失败"
+},
       ipRotation: {
         title: '轮换ip',
         hint: '定时为分组账号从 IP 管理的可用 IP 池更换出口；没有其他可用 IP 时保留原绑定。',
@@ -1153,15 +1173,15 @@ export default {
       },
       fingerprint: {
         title: "降智监测",
-        hint: "仅检测本组的 OpenAI OAuth 账号。检测不占业务并发槽。每次尝试最多 3 个请求，每周期最多尝试 3 次，消耗账号额度。参考库将 gpt-6-astra 和 gpt-6.1-sol 归为同一类。",
+        hint: "仅检测本组人工允许调度的 OpenAI OAuth 账号。因降智或 429 监测暂停的账号继续按周期检测；因其他原因关闭调度的账号不检测，人工关闭优先。每实例监测并发 16，同号不并行。检测不占业务并发槽。每次尝试最多 3 个请求，每周期最多尝试 3 次，消耗账号额度。参考库将 gpt-6-astra 和 gpt-6.1-sol 归为同一类。 gpt-6.2-sol 和 gpt-6.2-astra 各有独立参考类别。",
         interval: "间隔（分钟）",
         models: "模型 ID（每行一个）",
         pause: "指纹不通过时暂停账号调度",
-        pauseHint: "两次高置信度指向同一异常类别才暂停，对该账号的所有分组生效。再次通过后仅解除本项暂停；网络错误、限流和证据不足不改变调度。",
+        pauseHint: "首次高置信度指纹不符即标记为降智，本轮不再复测。开启暂停后，对该账号的所有分组生效。再次通过后仅解除本项暂停；网络错误、限流和证据不足不改变调度。",
         invalid: "请输入 1–1440 的整数间隔，以及 1–8 个不重复的有效模型 ID。",
         held: "已暂停调度",
         pass: "通过",
-        fail: "指纹不符",
+        fail: "降智",
         unknown: "无定论",
         pending: "等待首次检测",
         history: "检测记录",
@@ -1336,6 +1356,12 @@ export default {
         targetModelPlaceholder: '例如: gpt-5.4',
         removeExactMapping: '删除精确映射'
       },
+      siwc: {
+        title: 'siwc',
+        enabled: '已开启：本分组 ChatGPT 账号改用 SIWC 调用模型',
+        disabled: '关闭：沿用 ChatGPT Codex 通道',
+        hint: '开启后，本分组内 openai/oauth（ChatGPT）账号必须逐账号完成 Sign in with ChatGPT 授权；未授权账号不会被调度，且这些分组仅支持 /v1/responses。'
+      },
       openaiLive: {
         title: 'OpenAI Live',
         allow: '允许访问 Live',
@@ -1348,6 +1374,8 @@ export default {
         title: 'OpenAI Fast 模式',
         force: '强制使用 Fast（priority）',
         hint: '开启后，此分组的 OpenAI 请求会强制写入 service_tier=priority；全局 Fast/Flex 策略仍可过滤或拦截。保存后新请求立即生效，已建立的 WebSocket 会话需重连。',
+        forceUltrafast: '强制使用 Ultra Fast（ultrafast）',
+        ultrafastHint: '对支持的模型强制使用 Ultra Fast（service_tier=ultrafast）。GPT-6.2 订阅档位按套餐补全：Pro 200 支持 Sol，Pro 500 支持 Sol 和 Astra；其他账号使用其目录明确提供的档位。不可用时，若同时开启强制 Fast 则使用 Fast，否则跟随客户端。6.2 Sol 和 Astra 在太平洋时间 2027 年 2 月 28 日及之前按标准价 3 倍计费，之后为 6 倍。GPT-6 Astra 和 GPT-6.1 Sol 为 6 倍。免费 Fast 不包含 Ultra Fast。',
         free: '免费 Fast',
         freeHint: '该分组的 Fast 请求仍使用 priority 档位，但客户实际费用按同一请求的 Standard 价格计算。'
       },

@@ -113,11 +113,15 @@ func TestMultiAgentV2HTTPForward(t *testing.T) {
 					c, _ := gin.CreateTestContext(rec)
 					c.Request = httptest.NewRequest("POST", "/v1/responses", nil)
 					c.Request.Header.Set("User-Agent", "FrostFoxRouter/0.1")
-					response := multiAgentOutput
+					upstreamOutput := multiAgentOutput
+					if oauth {
+						upstreamOutput = strings.Replace(upstreamOutput, "collaboration-optimize", "collaboration", 1)
+					}
+					response := upstreamOutput
 					ct := "application/json"
 					if stream || oauth {
 						ct = "text/event-stream"
-						response = "data: {\"type\":\"response.completed\",\"response\":" + multiAgentOutput + "}\n\ndata: [DONE]\n\n"
+						response = "data: {\"type\":\"response.completed\",\"response\":" + upstreamOutput + "}\n\ndata: [DONE]\n\n"
 					}
 					up := &httpUpstreamSequenceRecorder{responses: []*http.Response{{StatusCode: 200, Header: http.Header{"Content-Type": []string{ct}}, Body: io.NopCloser(strings.NewReader(response))}}}
 					cfg := &config.Config{}
@@ -135,7 +139,13 @@ func TestMultiAgentV2HTTPForward(t *testing.T) {
 					_, err := svc.Forward(context.Background(), c, a, b)
 					require.NoError(t, err)
 					require.Len(t, up.bodies, 1)
-					assertMultiAgentRequest(t, up.bodies[0])
+					if oauth {
+						require.Equal(t, "collaboration", gjson.GetBytes(up.bodies[0], "tools.0.name").String())
+						require.Equal(t, "collaboration", gjson.GetBytes(up.bodies[0], "input.4.namespace").String())
+						require.Equal(t, "collaboration-optimize", gjson.GetBytes(up.bodies[0], "input.5.output").String())
+					} else {
+						assertMultiAgentRequest(t, up.bodies[0])
+					}
 					require.Contains(t, rec.Body.String(), `"namespace":"collaboration"`)
 					require.NotContains(t, rec.Body.String(), `"namespace":"collaboration-optimize"`)
 				})

@@ -53,6 +53,7 @@ func (Group) Fields() []ent.Field {
 			SchemaType(map[string]string{dialect.Postgres: "decimal(10,4)"}).
 			Default(1.0),
 		// 高峰时段倍率（added by migration 158）
+		field.JSON("rate_limit_monitor", domain.RateLimitMonitor{}).Default(domain.DefaultRateLimitMonitor).SchemaType(map[string]string{dialect.Postgres: "jsonb"}),
 		field.JSON("fingerprint_monitor", domain.FingerprintMonitor{}).Default(domain.DefaultFingerprintMonitor()).SchemaType(map[string]string{dialect.Postgres: "jsonb"}),
 		field.JSON("ip_rotation", domain.GroupIPRotation{}).Default(domain.DefaultGroupIPRotation()).SchemaType(map[string]string{dialect.Postgres: "jsonb"}),
 		field.Bool("peak_rate_enabled").
@@ -70,6 +71,9 @@ func (Group) Fields() []ent.Field {
 			SchemaType(map[string]string{dialect.Postgres: "decimal(10,4)"}).
 			Default(1.0).
 			Comment("高峰时段叠加倍率，仅在 peak_rate_enabled 且处于 [peak_start, peak_end) 时乘入文本倍率"),
+		field.Bool("siwc_enabled").
+			Default(false).
+			Comment("ChatGPT accounts in this group call models through Sign in with ChatGPT (SIWC)"),
 		field.Bool("is_exclusive").
 			Default(false),
 		field.String("status").
@@ -255,6 +259,9 @@ func (Group) Fields() []ent.Field {
 		field.Bool("force_openai_fast").
 			Default(false).
 			Comment("是否强制此 OpenAI/Composite 分组请求使用 service_tier=priority"),
+		field.Bool("force_openai_ultrafast").
+			Default(false).
+			Comment("是否对支持 Ultrafast 的模型强制使用 service_tier=ultrafast（优先于 force_openai_fast）"),
 		field.Bool("free_openai_fast").
 			Default(false).
 			Comment("是否让此 OpenAI/Composite 分组的 Fast 请求按 Standard 价格计费"),

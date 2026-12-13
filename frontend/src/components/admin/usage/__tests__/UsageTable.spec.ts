@@ -145,6 +145,26 @@ const baseImageRow = {
 }
 
 describe('admin UsageTable tooltip', () => {
+  it('shows the two OpenAI cache-write buckets without Anthropic lifetime labels', async () => {
+    const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', cache_creation_tokens: 2399, cache_creation_30m_tokens: 9, cache_creation_12h_tokens: 2390 }
+    const wrapper = mount(UsageTable, {
+      props: { data: [row], loading: false, columns: [] },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+    try {
+      await wrapper.find('.group.relative').trigger('mouseenter')
+      await nextTick()
+      const text = wrapper.get('.fixed').text()
+      expect(text).toContain('30m')
+      expect(text).toContain('12h')
+      expect(text).toContain('2,390')
+      expect(text).not.toContain('5m')
+      expect(text).not.toMatch(/\b1h\b/)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('shows output TPS in the latency cell using total duration', () => {
     const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', output_tokens: 1000, duration_ms: 20_000, first_token_ms: 10_000 }
     const wrapper = mount(UsageTable, {
@@ -366,10 +386,10 @@ describe('admin UsageTable tooltip', () => {
     wrapper.unmount()
   })
 
-  it('uses eight decimal places for missing cost values', async () => {
+  it('uses eight decimal places for missing cost values when usage was reported', async () => {
     const wrapper = mount(UsageTable, {
       props: {
-        data: [{ ...baseImageRow, billing_mode: 'per_request', image_count: 0, total_cost: undefined, actual_cost: undefined }],
+        data: [{ ...baseImageRow, billing_mode: 'per_request', image_count: 0, input_tokens: 1, total_cost: undefined, actual_cost: undefined }],
         loading: false,
         columns: [],
       },
@@ -914,3 +934,16 @@ describe('admin UsageTable deleted-user badge', () => {
     expect(wrapper.text()).toContain('active@test.com')
   })
 })
+
+describe('native ACP settlement display', () => {
+ const row = {...baseImageRow, image_count:0,image_output_tokens:0,model:'gemini-4-hydrogen',billing_mode:'token',request_type:'stream',duration_ms:1625,first_token_ms:1243,output_tokens:4903,input_tokens:9679,cache_read_tokens:40161};
+ const mountRow = (data: any) => mount(UsageTable, {props:{data:[data],loading:false,columns:[{key:"latency",label:"Latency"}]},global:{stubs:{DataTable:DataTableStub,Pagination:true,Icon:true}}});
+ it('labels the final round and uses its duration', () => {
+ const w=mountRow({...row,usage_settlement:{status:'aggregate',round_id:'round_fixture',part:3,duration_ms:24958}});
+ expect(w.text()).toContain('usage.roundUsage');expect(w.get('[data-testid="output-tps"]').text()).toBe('196.5 tok/s');w.unmount();
+ });
+ it('pending is not presented as zero-price or zero throughput', () => {
+ const w=mountRow({...row,input_tokens:0,output_tokens:0,cache_read_tokens:0,actual_cost:0,usage_settlement:{status:'pending',round_id:'round_fixture',part:1,duration_ms:3357}});
+ expect(w.text()).toContain('待结算');expect(w.text()).not.toContain('$0.000000');expect(w.get('[data-testid="output-tps"]').text()).toBe('—');w.unmount();
+ });
+});

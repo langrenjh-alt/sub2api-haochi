@@ -24,6 +24,10 @@ type AdminService interface {
 	UpdateUserBalance(ctx context.Context, userID int64, balance float64, operation string, notes string) (*User, error)
 	BatchUpdateConcurrency(ctx context.Context, userIDs []int64, value int, mode string) (int, error)
 	BatchUpdateLimits(ctx context.Context, userIDs []int64, concurrency, rpmLimit *int) (int, error)
+	// FindActiveUsersByBlacklistedEmails 按收件箱身份查找命中给定邮箱的未禁用普通用户。
+	FindActiveUsersByBlacklistedEmails(ctx context.Context, emails []string) ([]User, error)
+	// BatchDisableUsers 批量禁用普通用户，返回实际禁用的人数。
+	BatchDisableUsers(ctx context.Context, userIDs []int64) (int, error)
 	GetUserAPIKeys(ctx context.Context, userID int64, page, pageSize int, sortBy, sortOrder string) ([]APIKey, int64, error)
 	GetUserUsageStats(ctx context.Context, userID int64, period string) (any, error)
 	GetUserRPMStatus(ctx context.Context, userID int64) (*UserRPMStatus, error)
@@ -91,6 +95,13 @@ type AdminService interface {
 	// It never creates an account.
 	RecoverDuplicateAccount(ctx context.Context, id int64, actorScope, operationKey string) (*Account, error)
 	UpdateAccount(ctx context.Context, id int64, input *UpdateAccountInput) (*Account, error)
+	// Sign in with ChatGPT (SIWC): per-account authorization and token lifecycle.
+	SIWCAuthorizeURL(ctx context.Context, id int64) (*SIWCAuthURLResult, error)
+	SIWCExchange(ctx context.Context, id int64, sessionID, callback string) (SIWCStatusView, error)
+	SIWCStatus(ctx context.Context, id int64) (SIWCStatusView, error)
+	SIWCRefresh(ctx context.Context, id int64) (SIWCStatusView, error)
+	SIWCRevoke(ctx context.Context, id int64) (remoteRevoked bool, err error)
+	SIWCProbe(ctx context.Context, id int64) (*SIWCProbeResult, error)
 	// UpdateAccountExtra 仅对 Extra 做 JSONB 增量合并（key 级覆盖），不会影响其它字段或运行态键。
 	// 用于刷新流程持久化 account_uuid / org_uuid 等少量键，避免被全量快照覆盖。
 	UpdateAccountExtra(ctx context.Context, id int64, updates map[string]any) error
@@ -292,10 +303,12 @@ type CreateGroupInput struct {
 	AllowMessagesDispatch       bool
 	AllowLive                   bool
 	ForceOpenAIFast             bool
+	ForceOpenAIUltrafast        bool
 	FreeOpenAIFast              bool
 	DefaultMappedModel          string
 	RequireOAuthOnly            bool
 	RequirePrivacySet           bool
+	SIWCEnabled                 bool
 	MessagesDispatchModelConfig OpenAIMessagesDispatchModelConfig
 	ModelAllowlist              GroupModelAllowlist
 	// CodexModelsManifestConfig 固定账号 manifest 配置；创建路径禁止开启，仅编辑可配置。
@@ -311,6 +324,7 @@ type CreateGroupInput struct {
 	// 分组利润控制（五个 token 平台分组可启用；margin/buffer 为小数，nil 按 0 处理）
 
 	FingerprintMonitor                 *FingerprintMonitor
+	RateLimitMonitor                   *RateLimitMonitor
 	IPRotation                         *IPRotation
 	RefundConcurrencyEnabled           bool
 	RefundConcurrencyNewRequestPercent *int
@@ -381,10 +395,12 @@ type UpdateGroupInput struct {
 	AllowMessagesDispatch       *bool
 	AllowLive                   *bool
 	ForceOpenAIFast             *bool
+	ForceOpenAIUltrafast        *bool
 	FreeOpenAIFast              *bool
 	DefaultMappedModel          *string
 	RequireOAuthOnly            *bool
 	RequirePrivacySet           *bool
+	SIWCEnabled                 *bool
 	MessagesDispatchModelConfig *OpenAIMessagesDispatchModelConfig
 	ModelAllowlist              *GroupModelAllowlist
 	// CodexModelsManifestConfig nil 表示不修改；非 openai 平台会被归一化为关闭。
@@ -400,6 +416,7 @@ type UpdateGroupInput struct {
 	// 分组利润控制（nil 表示不修改；margin/buffer 为小数）
 
 	FingerprintMonitor                 *FingerprintMonitor
+	RateLimitMonitor                   *RateLimitMonitor
 	IPRotation                         *IPRotation
 	RefundConcurrencyEnabled           *bool
 	RefundConcurrencyNewRequestPercent *int
@@ -428,6 +445,7 @@ type CreateAccountInput struct {
 	ExpiresAt          *int64
 	AutoPauseOnExpired *bool
 	ProbeEnabled       *bool
+	GroupSyncEnabled   *bool
 	// SkipDefaultGroupBind prevents auto-binding to platform default group when GroupIDs is empty.
 	SkipDefaultGroupBind bool
 	// SkipMixedChannelCheck skips the mixed channel risk check when binding groups.
@@ -461,6 +479,7 @@ type UpdateAccountInput struct {
 	ExpiresAt             *int64
 	AutoPauseOnExpired    *bool
 	ProbeEnabled          *bool
+	GroupSyncEnabled      *bool
 	RateSyncEnabled       *bool
 	SkipMixedChannelCheck bool // 跳过混合渠道检查（用户已确认风险）
 }
@@ -738,8 +757,11 @@ type adminServiceImpl struct {
 	affiliateService     adminRechargeAffiliateAccruer
 	compositeRouteRepo   CompositeModelRouteRepository
 	compositeResolver    *CompositeRouteResolver
+
+	userPlatformQuotaRepo UserPlatformQuotaRepository
 	// 分组平台变更后用来失效渠道缓存；可为 nil（缓存会在 TTL 到期后自然重建）
 	channelCacheInvalidator ChannelCacheInvalidator
+	siwcManager             *OpenAISIWCManager
 }
 
 // ChannelCacheInvalidator 失效渠道缓存。
@@ -781,6 +803,7 @@ func NewAdminService(
 	compositeRouteRepo CompositeModelRouteRepository,
 	compositeResolver *CompositeRouteResolver,
 	channelCacheInvalidator ChannelCacheInvalidator,
+	userPlatformQuotaRepo UserPlatformQuotaRepository,
 ) AdminService {
 	impl := &adminServiceImpl{
 		localIPv6:            localipv6.FromEnvironment(),
@@ -812,6 +835,8 @@ func NewAdminService(
 		compositeResolver:    compositeResolver,
 
 		channelCacheInvalidator: channelCacheInvalidator,
+		userPlatformQuotaRepo:   userPlatformQuotaRepo,
+		siwcManager:             NewOpenAISIWCManager(accountRepo),
 	}
 	impl.startLocalIPv6Reconciler()
 	return impl

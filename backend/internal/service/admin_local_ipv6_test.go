@@ -73,8 +73,8 @@ func (r *ipv6MemoryRepo) ListAllForFallback(context.Context) ([]Proxy, error) {
 }
 func ipv6Fixture(t *testing.T) (*adminServiceImpl, *ipv6MemoryRepo, *localipv6.Agent, ipv6MemoryAddresses) {
 	t.Helper()
-	m := ipv6MemoryAddresses{"2001:db8:14d:9a00::1": true}
-	a, err := localipv6.NewAgent(localipv6.Config{Prefix: netip.MustParsePrefix("2001:db8:14d:9a00::/56"), Excluded: []netip.Prefix{netip.MustParsePrefix("2001:db8:14d:9a00::/64")}, Listen: "127.0.0.1:33128", StateFile: filepath.Join(t.TempDir(), "state.json")}, m)
+	m := ipv6MemoryAddresses{"2604:2dc0:14d:9a00::1": true}
+	a, err := localipv6.NewAgent(localipv6.Config{Prefix: netip.MustParsePrefix("2604:2dc0:14d:9a00::/56"), Excluded: []netip.Prefix{netip.MustParsePrefix("2604:2dc0:14d:9a00::/64")}, Listen: "127.0.0.1:33128", StateFile: filepath.Join(t.TempDir(), "state.json")}, m)
 	require.NoError(t, err)
 	r := &ipv6MemoryRepo{rows: map[int64]Proxy{}}
 	return &adminServiceImpl{proxyRepo: r, localIPv6: a}, r, a, m
@@ -92,7 +92,7 @@ func TestLocalIPv6ProxyLifecycle(t *testing.T) {
 		require.True(t, m[p.LocalIPv6Address])
 	}
 	old := rows[0]
-	address := "2001:db8:14d:9aff::1234"
+	address := "2604:2dc0:14d:9aff::1234"
 	p, err := s.UpdateProxy(ctx, old.ID, &UpdateProxyInput{Name: "renamed", LocalIPv6Address: &address})
 	require.NoError(t, err)
 	require.Equal(t, old.Password, p.Password)
@@ -112,7 +112,7 @@ func TestLocalIPv6ProxyLifecycle(t *testing.T) {
 	r.bound = 0
 	require.NoError(t, s.DeleteProxy(ctx, p.ID))
 	require.False(t, m[address])
-	require.True(t, m["2001:db8:14d:9a00::1"])
+	require.True(t, m["2604:2dc0:14d:9a00::1"])
 	require.Len(t, r.rows, 2)
 }
 func TestLocalIPv6ProxyDatabaseFailureCompensation(t *testing.T) {
@@ -128,7 +128,7 @@ func TestLocalIPv6ProxyDatabaseFailureCompensation(t *testing.T) {
 	rows, err := s.CreateLocalIPv6Batch(ctx, 1, "")
 	require.NoError(t, err)
 	old := rows[0]
-	newIP := "2001:db8:14d:9aff::5555"
+	newIP := "2604:2dc0:14d:9aff::5555"
 	r.failUpdate = true
 	_, err = s.UpdateProxy(ctx, old.ID, &UpdateProxyInput{LocalIPv6Address: &newIP})
 	require.Error(t, err)
@@ -149,7 +149,7 @@ func TestLocalIPv6ProxyReconciliationAndValidation(t *testing.T) {
 		_, err := s.CreateLocalIPv6Batch(ctx, n, "")
 		require.Error(t, err)
 	}
-	_, err := s.CreateProxy(ctx, &CreateProxyInput{Kind: ProxyKindLocalIPv6, LocalIPv6Address: "2001:db8:14d:9a00::22"})
+	_, err := s.CreateProxy(ctx, &CreateProxyInput{Kind: ProxyKindLocalIPv6, LocalIPv6Address: "2604:2dc0:14d:9a00::22"})
 	require.Error(t, err)
 	rows, err := s.CreateLocalIPv6Batch(ctx, 2, "")
 	require.NoError(t, err)

@@ -1,10 +1,11 @@
 package repository
 
 import (
+	"testing"
+
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/stretchr/testify/require"
-	"testing"
 )
 
 func TestGroupIPRotationEntityMapping(t *testing.T) {

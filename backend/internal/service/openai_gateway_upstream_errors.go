@@ -189,26 +189,6 @@ func isOpenAICapacityShedMessage(text string) bool {
 		strings.Contains(lower, "servers are currently overloaded")
 }
 
-// isOpenAIWrappedOAuthOverload recognizes an intermediary translating an
-// upstream concurrency 503 into an authentication envelope. Match the exact
-// structured signature, not arbitrary response text or explicit auth codes.
-func isOpenAIWrappedOAuthOverload(statusCode int, body []byte) bool {
-	if statusCode != http.StatusUnauthorized || !gjson.ValidBytes(body) {
-		return false
-	}
-	err := gjson.GetBytes(body, "error")
-	if !err.IsObject() || err.Get("type").String() != "authentication_error" ||
-		strings.TrimSpace(err.Get("code").String()) != "" ||
-		strings.TrimSpace(extractUpstreamErrorCode(body)) != "" ||
-		gjson.GetBytes(body, "detail").String() == "Unauthorized" {
-		return false
-	}
-	inner, ok := strings.CutPrefix(err.Get("message").String(), "authentication failed (status=503):")
-	inner = strings.TrimSpace(inner)
-	return ok && gjson.Valid(inner) &&
-		strings.EqualFold(strings.TrimSpace(gjson.Get(inner, "error").String()), "Too many concurrent requests")
-}
-
 func isOpenAIRequestScopedCapacityShed(upstreamMsg string, upstreamBody []byte) bool {
 	return isOpenAIUpstreamCapacityShedEvent(upstreamBody) ||
 		isOpenAICapacityShedMessage(upstreamMsg) ||
@@ -322,7 +302,7 @@ func isOpenAIContextWindowError(upstreamMsg string, upstreamBody []byte) bool {
 
 func (s *OpenAIGatewayService) shouldFailoverUpstreamError(statusCode int) bool {
 	switch statusCode {
-	case 401, 402, 403, 405, 429, 529:
+	case 401, 402, 403, 405, http.StatusRequestTimeout, 429, 529:
 		return true
 	default:
 		return statusCode >= 500
@@ -330,6 +310,12 @@ func (s *OpenAIGatewayService) shouldFailoverUpstreamError(statusCode int) bool 
 }
 
 func (s *OpenAIGatewayService) shouldFailoverOpenAIUpstreamResponse(account *Account, statusCode int, upstreamMsg string, upstreamBody []byte) bool {
+	if isOpenAICyberAccessDenied(statusCode, upstreamBody) {
+		return false
+	}
+	if statusCode == http.StatusBadRequest && isOpenAIInvalidEncryptedContentResponse(upstreamBody, upstreamMsg) {
+		return false
+	}
 	// cyber_policy is request-scoped even when an intermediary wraps the
 	// provider response in a retryable 5xx status. Never punish or rotate the
 	// selected credential for it.
@@ -407,11 +393,7 @@ func newOpenAIUpstreamFailoverError(
 	upstreamMsg string,
 	retryableOnSameAccount bool,
 ) *UpstreamFailoverError {
-	wrappedOverload := isOpenAIWrappedOAuthOverload(statusCode, responseBody)
-	if wrappedOverload {
-		statusCode = http.StatusServiceUnavailable
-	}
-	requestScopedCapacity := wrappedOverload || isOpenAIRequestScopedCapacityShed(upstreamMsg, responseBody)
+	requestScopedCapacity := isOpenAIRequestScopedCapacityShed(upstreamMsg, responseBody)
 	failoverErr := &UpstreamFailoverError{
 		StatusCode:             statusCode,
 		ResponseBody:           responseBody,
@@ -479,9 +461,13 @@ func (s *OpenAIGatewayService) newOpenAIAccountFailoverErrorWithClassificationHe
 		upstreamMsg,
 		retryableOnSameAccount || oauth429Retry,
 	)
+	if shouldDisable && account != nil && account.Platform == PlatformOpenAI && failoverErr.RequestScopedTransient {
+		// A configured model cooldown takes precedence over capacity-shed replay.
+		failoverErr.RetryableOnSameAccount = false
+	}
 	if oauth429Retry {
 		failoverErr.SameAccountRetryDeadline = s.openAIOAuth429RetryDeadline(account)
-		failoverErr.SameAccountRetryDelay = openAIOAuth429SameAccountRetryDelay(responseHeaders, failoverErr.SameAccountRetryDeadline)
+		failoverErr.SameAccountRetryDelay = openAIOAuth429SameAccountRetryDelay(responseHeaders)
 	}
 	return failoverErr
 }
@@ -557,8 +543,7 @@ func (e *UpstreamFailoverError) IsOpenAIRequestBodyTooLarge() bool {
 // IsOpenAICapacityShed reports whether typed client fields were derived from a
 // recognized provider overload rather than supplied by an unrelated failure.
 func (e *UpstreamFailoverError) IsOpenAICapacityShed() bool {
-	return e != nil && e.RequestScopedTransient && (isOpenAIRequestScopedCapacityShed("", e.ResponseBody) ||
-		(e.StatusCode == http.StatusServiceUnavailable && isOpenAIWrappedOAuthOverload(http.StatusUnauthorized, e.ResponseBody)))
+	return e != nil && e.RequestScopedTransient && isOpenAIRequestScopedCapacityShed("", e.ResponseBody)
 }
 
 func marshalOpenAIUpstreamJSON(v any) ([]byte, error) {
@@ -609,9 +594,15 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 	account *Account,
 	requestBody []byte,
 	requestedModel ...string,
-) (*OpenAIForwardResult, error) {
+) (_ *OpenAIForwardResult, resultErr error) {
 	body := s.readUpstreamErrorBody(resp)
+	defer func() {
+		resultErr = wrapOpenAIInvalidEncryptedContentError(resultErr, resp.StatusCode == http.StatusBadRequest && isOpenAIInvalidEncryptedContentResponse(body, extractUpstreamErrorMessage(body)))
+	}()
 	body = s.redactAgentIdentitySensitiveBody(ctx, account, body)
+	if isOpenAICyberAccessDenied(resp.StatusCode, body) {
+		return nil, writeOpenAICyberAccessDenied(c, account, resp, body, nil)
+	}
 
 	// cyber_policy 硬阻断：透传上游原始错误体给客户端（不重包成通用 502），不冷却账号。
 	// 当前请求恒透传（需求1）；标记供 handler 事后写风控/邮件。400 cyber 不可 failover
@@ -629,7 +620,9 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 		if contentType == "" {
 			contentType = "application/json"
 		}
-		c.Data(resp.StatusCode, contentType, body)
+		if !writeOpenAIEarlyControlError(c, resp.StatusCode, body) {
+			c.Data(resp.StatusCode, contentType, body)
+		}
 		if cyberMsg == "" {
 			return nil, fmt.Errorf("openai cyber_policy: %d", resp.StatusCode)
 		}
@@ -640,7 +633,7 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 		setOpsUpstreamError(c, resp.StatusCode, clientMsg, truncateString(string(body), 2048))
 		writeOpenAIPassthroughResponseHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
 		MarkResponseCommitted(c)
-		c.JSON(http.StatusForbidden, gin.H{
+		writeOpenAIJSONError(c, http.StatusForbidden, gin.H{
 			"error": gin.H{
 				"type":    "invalid_request_error",
 				"message": clientMsg,
@@ -706,7 +699,7 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 		"Upstream request failed",
 	); matched {
 		MarkResponseCommitted(c)
-		c.JSON(status, gin.H{
+		writeOpenAIJSONError(c, status, gin.H{
 			"error": gin.H{
 				"type":    errType,
 				"message": errMsg,
@@ -736,7 +729,7 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 			Detail:             upstreamDetail,
 		})
 		MarkResponseCommitted(c)
-		c.JSON(http.StatusInternalServerError, gin.H{
+		writeOpenAIJSONError(c, http.StatusInternalServerError, gin.H{
 			"error": gin.H{
 				"type":    "upstream_error",
 				"message": "Upstream gateway error",
@@ -832,7 +825,7 @@ func (s *OpenAIGatewayService) handleErrorResponse(
 		errMsg = upstreamMsg
 	}
 
-	c.JSON(statusCode, gin.H{
+	writeOpenAIJSONError(c, statusCode, gin.H{
 		"error": gin.H{
 			"type":    errType,
 			"message": errMsg,
@@ -863,6 +856,9 @@ func (s *OpenAIGatewayService) handleCompatErrorResponse(
 ) (*OpenAIForwardResult, error) {
 	body := s.readUpstreamErrorBody(resp)
 	body = s.redactAgentIdentitySensitiveBody(context.Background(), account, body)
+	if isOpenAICyberAccessDenied(resp.StatusCode, body) {
+		return nil, writeOpenAICyberAccessDenied(c, account, resp, body, writeError)
+	}
 
 	// cyber_policy：兼容路径（Chat Completions / Anthropic）以各自格式回写错误，
 	// 不原样透传 responses 格式的 cyber body（否则对下游格式不合法）。cyber 是上游网络

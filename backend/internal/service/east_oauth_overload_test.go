@@ -59,14 +59,14 @@ func TestEastWrappedOAuthOverload(t *testing.T) {
 						require.Zero(t, repo.setErrorCalls)
 						require.Empty(t, invalidator.accounts)
 						require.False(t, gateway.isOpenAIAccountRuntimeBlocked(account))
-						require.True(t, shouldFailoverOpenAIPassthroughResponse(account, http.StatusUnauthorized, body))
-						failover := gateway.newOpenAIAccountFailoverError(account, http.StatusUnauthorized, headers, body, extractUpstreamErrorMessage(body), blocked, false)
+						require.True(t, isOpenAIAuthBackendOverloadForAccount(account, http.StatusUnauthorized, body))
+						failover := newOpenAIAuthBackendFailure(nil, account, http.StatusUnauthorized, headers, body)
 						require.Equal(t, http.StatusServiceUnavailable, failover.StatusCode)
 						require.Equal(t, http.StatusServiceUnavailable, failover.ClientStatusCode)
-						require.Equal(t, "Upstream service is temporarily overloaded, please retry later", failover.ClientMessage)
-						require.True(t, failover.IsOpenAICapacityShed())
-						require.True(t, failover.RetryableOnSameAccount)
-						require.Equal(t, 2*time.Second, failover.SameAccountRetryDelay)
+						require.Equal(t, OpenAIAuthBackendOverloadMessage, failover.ClientMessage)
+						require.Equal(t, OpenAIAuthBackendOverloadReason, failover.Reason)
+						require.Equal(t, NextAccountStop, failover.NextAccountAction)
+						require.False(t, failover.RetryableOnSameAccount)
 					} else {
 						require.True(t, blocked)
 						if tt.revoked {
@@ -106,20 +106,53 @@ func TestEastWrappedOAuthOverload_ResponsesForward(t *testing.T) {
 			if mode == "passthrough" {
 				first.Extra = map[string]any{"openai_passthrough": true}
 			}
-			next := openAIFailoverCachedBodyTestAccount(2, "next", nil)
-			_, err := gateway.Forward(context.Background(), c, first, body)
-			var failover *UpstreamFailoverError
-			require.ErrorAs(t, err, &failover)
-			require.Equal(t, http.StatusServiceUnavailable, failover.StatusCode)
-			require.False(t, c.Writer.Written())
+			before := time.Now()
+			result, err := gateway.Forward(context.Background(), c, first, body)
+			require.GreaterOrEqual(t, time.Since(before), 250*time.Millisecond)
 			require.Zero(t, repo.tempCalls)
 			require.Empty(t, invalidator.accounts)
-			result, err := gateway.Forward(context.Background(), c, next, body)
 			require.NoError(t, err)
 			require.NotNil(t, result)
 			require.Len(t, upstream.bodies, 2)
+			require.Equal(t, upstream.requests[0].Header.Get("Authorization"), upstream.requests[1].Header.Get("Authorization"))
+			require.Equal(t, upstream.bodies[0], upstream.bodies[1])
 			require.Equal(t, http.StatusOK, rec.Code)
 			require.Contains(t, rec.Body.String(), "resp_fixture")
 		})
 	}
+}
+
+func TestKingAlignmentAuthOverloadStopsAfterOneRetry(t *testing.T) {
+	for _, pass := range []bool{false, true} {
+		body := []byte(`{"model":"gpt-6.2-astra","stream":false,"instructions":"fixture","input":"fixture"}`)
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(body))
+		up := &httpUpstreamRecorder{}
+		for i := 0; i < 3; i++ {
+			up.responses = append(up.responses, &http.Response{StatusCode: http.StatusUnauthorized, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(wrappedOAuthOverload))})
+		}
+		a := openAIFailoverCachedBodyTestAccount(1, "first", nil)
+		a.Extra = map[string]any{"openai_passthrough": pass}
+		g := &OpenAIGatewayService{httpUpstream: up}
+		_, err := g.Forward(context.Background(), c, a, body)
+		var f *UpstreamFailoverError
+		require.ErrorAs(t, err, &f)
+		require.Equal(t, http.StatusServiceUnavailable, f.StatusCode)
+		require.Equal(t, NextAccountStop, f.NextAccountAction)
+		require.False(t, f.RetryableOnSameAccount)
+		require.False(t, c.Writer.Written())
+		require.Len(t, up.bodies, 2)
+	}
+}
+func TestKingAlignmentNoReplayAfterDispatch(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+	ctx, attempt := beginGroupSmartWSAttempt(context.Background(), c)
+	attempt.sent.Store(true)
+	used := false
+	allowed, err := retryOpenAIAuthBackendOverload(ctx, c, &used)
+	require.NoError(t, err)
+	require.False(t, allowed)
+	require.False(t, used)
 }

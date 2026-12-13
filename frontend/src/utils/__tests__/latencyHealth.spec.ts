@@ -61,3 +61,13 @@ describe('formatUsageOutputRate', () => {
     expect(formatUsageOutputRate({ ...row, ...fields })).toBe('—')
   })
 })
+
+ describe('ACP round settlement TPS', () => {
+ const row = {output_tokens:4903,duration_ms:1625,image_count:0,image_output_tokens:0,billing_mode:'token',request_type:'stream' as const};
+ it('uses whole round, not last HTTP duration', () => {
+ expect(formatUsageOutputRate({...row,usage_settlement:{status:'aggregate',round_id:'round_fixture',part:3,duration_ms:24958}})).toBe('196.5 tok/s');
+ });
+ it('never reports pending tokens as throughput', () => {
+ expect(formatUsageOutputRate({...row,usage_settlement:{status:'pending',round_id:'round_fixture',part:1,duration_ms:3357}})).toBe('—');
+ });
+ });

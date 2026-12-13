@@ -17,20 +17,29 @@ func NewFingerprintTransport(cfg *config.Config) service.FingerprintTransport {
 	return service.FingerprintTransport{HTTPUpstream: NewHTTPUpstream(cfg)}
 }
 
+func ProvideFingerprintTransport(cfg *config.Config, accounts service.AccountRepository) service.FingerprintTransport {
+	return service.FingerprintTransport{HTTPUpstream: ProvideHTTPUpstream(cfg, accounts)}
+}
+
 type fingerprintStore struct{ db *sql.DB }
 
 func NewFingerprintStore(db *sql.DB) service.FingerprintStore { return &fingerprintStore{db} }
 
 // Only accounts carrying their own standard OpenAI OAuth token. PAT, signing
 // identities, shadows, API keys and disabled accounts are not probe targets.
-const fpEligible = `a.deleted_at IS NULL AND a.status='active' AND a.platform='openai' AND a.type='oauth'
+// History belongs to an identity, not its transient scheduling/health status.
+// Keep error/disabled accounts' history and holds; only active ones may probe.
+const fpIdentityEligible = `a.deleted_at IS NULL AND a.platform='openai' AND a.type='oauth'
  AND a.parent_account_id IS NULL
  AND lower(trim(coalesce(a.credentials->>'auth_mode',''))) NOT IN ('agentidentity','personalaccesstoken','personal_access_token')
  AND lower(trim(coalesce(a.credentials->>'openai_auth_mode',''))) NOT IN ('personalaccesstoken','personal_access_token')`
+const fpEligible = fpIdentityEligible + ` AND a.status='active' AND a.manual_schedulable = TRUE
+ AND (a.schedulable OR a.fingerprint_hold_count>0 OR a.rate_limit_monitor_permanent OR a.rate_limit_monitor_until>now())
+ AND NOT (a.auto_pause_on_expired AND coalesce(a.expires_at<=now(),false))`
 const fpEnabled = `g.deleted_at IS NULL AND g.status='active' AND g.fingerprint_monitor @> '{"enabled":true}'`
 
 func (s *fingerprintStore) Reconcile(ctx context.Context) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM fingerprint_jobs j USING accounts a WHERE a.id=j.account_id AND NOT (`+fpEligible+`)`); err != nil {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM fingerprint_jobs j USING accounts a WHERE a.id=j.account_id AND NOT (`+fpIdentityEligible+`)`); err != nil {
 		return err
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO fingerprint_jobs(group_id,account_id,model)
@@ -57,13 +66,13 @@ func (s *fingerprintStore) Claim(ctx context.Context, n int) ([]service.Fingerpr
 		return nil, err
 	}
 	rows, err := tx.QueryContext(ctx, `WITH candidates AS (
-	  SELECT DISTINCT ON (j.account_id) j.group_id,j.account_id,j.model,j.next_at,(g.fingerprint_monitor->>'interval_minutes')::int minutes
+	  SELECT DISTINCT ON (j.account_id) j.group_id,j.account_id,j.model,j.next_at,a.fingerprint_manual_epoch,(g.fingerprint_monitor->>'interval_minutes')::int minutes
 	  FROM fingerprint_jobs j JOIN groups g ON g.id=j.group_id JOIN accounts a ON a.id=j.account_id
 	  WHERE j.next_at<=now() AND (g.fingerprint_monitor->'models') ? j.model AND `+fpEnabled+` AND `+fpEligible+`
 	    AND NOT EXISTS (SELECT 1 FROM fingerprint_jobs running WHERE running.account_id=j.account_id AND running.lease_until>now())
 	  ORDER BY j.account_id,j.next_at,j.group_id,j.model
 	), due AS (SELECT * FROM candidates ORDER BY next_at,account_id LIMIT $1)
-	UPDATE fingerprint_jobs j SET lease=$2,lease_until=now()+interval '10 minutes',next_at=now()+make_interval(mins=>d.minutes)
+	UPDATE fingerprint_jobs j SET lease=$2,lease_until=now()+interval '10 minutes',next_at=now()+make_interval(mins=>d.minutes),manual_epoch=d.fingerprint_manual_epoch,lease_generation=1
 	FROM due d WHERE (j.group_id,j.account_id,j.model)=(d.group_id,d.account_id,d.model)
 	RETURNING j.group_id,j.account_id,j.model,j.lease`, n, uuid.NewString())
 	if err != nil {
@@ -94,7 +103,7 @@ func (s *fingerprintStore) Owns(ctx context.Context, j service.FingerprintJob) (
 	var owned bool
 	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM fingerprint_jobs j JOIN groups g ON g.id=j.group_id
  JOIN accounts a ON a.id=j.account_id WHERE j.group_id=$1 AND j.account_id=$2 AND j.model=$3 AND j.lease=$4::uuid AND j.lease_until>now()
- AND (g.fingerprint_monitor->'models') ? j.model AND `+fpEnabled+` AND `+fpEligible+`)`, j.GroupID, j.AccountID, j.Model, j.Lease).Scan(&owned)
+ AND j.manual_epoch=a.fingerprint_manual_epoch AND (g.fingerprint_monitor->'models') ? j.model AND `+fpEnabled+` AND `+fpEligible+`)`, j.GroupID, j.AccountID, j.Model, j.Lease).Scan(&owned)
 	return owned, err
 }
 
@@ -107,7 +116,13 @@ func (s *fingerprintStore) Finish(ctx context.Context, j service.FingerprintJob,
 	  history=(CASE WHEN jsonb_array_length(history)>=24 THEN history-0 ELSE history END) || jsonb_build_array($5::jsonb),
 	  held=CASE WHEN NOT (g.fingerprint_monitor->>'pause_on_failure')::boolean OR $6='pass' THEN false WHEN $6='fail' THEN true ELSE j.held END
 	  FROM groups g,accounts a WHERE g.id=j.group_id AND a.id=j.account_id AND `+fpEnabled+` AND `+fpEligible+`
-	  AND (g.fingerprint_monitor->'models') ? j.model AND j.group_id=$1 AND j.account_id=$2 AND j.model=$3 AND j.lease=$4::uuid`, j.GroupID, j.AccountID, j.Model, j.Lease, string(raw), p.Status, p.RetryNotBefore)
+	  AND j.manual_epoch=a.fingerprint_manual_epoch AND (g.fingerprint_monitor->'models') ? j.model AND j.group_id=$1 AND j.account_id=$2 AND j.model=$3 AND j.lease=$4::uuid`, j.GroupID, j.AccountID, j.Model, j.Lease, string(raw), p.Status, p.RetryNotBefore)
+	return err
+}
+
+// Abandon never appends history or changes a hold; it only retires this lease.
+func (s *fingerprintStore) Abandon(ctx context.Context, j service.FingerprintJob) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE fingerprint_jobs SET lease=NULL,lease_until=NULL WHERE group_id=$1 AND account_id=$2 AND model=$3 AND lease=$4::uuid`, j.GroupID, j.AccountID, j.Model, j.Lease)
 	return err
 }
 
@@ -121,7 +136,7 @@ func (s *fingerprintStore) History(ctx context.Context, ids []int64) (map[int64]
 	FROM account_groups ag JOIN groups g ON g.id=ag.group_id JOIN accounts a ON a.id=ag.account_id
 	CROSS JOIN LATERAL jsonb_array_elements_text(g.fingerprint_monitor->'models') WITH ORDINALITY m(model,ord)
 	LEFT JOIN fingerprint_jobs j ON (j.group_id,j.account_id,j.model)=(g.id,a.id,m.model)
-	WHERE a.id=ANY($1) AND `+fpEnabled+` AND `+fpEligible+` ORDER BY a.id,g.id,m.ord`, pq.Array(ids))
+	WHERE a.id=ANY($1) AND `+fpEnabled+` AND `+fpIdentityEligible+` ORDER BY a.id,g.id,m.ord`, pq.Array(ids))
 	if err != nil {
 		return nil, err
 	}

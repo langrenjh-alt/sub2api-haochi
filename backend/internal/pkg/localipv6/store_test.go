@@ -41,8 +41,8 @@ func (f *fakeAddresses) Delete(_ context.Context, a string) error {
 }
 func newTestAgent(t *testing.T) (*Agent, *fakeAddresses) {
 	t.Helper()
-	cfg := Config{Prefix: netip.MustParsePrefix("2001:db8:14d:9a00::/56"), Excluded: []netip.Prefix{netip.MustParsePrefix("2001:db8:14d:9a00::/64"), netip.MustParsePrefix("2001:db8:14d:9a01::/64")}, Interface: "test", Listen: "127.0.0.1:33128", StateFile: filepath.Join(t.TempDir(), "state.json")}
-	addresses := &fakeAddresses{bound: map[string]bool{"2001:db8:14d:9a00::123": true}}
+	cfg := Config{Prefix: netip.MustParsePrefix("2604:2dc0:14d:9a00::/56"), Excluded: []netip.Prefix{netip.MustParsePrefix("2604:2dc0:14d:9a00::/64"), netip.MustParsePrefix("2604:2dc0:14d:9a01::/64")}, Interface: "test", Listen: "127.0.0.1:33128", StateFile: filepath.Join(t.TempDir(), "state.json")}
+	addresses := &fakeAddresses{bound: map[string]bool{"2604:2dc0:14d:9a00::123": true}}
 	a, err := NewAgent(cfg, addresses)
 	require.NoError(t, err)
 	return a, addresses
@@ -85,7 +85,7 @@ func TestLocalIPv6Generate10000UniqueDistributedAndRestart(t *testing.T) {
 	data, err := os.ReadFile(a.cfg.StateFile)
 	require.NoError(t, err)
 	require.NotContains(t, string(data), strings.Repeat("p", 64))
-	require.True(t, addresses.bound["2001:db8:14d:9a00::123"])
+	require.True(t, addresses.bound["2604:2dc0:14d:9a00::123"])
 	t.Log("unique=10000; distributed /64s=254; restart stable; existing address preserved; passwords hashed")
 }
 func TestLocalIPv6LifecycleAndBusyGuard(t *testing.T) {
@@ -99,7 +99,7 @@ func TestLocalIPv6LifecycleAndBusyGuard(t *testing.T) {
 	req.Header.Set("Proxy-Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(input.ID+":"+input.Password)))
 	_, release, ok := a.authorize(req)
 	require.True(t, ok)
-	input.Address = "2001:db8:14d:9aee::1234"
+	input.Address = "2604:2dc0:14d:9aee::1234"
 	_, err = a.Mutate(ctx, Mutation{Upsert: []Upsert{input}})
 	require.ErrorContains(t, err, "active connections")
 	_, err = a.Mutate(ctx, Mutation{Delete: []string{input.ID}})
@@ -117,19 +117,19 @@ func TestLocalIPv6LifecycleAndBusyGuard(t *testing.T) {
 	_, err = a.Mutate(ctx, Mutation{Delete: []string{input.ID}})
 	require.NoError(t, err)
 	require.False(t, addresses.bound[input.Address])
-	require.True(t, addresses.bound["2001:db8:14d:9a00::123"])
+	require.True(t, addresses.bound["2604:2dc0:14d:9a00::123"])
 }
 func TestLocalIPv6RejectForeignReservedDuplicateAndRollback(t *testing.T) {
 	a, addresses := newTestAgent(t)
 	ctx := context.Background()
-	for _, ip := range []string{"::1", "127.0.0.1", "::ffff:192.0.2.1", "fd00::123", "2001:db8:14d:9b00::123", "2001:db8:14d:9a01::123", "2001:db8:14d:9a02::", "2001:db8:14d:9a02::123%eth0"} {
+	for _, ip := range []string{"::1", "127.0.0.1", "::ffff:192.0.2.1", "fd00::123", "2604:2dc0:14d:9b00::123", "2604:2dc0:14d:9a01::123", "2604:2dc0:14d:9a02::", "2604:2dc0:14d:9a02::123%eth0"} {
 		u := testUpsert(1)
 		u.Address = ip
 		_, err := a.Mutate(ctx, Mutation{Upsert: []Upsert{u}})
 		require.Error(t, err, ip)
 	}
 	u := testUpsert(1)
-	u.Address = "2001:db8:14d:9a02::123"
+	u.Address = "2604:2dc0:14d:9a02::123"
 	addresses.bound[u.Address] = true
 	_, err := a.Mutate(ctx, Mutation{Upsert: []Upsert{u}})
 	require.ErrorContains(t, err, "already allocated")
@@ -139,12 +139,12 @@ func TestLocalIPv6RejectForeignReservedDuplicateAndRollback(t *testing.T) {
 	require.Error(t, err)
 	require.Empty(t, a.state.Entries)
 	require.Empty(t, a.state.Owned)
-	require.True(t, addresses.bound["2001:db8:14d:9a00::123"])
+	require.True(t, addresses.bound["2604:2dc0:14d:9a00::123"])
 }
 func TestLocalIPv6CrashJournalReconcilesOnlyOwnedAddresses(t *testing.T) {
 	a, addresses := newTestAgent(t)
-	desired := "2001:db8:14d:9a02::123"
-	orphan := "2001:db8:14d:9a02::456"
+	desired := "2604:2dc0:14d:9a02::123"
+	orphan := "2604:2dc0:14d:9a02::456"
 	u := testUpsert(1)
 	a.state.Entries[u.ID] = storedEntry{Entry: Entry{ID: u.ID, Address: desired, Enabled: true}, PasswordHash: strings.Repeat("a", 64)}
 	a.state.Owned[desired] = true
@@ -156,7 +156,7 @@ func TestLocalIPv6CrashJournalReconcilesOnlyOwnedAddresses(t *testing.T) {
 	require.NoError(t, b.Reconcile(context.Background()))
 	require.True(t, addresses.bound[desired])
 	require.False(t, addresses.bound[orphan])
-	require.True(t, addresses.bound["2001:db8:14d:9a00::123"])
+	require.True(t, addresses.bound["2604:2dc0:14d:9a00::123"])
 }
 func TestLocalIPv6AuthenticationAndDestinationBoundary(t *testing.T) {
 	a, _ := newTestAgent(t)
@@ -164,7 +164,7 @@ func TestLocalIPv6AuthenticationAndDestinationBoundary(t *testing.T) {
 	w := httptest.NewRecorder()
 	a.ProxyHandler().ServeHTTP(w, r)
 	require.Equal(t, 407, w.Code)
-	for _, ip := range []string{"::1", "::ffff:127.0.0.1", "fc00::1", "fe80::1", "ff02::1", "2001:db8::1", "64:ff9b::7f00:1", "2001:db8:14d:9a02::1"} {
+	for _, ip := range []string{"::1", "::ffff:127.0.0.1", "fc00::1", "fe80::1", "ff02::1", "2001:db8::1", "64:ff9b::7f00:1", "2604:2dc0:14d:9a02::1"} {
 		require.False(t, publicDestination(netip.MustParseAddr(ip), a.cfg.Prefix), ip)
 	}
 	require.True(t, publicDestination(netip.MustParseAddr("2606:4700::6810:7b60"), a.cfg.Prefix))

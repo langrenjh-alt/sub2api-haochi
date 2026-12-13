@@ -163,8 +163,8 @@ var ProviderSet = wire.NewSet(
 	NewProxyExitInfoProber,
 	NewClaudeUsageFetcher,
 	NewClaudeOAuthClient,
-	NewHTTPUpstream,
-	NewFingerprintTransport,
+	ProvideHTTPUpstream,
+	ProvideFingerprintTransport,
 	NewOpenAIOAuthClient,
 	NewOpenAIReferralClient,
 	NewGrokOAuthClient,
@@ -174,6 +174,7 @@ var ProviderSet = wire.NewSet(
 
 	ProvideEnt,
 	NewFingerprintStore,
+	NewGroupIPRotationStore,
 	ProvideSQLDB,
 	ProvideRedis,
 )

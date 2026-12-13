@@ -4,10 +4,11 @@ package service
 
 import (
 	"context"
+	"testing"
+
 	"github.com/Wei-Shaw/sub2api/internal/domain"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/stretchr/testify/require"
-	"testing"
 )
 
 func TestGroupIPRotationCreateDefaultsAndValidation(t *testing.T) {

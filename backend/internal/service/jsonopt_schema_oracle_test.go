@@ -1,5 +1,3 @@
-// Test-only frozen pre-optimization implementation. Identifiers are renamed;
-// literals and parser/error behavior are unchanged for differential testing.
 package service
 
 import (
@@ -26,16 +24,16 @@ const (
 	oracleOpenAIResponsesToolSchemaFallbackType = `"object"`
 )
 
-var errOracleOpenAIResponsesToolSchemaLimit = errors.New("OpenAI Responses tool schema safety limit exceeded")
+var oracleErrOpenAIResponsesToolSchemaLimit = errors.New("OpenAI Responses tool schema safety limit exceeded")
 
-// shouldRepairOpenAIResponsesNullToolSchemaType reports whether the upstream
+// oracleShouldRepairOpenAIResponsesNullToolSchemaType reports whether the upstream
 // path requires a concrete object type at a function tool's parameter root.
 // This defect is shared by the OpenAI, Anthropic, Grok, and CN-compatible paths.
 func oracleShouldRepairOpenAIResponsesNullToolSchemaType(platform string) bool {
 	return platform == PlatformOpenAI || platform == PlatformAnthropic || platform == PlatformGrok || IsCNProvider(platform)
 }
 
-// shouldSanitizeOpenAIResponsesToolSchemaPatterns is intentionally narrower:
+// oracleShouldSanitizeOpenAIResponsesToolSchemaPatterns is intentionally narrower:
 // regex lookaround rejection is an OpenAI-specific schema constraint.
 func oracleShouldSanitizeOpenAIResponsesToolSchemaPatterns(platform string) bool {
 	return platform == PlatformOpenAI
@@ -44,7 +42,9 @@ func oracleShouldSanitizeOpenAIResponsesToolSchemaPatterns(platform string) bool
 func oracleSanitizeOpenAIResponsesToolSchemasForPlatform(body []byte, platform string) ([]byte, bool, error) {
 	normalized := body
 	changed := false
-	if oracleShouldRepairOpenAIResponsesNullToolSchemaType(platform) {
+	// v0.2.25 skips irrelevant bodies before parsing; keep the original scalar
+	// parser as the oracle only when the official necessary-condition gate opens.
+	if oracleShouldRepairOpenAIResponsesNullToolSchemaType(platform) && openAIResponsesBodyMayNeedToolParameterRepair(body) {
 		next, repaired, err := oracleSanitizeOpenAIResponsesToolParameterTypes(normalized)
 		if err != nil {
 			return body, false, fmt.Errorf("sanitize OpenAI Responses tool parameters: %w", err)
@@ -54,7 +54,7 @@ func oracleSanitizeOpenAIResponsesToolSchemasForPlatform(body []byte, platform s
 			changed = true
 		}
 	}
-	if oracleShouldSanitizeOpenAIResponsesToolSchemaPatterns(platform) {
+	if oracleShouldSanitizeOpenAIResponsesToolSchemaPatterns(platform) && openAIResponsesBodyMayContainUnsupportedRegex(normalized) {
 		next, sanitized, err := oracleSanitizeOpenAIResponsesToolSchemaPatterns(normalized)
 		if err != nil {
 			return body, false, fmt.Errorf("sanitize OpenAI Responses tool schema patterns: %w", err)
@@ -67,18 +67,22 @@ func oracleSanitizeOpenAIResponsesToolSchemasForPlatform(body []byte, platform s
 	return normalized, changed, nil
 }
 
-// sanitizeOpenAIResponsesToolSchemaPatterns removes only schema constraints
-// containing regex lookaround, which OpenAI rejects. It deliberately does not
-// descend into instance-valued keywords such as default, examples, const, or
-// enum.
+// oracleSanitizeOpenAIResponsesToolSchemaPatterns removes schema constraints whose
+// regular expressions OpenAI's Python re validator rejects, including
+// lookaround, non-Python named groups, and unsupported backslash escapes. It
+// also drops patternProperties keys with such expressions. When dropping a key
+// would otherwise close a schema object (additionalProperties: false), the
+// object is reopened so arguments that matched the removed pattern stay
+// representable. It deliberately does not descend into instance-valued
+// keywords such as default, examples, const, or enum.
 func oracleSanitizeOpenAIResponsesToolSchemaPatterns(body []byte) ([]byte, bool, error) {
-	if len(body) == 0 || !oracleOpenAIResponsesBodyMayContainRegexLookaround(body) {
+	if len(body) == 0 || !oracleOpenAIResponsesBodyMayContainUnsupportedRegex(body) {
 		return body, false, nil
 	}
-	return oracleSanitizeOpenAIResponsesToolSchemas(body, oracleOpenAIResponsesToolSchemaOptions{removeLookaroundPatterns: true})
+	return oracleSanitizeOpenAIResponsesToolSchemas(body, oracleOpenAIResponsesToolSchemaOptions{removeUnsupportedRegexPatterns: true})
 }
 
-// sanitizeOpenAIResponsesToolParameterTypes replaces an explicitly null type
+// oracleSanitizeOpenAIResponsesToolParameterTypes replaces an explicitly null type
 // on a tool's parameter root with object. It also repairs the known Codex
 // missing root type when it is unambiguously implied by an object-only
 // oneOf/anyOf. Other missing types and nested property schemas are left
@@ -94,20 +98,79 @@ func oracleSanitizeOpenAIResponsesToolParameterTypes(body []byte) ([]byte, bool,
 	})
 }
 
-func oracleOpenAIResponsesBodyMayContainRegexLookaround(body []byte) bool {
+func oracleOpenAIResponsesBodyMayContainUnsupportedRegex(body []byte) bool {
 	// An opening parenthesis may be literal or encoded as JSON's canonical
-	// Unicode escape. Other lookaround characters may themselves be escaped, so
-	// the full decoded pattern is checked only after scoped parsing.
-	return bytes.Contains(body, []byte("(")) || bytes.Contains(body, []byte(`\u0028`))
+	// Unicode escape. A backslash inside a JSON string is escaped as \\, so the
+	// sequence \\<letter> exposes the decoded regex escape without parsing.
+	if bytes.Contains(body, []byte("(")) || bytes.Contains(body, []byte(`\u0028`)) ||
+		bytes.Contains(body, []byte(`\u005c`)) || bytes.Contains(body, []byte(`\u005C`)) {
+		return true
+	}
+	for i := 0; i+2 < len(body); i++ {
+		if body[i] != '\\' || body[i+1] != '\\' {
+			continue
+		}
+		escaped := body[i+2]
+		if oracleIsASCIILetter(escaped) && !oraclePythonRegexEscapeAllowed(escaped) {
+			return true
+		}
+	}
+	return false
 }
 
-func oracleHasRegexLookaround(pattern string) bool {
-	return strings.Contains(pattern, "(?=") || strings.Contains(pattern, "(?!") ||
-		strings.Contains(pattern, "(?<=") || strings.Contains(pattern, "(?<!")
+// oracleHasUnsupportedOpenAIRegexPattern reports whether Python re rejects pattern.
+// OpenAI validates tool-schema patterns with Python re, which supports neither
+// lookaround nor the .NET/Java (?<name>...) and (?'name'...) group forms, and
+// reserves unknown ASCII-letter escapes such as \p and \R.
+func oracleHasUnsupportedOpenAIRegexPattern(pattern string) bool {
+	inCharacterClass := false
+	for i := 0; i < len(pattern); i++ {
+		switch pattern[i] {
+		case '\\':
+			if i+1 >= len(pattern) {
+				return true
+			}
+			escaped := pattern[i+1]
+			if oracleIsASCIILetter(escaped) && !oraclePythonRegexEscapeAllowed(escaped) {
+				return true
+			}
+			i++
+		case '[':
+			inCharacterClass = true
+		case ']':
+			inCharacterClass = false
+		case '(':
+			if inCharacterClass || i+1 >= len(pattern) || pattern[i+1] != '?' {
+				continue
+			}
+			if i+2 >= len(pattern) {
+				return true
+			}
+			switch pattern[i+2] {
+			case '=', '!', '<', '\'':
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func oracleIsASCIILetter(ch byte) bool {
+	return ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z'
+}
+
+func oraclePythonRegexEscapeAllowed(ch byte) bool {
+	switch ch {
+	case 'a', 'b', 'f', 'n', 'r', 't', 'v',
+		'd', 'D', 's', 'S', 'w', 'W',
+		'A', 'Z', 'B', 'N', 'u', 'U', 'x':
+		return true
+	}
+	return false
 }
 
 type oracleOpenAIResponsesToolSchemaOptions struct {
-	removeLookaroundPatterns        bool
+	removeUnsupportedRegexPatterns  bool
 	replaceNullParameterTypes       bool
 	injectObjectUnionRootObjectType bool
 	dropNullRequired                bool
@@ -128,6 +191,7 @@ const (
 	oracleOpenAIResponsesToolSchema
 	oracleOpenAIResponsesToolSchemaArray
 	oracleOpenAIResponsesToolSchemaMap
+	oracleOpenAIResponsesToolSchemaPatternPropertiesMap
 	oracleOpenAIResponsesToolSchemaOrArray
 )
 
@@ -143,6 +207,10 @@ type oracleOpenAIResponsesToolSchemaParser struct {
 	options   oracleOpenAIResponsesToolSchemaOptions
 	edits     []oracleOpenAIResponsesToolSchemaEdit
 	probeType string
+	// patternPropertiesDrops records, per patternProperties object start byte,
+	// how many unsupported pattern keys were removed. Parents consult it to
+	// decide whether a closed object must be reopened.
+	patternPropertiesDrops map[int]int
 }
 
 func oracleSanitizeOpenAIResponsesToolSchemas(
@@ -156,7 +224,7 @@ func oracleSanitizeOpenAIResponsesToolSchemas(
 	}
 	p := oracleOpenAIResponsesToolSchemaParser{body: body, options: options}
 	if err := p.parseValue(oracleOpenAIResponsesToolSchemaDocument, false, 0); err != nil {
-		if errors.Is(err, errOracleOpenAIResponsesToolSchemaLimit) {
+		if errors.Is(err, oracleErrOpenAIResponsesToolSchemaLimit) {
 			return body, false, nil
 		}
 		return nil, false, err
@@ -178,7 +246,7 @@ func (p *oracleOpenAIResponsesToolSchemaParser) parseValue(
 	context oracleOpenAIResponsesToolSchemaContext, schemaRoot bool, depth int,
 ) error {
 	if depth > oracleOpenAIResponsesToolSchemaMaxDepth {
-		return errOracleOpenAIResponsesToolSchemaLimit
+		return oracleErrOpenAIResponsesToolSchemaLimit
 	}
 	p.skipWhitespace()
 	if p.pos >= len(p.body) {
@@ -228,6 +296,7 @@ func (p *oracleOpenAIResponsesToolSchemaParser) parseValue(
 func (p *oracleOpenAIResponsesToolSchemaParser) parseObject(
 	context oracleOpenAIResponsesToolSchemaContext, schemaRoot bool, depth int,
 ) error {
+	objectStart := p.pos
 	p.pos++
 	p.skipWhitespace()
 	if p.consume('}') {
@@ -242,6 +311,9 @@ func (p *oracleOpenAIResponsesToolSchemaParser) parseObject(
 	parameterCount := 0
 	parameterValueStart := -1
 	parameterValueEnd := -1
+	droppedPatternPropertyKeys := 0
+	lostPatternProperty := false
+	var additionalPropertiesEdits []oracleOpenAIResponsesToolSchemaEdit
 	for {
 		p.skipWhitespace()
 		memberStart := p.pos
@@ -276,9 +348,33 @@ func (p *oracleOpenAIResponsesToolSchemaParser) parseObject(
 			parameterValueStart = valueStart
 			parameterValueEnd = valueEnd
 		}
-		if context == oracleOpenAIResponsesToolSchema && oracleOpenAIResponsesJSONStringEquals(key, "pattern") && p.options.removeLookaroundPatterns {
-			if pattern, ok := oracleDecodeOpenAIResponsesJSONStringValue(p.body[valueStart:valueEnd]); ok && oracleHasRegexLookaround(pattern) {
-				deleteMember = true
+		if p.options.removeUnsupportedRegexPatterns {
+			if context == oracleOpenAIResponsesToolSchema && oracleOpenAIResponsesJSONStringEquals(key, "patternProperties") {
+				// The child parser records how many keys it had to remove. A
+				// closed sibling object must be reopened in that case.
+				if p.patternPropertiesDrops[valueStart] > 0 {
+					lostPatternProperty = true
+				}
+			}
+			if context == oracleOpenAIResponsesToolSchema && oracleOpenAIResponsesJSONStringEquals(key, "additionalProperties") &&
+				!bytes.Equal(p.body[valueStart:valueEnd], []byte("true")) {
+				// Defer the edit: patternProperties may appear after this
+				// member, and only actual key removal requires reopening.
+				additionalPropertiesEdits = append(additionalPropertiesEdits, oracleOpenAIResponsesToolSchemaEdit{
+					start:       valueStart,
+					end:         valueEnd,
+					replacement: "true",
+				})
+			}
+			if context == oracleOpenAIResponsesToolSchema && oracleOpenAIResponsesJSONStringEquals(key, "pattern") {
+				if pattern, ok := oracleDecodeOpenAIResponsesJSONStringValue(p.body[valueStart:valueEnd]); ok && oracleHasUnsupportedOpenAIRegexPattern(pattern) {
+					deleteMember = true
+				}
+			}
+			if context == oracleOpenAIResponsesToolSchemaPatternPropertiesMap {
+				if pattern, ok := oracleDecodeOpenAIResponsesJSONStringValue(key); ok && oracleHasUnsupportedOpenAIRegexPattern(pattern) {
+					deleteMember = true
+				}
 			}
 		}
 		// JSON Schema requires "required" to be an array. Clients occasionally emit
@@ -303,6 +399,9 @@ func (p *oracleOpenAIResponsesToolSchemaParser) parseObject(
 
 		if p.pos >= len(p.body) {
 			return p.syntaxError("unterminated object")
+		}
+		if deleteMember && context == oracleOpenAIResponsesToolSchemaPatternPropertiesMap {
+			droppedPatternPropertyKeys++
 		}
 		if deleteMember && deleteRunStart < 0 {
 			deleteRunStart = memberStart
@@ -346,6 +445,24 @@ func (p *oracleOpenAIResponsesToolSchemaParser) parseObject(
 			if edit, ok := oracleOpenAIMissingRootObjectUnionTypeEdit(
 				p.body[parameterValueStart:parameterValueEnd], parameterValueStart,
 			); ok {
+				if err := p.addEdit(edit.start, edit.end, edit.replacement); err != nil {
+					return err
+				}
+			}
+		}
+		if droppedPatternPropertyKeys > 0 {
+			if p.patternPropertiesDrops == nil {
+				p.patternPropertiesDrops = make(map[int]int)
+			}
+			p.patternPropertiesDrops[objectStart] = droppedPatternPropertyKeys
+		}
+		if lostPatternProperty {
+			// Removing a patternProperties entry turns keys that only matched
+			// that pattern into additional properties. Keeping
+			// additionalProperties: false would reject argument keys the client
+			// declared as valid, so reopen the object. This only widens what the
+			// upstream accepts; it does not invent constraints.
+			for _, edit := range additionalPropertiesEdits {
 				if err := p.addEdit(edit.start, edit.end, edit.replacement); err != nil {
 					return err
 				}
@@ -498,11 +615,13 @@ func oracleOpenAIResponsesToolSchemaChildContext(
 			return oracleOpenAIResponsesToolSchemaOrArray, false
 		case oracleOpenAIResponsesJSONStringMatchesAny(key, "anyOf", "oneOf", "allOf", "prefixItems"):
 			return oracleOpenAIResponsesToolSchemaArray, false
+		case oracleOpenAIResponsesJSONStringEquals(key, "patternProperties"):
+			return oracleOpenAIResponsesToolSchemaPatternPropertiesMap, false
 		case oracleOpenAIResponsesJSONStringMatchesAny(key,
-			"properties", "patternProperties", "$defs", "definitions", "dependentSchemas", "dependencies"):
+			"properties", "$defs", "definitions", "dependentSchemas", "dependencies"):
 			return oracleOpenAIResponsesToolSchemaMap, false
 		}
-	case oracleOpenAIResponsesToolSchemaMap:
+	case oracleOpenAIResponsesToolSchemaMap, oracleOpenAIResponsesToolSchemaPatternPropertiesMap:
 		return oracleOpenAIResponsesToolSchema, false
 	}
 	return oracleOpenAIResponsesToolSchemaSkip, false
@@ -613,7 +732,7 @@ func (p *oracleOpenAIResponsesToolSchemaParser) addEdit(start, end int, replacem
 		return p.syntaxError("invalid patch span")
 	}
 	if len(p.edits) >= oracleOpenAIResponsesToolSchemaMaxEdits {
-		return errOracleOpenAIResponsesToolSchemaLimit
+		return oracleErrOpenAIResponsesToolSchemaLimit
 	}
 	p.edits = append(p.edits, oracleOpenAIResponsesToolSchemaEdit{start: start, end: end, replacement: replacement})
 	return nil
@@ -681,11 +800,18 @@ func oracleDecodeOpenAIResponsesJSONStringValue(raw []byte) (string, bool) {
 func oracleApplyOpenAIResponsesToolSchemaEdits(
 	body []byte, edits []oracleOpenAIResponsesToolSchemaEdit,
 ) ([]byte, bool, error) {
+	// Order by start; at equal starts keep zero-width insertions ahead of the
+	// span they precede, then put wider spans first so an enclosing edit is
+	// seen before the edits nested inside it.
 	sort.Slice(edits, func(i, j int) bool {
 		if edits[i].start != edits[j].start {
 			return edits[i].start < edits[j].start
 		}
-		return edits[i].end < edits[j].end
+		iEmpty, jEmpty := edits[i].start == edits[i].end, edits[j].start == edits[j].end
+		if iEmpty != jEmpty {
+			return iEmpty
+		}
+		return edits[i].end > edits[j].end
 	})
 
 	merged := edits[:0]
@@ -695,6 +821,13 @@ func oracleApplyOpenAIResponsesToolSchemaEdits(
 			continue
 		}
 		previous := &merged[len(merged)-1]
+		if edit.end <= previous.end {
+			// The enclosing edit deletes or replaces this whole span with
+			// content that does not depend on it, e.g. a dropped
+			// patternProperties entry or an additionalProperties schema
+			// reopened to true. Edits nested inside it are moot.
+			continue
+		}
 		if previous.replacement != "" || edit.replacement != "" {
 			return nil, false, fmt.Errorf("sanitize OpenAI Responses tool schemas: overlapping patches")
 		}

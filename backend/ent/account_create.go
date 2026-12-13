@@ -265,6 +265,76 @@ func (_c *AccountCreate) SetNillableAutoPauseOnExpired(v *bool) *AccountCreate {
 	return _c
 }
 
+// SetRateLimitMonitorPermanent sets the "rate_limit_monitor_permanent" field.
+func (_c *AccountCreate) SetRateLimitMonitorPermanent(v bool) *AccountCreate {
+	_c.mutation.SetRateLimitMonitorPermanent(v)
+	return _c
+}
+
+// SetNillableRateLimitMonitorPermanent sets the "rate_limit_monitor_permanent" field if the given value is not nil.
+func (_c *AccountCreate) SetNillableRateLimitMonitorPermanent(v *bool) *AccountCreate {
+	if v != nil {
+		_c.SetRateLimitMonitorPermanent(*v)
+	}
+	return _c
+}
+
+// SetRateLimitMonitorUntil sets the "rate_limit_monitor_until" field.
+func (_c *AccountCreate) SetRateLimitMonitorUntil(v time.Time) *AccountCreate {
+	_c.mutation.SetRateLimitMonitorUntil(v)
+	return _c
+}
+
+// SetNillableRateLimitMonitorUntil sets the "rate_limit_monitor_until" field if the given value is not nil.
+func (_c *AccountCreate) SetNillableRateLimitMonitorUntil(v *time.Time) *AccountCreate {
+	if v != nil {
+		_c.SetRateLimitMonitorUntil(*v)
+	}
+	return _c
+}
+
+// SetManualSchedulable sets the "manual_schedulable" field.
+func (_c *AccountCreate) SetManualSchedulable(v bool) *AccountCreate {
+	_c.mutation.SetManualSchedulable(v)
+	return _c
+}
+
+// SetNillableManualSchedulable sets the "manual_schedulable" field if the given value is not nil.
+func (_c *AccountCreate) SetNillableManualSchedulable(v *bool) *AccountCreate {
+	if v != nil {
+		_c.SetManualSchedulable(*v)
+	}
+	return _c
+}
+
+// SetFingerprintManualEpoch sets the "fingerprint_manual_epoch" field.
+func (_c *AccountCreate) SetFingerprintManualEpoch(v int64) *AccountCreate {
+	_c.mutation.SetFingerprintManualEpoch(v)
+	return _c
+}
+
+// SetNillableFingerprintManualEpoch sets the "fingerprint_manual_epoch" field if the given value is not nil.
+func (_c *AccountCreate) SetNillableFingerprintManualEpoch(v *int64) *AccountCreate {
+	if v != nil {
+		_c.SetFingerprintManualEpoch(*v)
+	}
+	return _c
+}
+
+// SetRateLimitMonitorSavedSchedulable sets the "rate_limit_monitor_saved_schedulable" field.
+func (_c *AccountCreate) SetRateLimitMonitorSavedSchedulable(v bool) *AccountCreate {
+	_c.mutation.SetRateLimitMonitorSavedSchedulable(v)
+	return _c
+}
+
+// SetNillableRateLimitMonitorSavedSchedulable sets the "rate_limit_monitor_saved_schedulable" field if the given value is not nil.
+func (_c *AccountCreate) SetNillableRateLimitMonitorSavedSchedulable(v *bool) *AccountCreate {
+	if v != nil {
+		_c.SetRateLimitMonitorSavedSchedulable(*v)
+	}
+	return _c
+}
+
 // SetFingerprintHoldCount sets the "fingerprint_hold_count" field.
 func (_c *AccountCreate) SetFingerprintHoldCount(v int) *AccountCreate {
 	_c.mutation.SetFingerprintHoldCount(v)
@@ -587,6 +657,18 @@ func (_c *AccountCreate) defaults() error {
 		v := account.DefaultAutoPauseOnExpired
 		_c.mutation.SetAutoPauseOnExpired(v)
 	}
+	if _, ok := _c.mutation.RateLimitMonitorPermanent(); !ok {
+		v := account.DefaultRateLimitMonitorPermanent
+		_c.mutation.SetRateLimitMonitorPermanent(v)
+	}
+	if _, ok := _c.mutation.ManualSchedulable(); !ok {
+		v := account.DefaultManualSchedulable
+		_c.mutation.SetManualSchedulable(v)
+	}
+	if _, ok := _c.mutation.FingerprintManualEpoch(); !ok {
+		v := account.DefaultFingerprintManualEpoch
+		_c.mutation.SetFingerprintManualEpoch(v)
+	}
 	if _, ok := _c.mutation.FingerprintHoldCount(); !ok {
 		v := account.DefaultFingerprintHoldCount
 		_c.mutation.SetFingerprintHoldCount(v)
@@ -659,6 +741,20 @@ func (_c *AccountCreate) check() error {
 	}
 	if _, ok := _c.mutation.AutoPauseOnExpired(); !ok {
 		return &ValidationError{Name: "auto_pause_on_expired", err: errors.New(`ent: missing required field "Account.auto_pause_on_expired"`)}
+	}
+	if _, ok := _c.mutation.RateLimitMonitorPermanent(); !ok {
+		return &ValidationError{Name: "rate_limit_monitor_permanent", err: errors.New(`ent: missing required field "Account.rate_limit_monitor_permanent"`)}
+	}
+	if _, ok := _c.mutation.ManualSchedulable(); !ok {
+		return &ValidationError{Name: "manual_schedulable", err: errors.New(`ent: missing required field "Account.manual_schedulable"`)}
+	}
+	if _, ok := _c.mutation.FingerprintManualEpoch(); !ok {
+		return &ValidationError{Name: "fingerprint_manual_epoch", err: errors.New(`ent: missing required field "Account.fingerprint_manual_epoch"`)}
+	}
+	if v, ok := _c.mutation.FingerprintManualEpoch(); ok {
+		if err := account.FingerprintManualEpochValidator(v); err != nil {
+			return &ValidationError{Name: "fingerprint_manual_epoch", err: fmt.Errorf(`ent: validator failed for field "Account.fingerprint_manual_epoch": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.FingerprintHoldCount(); !ok {
 		return &ValidationError{Name: "fingerprint_hold_count", err: errors.New(`ent: missing required field "Account.fingerprint_hold_count"`)}
@@ -786,6 +882,26 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.AutoPauseOnExpired(); ok {
 		_spec.SetField(account.FieldAutoPauseOnExpired, field.TypeBool, value)
 		_node.AutoPauseOnExpired = value
+	}
+	if value, ok := _c.mutation.RateLimitMonitorPermanent(); ok {
+		_spec.SetField(account.FieldRateLimitMonitorPermanent, field.TypeBool, value)
+		_node.RateLimitMonitorPermanent = value
+	}
+	if value, ok := _c.mutation.RateLimitMonitorUntil(); ok {
+		_spec.SetField(account.FieldRateLimitMonitorUntil, field.TypeTime, value)
+		_node.RateLimitMonitorUntil = &value
+	}
+	if value, ok := _c.mutation.ManualSchedulable(); ok {
+		_spec.SetField(account.FieldManualSchedulable, field.TypeBool, value)
+		_node.ManualSchedulable = value
+	}
+	if value, ok := _c.mutation.FingerprintManualEpoch(); ok {
+		_spec.SetField(account.FieldFingerprintManualEpoch, field.TypeInt64, value)
+		_node.FingerprintManualEpoch = value
+	}
+	if value, ok := _c.mutation.RateLimitMonitorSavedSchedulable(); ok {
+		_spec.SetField(account.FieldRateLimitMonitorSavedSchedulable, field.TypeBool, value)
+		_node.RateLimitMonitorSavedSchedulable = &value
 	}
 	if value, ok := _c.mutation.FingerprintHoldCount(); ok {
 		_spec.SetField(account.FieldFingerprintHoldCount, field.TypeInt, value)
@@ -1272,6 +1388,84 @@ func (u *AccountUpsert) SetAutoPauseOnExpired(v bool) *AccountUpsert {
 // UpdateAutoPauseOnExpired sets the "auto_pause_on_expired" field to the value that was provided on create.
 func (u *AccountUpsert) UpdateAutoPauseOnExpired() *AccountUpsert {
 	u.SetExcluded(account.FieldAutoPauseOnExpired)
+	return u
+}
+
+// SetRateLimitMonitorPermanent sets the "rate_limit_monitor_permanent" field.
+func (u *AccountUpsert) SetRateLimitMonitorPermanent(v bool) *AccountUpsert {
+	u.Set(account.FieldRateLimitMonitorPermanent, v)
+	return u
+}
+
+// UpdateRateLimitMonitorPermanent sets the "rate_limit_monitor_permanent" field to the value that was provided on create.
+func (u *AccountUpsert) UpdateRateLimitMonitorPermanent() *AccountUpsert {
+	u.SetExcluded(account.FieldRateLimitMonitorPermanent)
+	return u
+}
+
+// SetRateLimitMonitorUntil sets the "rate_limit_monitor_until" field.
+func (u *AccountUpsert) SetRateLimitMonitorUntil(v time.Time) *AccountUpsert {
+	u.Set(account.FieldRateLimitMonitorUntil, v)
+	return u
+}
+
+// UpdateRateLimitMonitorUntil sets the "rate_limit_monitor_until" field to the value that was provided on create.
+func (u *AccountUpsert) UpdateRateLimitMonitorUntil() *AccountUpsert {
+	u.SetExcluded(account.FieldRateLimitMonitorUntil)
+	return u
+}
+
+// ClearRateLimitMonitorUntil clears the value of the "rate_limit_monitor_until" field.
+func (u *AccountUpsert) ClearRateLimitMonitorUntil() *AccountUpsert {
+	u.SetNull(account.FieldRateLimitMonitorUntil)
+	return u
+}
+
+// SetManualSchedulable sets the "manual_schedulable" field.
+func (u *AccountUpsert) SetManualSchedulable(v bool) *AccountUpsert {
+	u.Set(account.FieldManualSchedulable, v)
+	return u
+}
+
+// UpdateManualSchedulable sets the "manual_schedulable" field to the value that was provided on create.
+func (u *AccountUpsert) UpdateManualSchedulable() *AccountUpsert {
+	u.SetExcluded(account.FieldManualSchedulable)
+	return u
+}
+
+// SetFingerprintManualEpoch sets the "fingerprint_manual_epoch" field.
+func (u *AccountUpsert) SetFingerprintManualEpoch(v int64) *AccountUpsert {
+	u.Set(account.FieldFingerprintManualEpoch, v)
+	return u
+}
+
+// UpdateFingerprintManualEpoch sets the "fingerprint_manual_epoch" field to the value that was provided on create.
+func (u *AccountUpsert) UpdateFingerprintManualEpoch() *AccountUpsert {
+	u.SetExcluded(account.FieldFingerprintManualEpoch)
+	return u
+}
+
+// AddFingerprintManualEpoch adds v to the "fingerprint_manual_epoch" field.
+func (u *AccountUpsert) AddFingerprintManualEpoch(v int64) *AccountUpsert {
+	u.Add(account.FieldFingerprintManualEpoch, v)
+	return u
+}
+
+// SetRateLimitMonitorSavedSchedulable sets the "rate_limit_monitor_saved_schedulable" field.
+func (u *AccountUpsert) SetRateLimitMonitorSavedSchedulable(v bool) *AccountUpsert {
+	u.Set(account.FieldRateLimitMonitorSavedSchedulable, v)
+	return u
+}
+
+// UpdateRateLimitMonitorSavedSchedulable sets the "rate_limit_monitor_saved_schedulable" field to the value that was provided on create.
+func (u *AccountUpsert) UpdateRateLimitMonitorSavedSchedulable() *AccountUpsert {
+	u.SetExcluded(account.FieldRateLimitMonitorSavedSchedulable)
+	return u
+}
+
+// ClearRateLimitMonitorSavedSchedulable clears the value of the "rate_limit_monitor_saved_schedulable" field.
+func (u *AccountUpsert) ClearRateLimitMonitorSavedSchedulable() *AccountUpsert {
+	u.SetNull(account.FieldRateLimitMonitorSavedSchedulable)
 	return u
 }
 
@@ -1878,6 +2072,97 @@ func (u *AccountUpsertOne) SetAutoPauseOnExpired(v bool) *AccountUpsertOne {
 func (u *AccountUpsertOne) UpdateAutoPauseOnExpired() *AccountUpsertOne {
 	return u.Update(func(s *AccountUpsert) {
 		s.UpdateAutoPauseOnExpired()
+	})
+}
+
+// SetRateLimitMonitorPermanent sets the "rate_limit_monitor_permanent" field.
+func (u *AccountUpsertOne) SetRateLimitMonitorPermanent(v bool) *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetRateLimitMonitorPermanent(v)
+	})
+}
+
+// UpdateRateLimitMonitorPermanent sets the "rate_limit_monitor_permanent" field to the value that was provided on create.
+func (u *AccountUpsertOne) UpdateRateLimitMonitorPermanent() *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateRateLimitMonitorPermanent()
+	})
+}
+
+// SetRateLimitMonitorUntil sets the "rate_limit_monitor_until" field.
+func (u *AccountUpsertOne) SetRateLimitMonitorUntil(v time.Time) *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetRateLimitMonitorUntil(v)
+	})
+}
+
+// UpdateRateLimitMonitorUntil sets the "rate_limit_monitor_until" field to the value that was provided on create.
+func (u *AccountUpsertOne) UpdateRateLimitMonitorUntil() *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateRateLimitMonitorUntil()
+	})
+}
+
+// ClearRateLimitMonitorUntil clears the value of the "rate_limit_monitor_until" field.
+func (u *AccountUpsertOne) ClearRateLimitMonitorUntil() *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.ClearRateLimitMonitorUntil()
+	})
+}
+
+// SetManualSchedulable sets the "manual_schedulable" field.
+func (u *AccountUpsertOne) SetManualSchedulable(v bool) *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetManualSchedulable(v)
+	})
+}
+
+// UpdateManualSchedulable sets the "manual_schedulable" field to the value that was provided on create.
+func (u *AccountUpsertOne) UpdateManualSchedulable() *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateManualSchedulable()
+	})
+}
+
+// SetFingerprintManualEpoch sets the "fingerprint_manual_epoch" field.
+func (u *AccountUpsertOne) SetFingerprintManualEpoch(v int64) *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetFingerprintManualEpoch(v)
+	})
+}
+
+// AddFingerprintManualEpoch adds v to the "fingerprint_manual_epoch" field.
+func (u *AccountUpsertOne) AddFingerprintManualEpoch(v int64) *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.AddFingerprintManualEpoch(v)
+	})
+}
+
+// UpdateFingerprintManualEpoch sets the "fingerprint_manual_epoch" field to the value that was provided on create.
+func (u *AccountUpsertOne) UpdateFingerprintManualEpoch() *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateFingerprintManualEpoch()
+	})
+}
+
+// SetRateLimitMonitorSavedSchedulable sets the "rate_limit_monitor_saved_schedulable" field.
+func (u *AccountUpsertOne) SetRateLimitMonitorSavedSchedulable(v bool) *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetRateLimitMonitorSavedSchedulable(v)
+	})
+}
+
+// UpdateRateLimitMonitorSavedSchedulable sets the "rate_limit_monitor_saved_schedulable" field to the value that was provided on create.
+func (u *AccountUpsertOne) UpdateRateLimitMonitorSavedSchedulable() *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateRateLimitMonitorSavedSchedulable()
+	})
+}
+
+// ClearRateLimitMonitorSavedSchedulable clears the value of the "rate_limit_monitor_saved_schedulable" field.
+func (u *AccountUpsertOne) ClearRateLimitMonitorSavedSchedulable() *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.ClearRateLimitMonitorSavedSchedulable()
 	})
 }
 
@@ -2684,6 +2969,97 @@ func (u *AccountUpsertBulk) SetAutoPauseOnExpired(v bool) *AccountUpsertBulk {
 func (u *AccountUpsertBulk) UpdateAutoPauseOnExpired() *AccountUpsertBulk {
 	return u.Update(func(s *AccountUpsert) {
 		s.UpdateAutoPauseOnExpired()
+	})
+}
+
+// SetRateLimitMonitorPermanent sets the "rate_limit_monitor_permanent" field.
+func (u *AccountUpsertBulk) SetRateLimitMonitorPermanent(v bool) *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetRateLimitMonitorPermanent(v)
+	})
+}
+
+// UpdateRateLimitMonitorPermanent sets the "rate_limit_monitor_permanent" field to the value that was provided on create.
+func (u *AccountUpsertBulk) UpdateRateLimitMonitorPermanent() *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateRateLimitMonitorPermanent()
+	})
+}
+
+// SetRateLimitMonitorUntil sets the "rate_limit_monitor_until" field.
+func (u *AccountUpsertBulk) SetRateLimitMonitorUntil(v time.Time) *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetRateLimitMonitorUntil(v)
+	})
+}
+
+// UpdateRateLimitMonitorUntil sets the "rate_limit_monitor_until" field to the value that was provided on create.
+func (u *AccountUpsertBulk) UpdateRateLimitMonitorUntil() *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateRateLimitMonitorUntil()
+	})
+}
+
+// ClearRateLimitMonitorUntil clears the value of the "rate_limit_monitor_until" field.
+func (u *AccountUpsertBulk) ClearRateLimitMonitorUntil() *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.ClearRateLimitMonitorUntil()
+	})
+}
+
+// SetManualSchedulable sets the "manual_schedulable" field.
+func (u *AccountUpsertBulk) SetManualSchedulable(v bool) *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetManualSchedulable(v)
+	})
+}
+
+// UpdateManualSchedulable sets the "manual_schedulable" field to the value that was provided on create.
+func (u *AccountUpsertBulk) UpdateManualSchedulable() *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateManualSchedulable()
+	})
+}
+
+// SetFingerprintManualEpoch sets the "fingerprint_manual_epoch" field.
+func (u *AccountUpsertBulk) SetFingerprintManualEpoch(v int64) *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetFingerprintManualEpoch(v)
+	})
+}
+
+// AddFingerprintManualEpoch adds v to the "fingerprint_manual_epoch" field.
+func (u *AccountUpsertBulk) AddFingerprintManualEpoch(v int64) *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.AddFingerprintManualEpoch(v)
+	})
+}
+
+// UpdateFingerprintManualEpoch sets the "fingerprint_manual_epoch" field to the value that was provided on create.
+func (u *AccountUpsertBulk) UpdateFingerprintManualEpoch() *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateFingerprintManualEpoch()
+	})
+}
+
+// SetRateLimitMonitorSavedSchedulable sets the "rate_limit_monitor_saved_schedulable" field.
+func (u *AccountUpsertBulk) SetRateLimitMonitorSavedSchedulable(v bool) *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetRateLimitMonitorSavedSchedulable(v)
+	})
+}
+
+// UpdateRateLimitMonitorSavedSchedulable sets the "rate_limit_monitor_saved_schedulable" field to the value that was provided on create.
+func (u *AccountUpsertBulk) UpdateRateLimitMonitorSavedSchedulable() *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateRateLimitMonitorSavedSchedulable()
+	})
+}
+
+// ClearRateLimitMonitorSavedSchedulable clears the value of the "rate_limit_monitor_saved_schedulable" field.
+func (u *AccountUpsertBulk) ClearRateLimitMonitorSavedSchedulable() *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.ClearRateLimitMonitorSavedSchedulable()
 	})
 }
 

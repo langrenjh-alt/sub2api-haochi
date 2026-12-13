@@ -54,12 +54,10 @@ func waitFingerprintBackoff(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-// One history point per scheduled cycle. Only repeated strong evidence for
-// the same unexpected fingerprint can create a hold. An ambiguous or transient
-// outcome never changes an existing hold. No business slot is acquired here.
+// One history point per cycle. A scored pass or mismatch is final; only
+// inconclusive, retryable outcomes consume another attempt.
 func runFingerprintAttempts(ctx context.Context, owns func(context.Context) (bool, error), probe func(context.Context) (fp.Verdict, time.Duration), wait func(context.Context, time.Duration) bool) (fp.Verdict, int) {
 	var last fp.Verdict
-	votes := map[string]int{}
 	for n := 1; n <= fingerprintMaxAttempts; n++ {
 		if ctx.Err() != nil {
 			return last, n - 1
@@ -76,15 +74,8 @@ func runFingerprintAttempts(ctx context.Context, owns func(context.Context) (boo
 		cancel()
 		last = v
 		switch v.Status {
-		case fp.Pass:
+		case fp.Pass, fp.Fail:
 			return v, n
-		case fp.Fail:
-			votes[v.Prediction]++
-			if votes[v.Prediction] >= 2 {
-				return v, n
-			}
-			last.Status = fp.Unknown
-			last.Reason = "mismatch_unconfirmed"
 		default:
 			if !retryFingerprintReason(v.Reason) {
 				return v, n

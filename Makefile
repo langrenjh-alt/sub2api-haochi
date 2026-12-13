@@ -1,4 +1,4 @@
-.PHONY: build build-backend build-frontend test test-backend test-frontend test-frontend-critical
+.PHONY: build build-east build-backend build-frontend test test-backend test-frontend test-frontend-critical
 
 FRONTEND_CRITICAL_VITEST := \
 	src/i18n/__tests__/localeKeyCompleteness.spec.ts \
@@ -34,6 +34,11 @@ FRONTEND_CRITICAL_VITEST := \
 
 # 一键编译前后端
 build: build-backend build-frontend
+
+# Reproduce the pinned Linux/amd64 release, including the embedded UI.
+PYTHON ?= python3
+build-east:
+	$(PYTHON) deploy/east-king-oauth-20261213/build.py
 
 # 编译后端（复用 backend/Makefile）
 build-backend:

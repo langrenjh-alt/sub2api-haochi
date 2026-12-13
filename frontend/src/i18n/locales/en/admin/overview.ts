@@ -1138,6 +1138,26 @@ export default {
         peakMultiplier: 'Peak multiplier',
         multiplierHint: 'Applies to token billing multiplier; image tokens in token billing are also affected. 0 means peak token requests are billed at 0x.'
       },
+      rateLimitMonitor: {
+        "title": "429 monitoring",
+        "hint": "Count actual upstream 429 errors per account in a sliding window. Each group evaluates independently; any triggered hold pauses new scheduling for the account across all groups.",
+        "window_minutes": "Window (minutes)",
+        "threshold": "Error threshold",
+        "pause_minutes": "Pause (minutes)",
+        "pauseHint": "0: count only, no additional pause. -1: permanent hold until reset. Editing or disabling this policy clears its counters and holds. Existing rate-limit rules remain independent.",
+        "invalid": "Enter integers: window 1–10080, threshold 1–10000, pause -1–525600.",
+        "column": "429 status",
+        "permanent": "Permanently paused",
+        "paused": "Scheduling paused",
+        "monitoring": "Monitoring",
+        "off": "Disabled",
+        "count": "Last {minutes} min: {count} errors / threshold {threshold}",
+        "until": "Resumes: {time}",
+        "last": "Last 429: {time}",
+        "reset": "Reset 429 status",
+        "resetConfirm": "Clear this account's 429 counters and monitoring holds across all groups? Manual pauses, existing rate limits and fingerprint holds are preserved.",
+        "resetFailed": "Failed to reset 429 status"
+},
       ipRotation: {
         title: 'IP rotation',
         hint: 'Periodically assign group accounts a different available IP from IP Management. Existing bindings stay when no alternative is available.',
@@ -1156,15 +1176,15 @@ export default {
       },
       fingerprint: {
         title: "Model fingerprint monitoring",
-        hint: "Checks OpenAI OAuth accounts in this group only. Monitoring uses separate concurrency. Each attempt uses up to three requests, with at most three attempts per cycle; requests consume account quota. The bank groups gpt-6-astra and gpt-6.1-sol together.",
+        hint: "Checks OpenAI OAuth accounts with manual scheduling enabled. Scheduled checks continue when fingerprint or 429 monitoring pauses scheduling. Other disabled accounts are skipped; manual off takes precedence. Up to 16 monitor tasks per instance; one per account. Monitoring uses separate concurrency. Each attempt uses up to three requests, with at most three attempts per cycle; requests consume account quota. The bank groups gpt-6-astra and gpt-6.1-sol together. gpt-6.2-sol and gpt-6.2-astra have separate reference classes.",
         interval: "Interval (minutes)",
         models: "Model IDs (one per line)",
         pause: "Pause account scheduling on mismatch",
-        pauseHint: "Two confident matches to the same unexpected class are required to pause an account across groups. A subsequent match only clears this monitor’s hold. Network errors, rate limits and uncertain results do not change scheduling.",
+        pauseHint: "The first confident mismatch marks the model as degraded without retrying this cycle. If enabled, pausing applies across groups. A subsequent match only clears this monitor’s hold. Network errors, rate limits and uncertain results do not change scheduling.",
         invalid: "Enter an integer interval from 1 to 1440 and 1–8 distinct, valid model IDs.",
         held: "Scheduling paused",
         pass: "Match",
-        fail: "Mismatch",
+        fail: "Degraded",
         unknown: "Inconclusive",
         pending: "Awaiting first check",
         history: "Check history",
@@ -1338,6 +1358,12 @@ export default {
         targetModelPlaceholder: 'e.g., gpt-5.4',
         removeExactMapping: 'Remove Exact Mapping'
       },
+      siwc: {
+        title: 'siwc',
+        enabled: 'On: ChatGPT accounts in this group call models through SIWC',
+        disabled: 'Off: keep using the ChatGPT Codex route',
+        hint: 'When enabled, every openai/oauth (ChatGPT) account in this group must be authorized with Sign in with ChatGPT. Unauthorized accounts are not scheduled, and these groups only serve /v1/responses.'
+      },
       openaiLive: {
         title: 'OpenAI Live',
         allow: 'Allow Live access',
@@ -1350,6 +1376,8 @@ export default {
         title: 'OpenAI Fast mode',
         force: 'Force Fast (priority)',
         hint: 'Forces service_tier=priority on OpenAI requests in this group. The global Fast/Flex policy can still filter or block it. New requests update immediately after saving; existing WebSocket sessions must reconnect.',
+        forceUltrafast: 'Force Ultra Fast (ultrafast)',
+        ultrafastHint: 'Forces Ultra Fast (service_tier=ultrafast) on supported models. Pro 200 includes GPT-6.2 Sol Ultrafast. Pro 500 includes both Sol and Astra Ultrafast. Other subscriptions use the tiers advertised by their account. If unavailable, Force Fast takes precedence over the client tier. GPT-6.2 Sol and Astra cost 3× Standard through February 28, 2027 (Pacific time), then 6×. GPT-6 Astra and GPT-6.1 Sol cost 6×. Free Fast excludes Ultra Fast.',
         free: 'Free Fast',
         freeHint: 'Fast requests in this group still use the priority tier, but customers are charged the equivalent Standard price.'
       },

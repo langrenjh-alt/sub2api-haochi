@@ -139,6 +139,11 @@ func (p *OpenAITokenProvider) GetAccessToken(ctx context.Context, account *Accou
 	if account.Platform != PlatformOpenAI || account.Type != AccountTypeOAuth {
 		return "", errors.New("not an openai oauth account")
 	}
+	if account.ProxyID != nil {
+		if _, err := resolveOpenAIAccountProxyURL(ctx, account, nil); err != nil {
+			return "", err
+		}
+	}
 
 	cacheKey := OpenAITokenCacheKey(account)
 

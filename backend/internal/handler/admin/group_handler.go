@@ -213,6 +213,7 @@ type CreateGroupRequest struct {
 	PeakRateMultiplier           *float64 `json:"peak_rate_multiplier"`
 
 	FingerprintMonitor *service.FingerprintMonitor `json:"fingerprint_monitor"`
+	RateLimitMonitor   *service.RateLimitMonitor   `json:"rate_limit_monitor"`
 	IPRotation         *service.IPRotation         `json:"ip_rotation"`
 
 	RefundConcurrencyEnabled           bool `json:"refund_concurrency_enabled"`
@@ -246,9 +247,11 @@ type CreateGroupRequest struct {
 	AllowMessagesDispatch       bool                                      `json:"allow_messages_dispatch"`
 	AllowLive                   bool                                      `json:"allow_live"`
 	ForceOpenAIFast             bool                                      `json:"force_openai_fast"`
+	ForceOpenAIUltrafast        bool                                      `json:"force_openai_ultrafast"`
 	FreeOpenAIFast              bool                                      `json:"free_openai_fast"`
 	RequireOAuthOnly            bool                                      `json:"require_oauth_only"`
 	RequirePrivacySet           bool                                      `json:"require_privacy_set"`
+	SIWCEnabled                 bool                                      `json:"siwc_enabled"`
 	DefaultMappedModel          string                                    `json:"default_mapped_model"`
 	MessagesDispatchModelConfig service.OpenAIMessagesDispatchModelConfig `json:"messages_dispatch_model_config"`
 	ModelAllowlist              service.GroupModelAllowlist               `json:"model_allowlist"`
@@ -297,6 +300,7 @@ type UpdateGroupRequest struct {
 	PeakRateMultiplier           *float64 `json:"peak_rate_multiplier"`
 
 	FingerprintMonitor *service.FingerprintMonitor `json:"fingerprint_monitor"`
+	RateLimitMonitor   *service.RateLimitMonitor   `json:"rate_limit_monitor"`
 	IPRotation         *service.IPRotation         `json:"ip_rotation"`
 
 	RefundConcurrencyEnabled           *bool `json:"refund_concurrency_enabled"`
@@ -330,9 +334,11 @@ type UpdateGroupRequest struct {
 	AllowMessagesDispatch       *bool                                      `json:"allow_messages_dispatch"`
 	AllowLive                   *bool                                      `json:"allow_live"`
 	ForceOpenAIFast             *bool                                      `json:"force_openai_fast"`
+	ForceOpenAIUltrafast        *bool                                      `json:"force_openai_ultrafast"`
 	FreeOpenAIFast              *bool                                      `json:"free_openai_fast"`
 	RequireOAuthOnly            *bool                                      `json:"require_oauth_only"`
 	RequirePrivacySet           *bool                                      `json:"require_privacy_set"`
+	SIWCEnabled                 *bool                                      `json:"siwc_enabled"`
 	DefaultMappedModel          *string                                    `json:"default_mapped_model"`
 	MessagesDispatchModelConfig *service.OpenAIMessagesDispatchModelConfig `json:"messages_dispatch_model_config"`
 	ModelAllowlist              *service.GroupModelAllowlist               `json:"model_allowlist"`
@@ -710,6 +716,7 @@ func (h *GroupHandler) Create(c *gin.Context) {
 		PeakRateMultiplier:           req.PeakRateMultiplier,
 
 		FingerprintMonitor:                 req.FingerprintMonitor,
+		RateLimitMonitor:                   req.RateLimitMonitor,
 		IPRotation:                         req.IPRotation,
 		RefundConcurrencyEnabled:           req.RefundConcurrencyEnabled,
 		RefundConcurrencyNewRequestPercent: req.RefundConcurrencyNewRequestPercent,
@@ -739,9 +746,11 @@ func (h *GroupHandler) Create(c *gin.Context) {
 		AllowMessagesDispatch:           req.AllowMessagesDispatch,
 		AllowLive:                       req.AllowLive,
 		ForceOpenAIFast:                 req.ForceOpenAIFast,
+		ForceOpenAIUltrafast:            req.ForceOpenAIUltrafast,
 		FreeOpenAIFast:                  req.FreeOpenAIFast,
 		RequireOAuthOnly:                req.RequireOAuthOnly,
 		RequirePrivacySet:               req.RequirePrivacySet,
+		SIWCEnabled:                     req.SIWCEnabled,
 		DefaultMappedModel:              req.DefaultMappedModel,
 		MessagesDispatchModelConfig:     req.MessagesDispatchModelConfig,
 		ModelAllowlist:                  req.ModelAllowlist,
@@ -864,6 +873,7 @@ func (h *GroupHandler) Update(c *gin.Context) {
 		PeakRateMultiplier:           req.PeakRateMultiplier,
 
 		FingerprintMonitor:                 req.FingerprintMonitor,
+		RateLimitMonitor:                   req.RateLimitMonitor,
 		IPRotation:                         req.IPRotation,
 		RefundConcurrencyEnabled:           req.RefundConcurrencyEnabled,
 		RefundConcurrencyNewRequestPercent: req.RefundConcurrencyNewRequestPercent,
@@ -893,9 +903,11 @@ func (h *GroupHandler) Update(c *gin.Context) {
 		AllowMessagesDispatch:           req.AllowMessagesDispatch,
 		AllowLive:                       req.AllowLive,
 		ForceOpenAIFast:                 req.ForceOpenAIFast,
+		ForceOpenAIUltrafast:            req.ForceOpenAIUltrafast,
 		FreeOpenAIFast:                  req.FreeOpenAIFast,
 		RequireOAuthOnly:                req.RequireOAuthOnly,
 		RequirePrivacySet:               req.RequirePrivacySet,
+		SIWCEnabled:                     req.SIWCEnabled,
 		DefaultMappedModel:              req.DefaultMappedModel,
 		MessagesDispatchModelConfig:     req.MessagesDispatchModelConfig,
 		ModelAllowlist:                  req.ModelAllowlist,

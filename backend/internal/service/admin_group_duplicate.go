@@ -106,6 +106,7 @@ func cloneGroupForDuplicate(source *Group, operationID string) *Group {
 		PeakRateMultiplier: source.PeakRateMultiplier,
 
 		FingerprintMonitor:                 source.FingerprintMonitor,
+		RateLimitMonitor:                   source.RateLimitMonitor,
 		IPRotation:                         source.IPRotation,
 		RefundConcurrencyEnabled:           source.RefundConcurrencyEnabled,
 		RefundConcurrencyNewRequestPercent: source.RefundConcurrencyNewRequestPercent,
@@ -153,9 +154,11 @@ func cloneGroupForDuplicate(source *Group, operationID string) *Group {
 		AllowMessagesDispatch:           source.AllowMessagesDispatch,
 		AllowLive:                       source.AllowLive,
 		ForceOpenAIFast:                 source.ForceOpenAIFast,
+		ForceOpenAIUltrafast:            source.ForceOpenAIUltrafast,
 		FreeOpenAIFast:                  source.FreeOpenAIFast,
 		RequireOAuthOnly:                source.RequireOAuthOnly,
 		RequirePrivacySet:               source.RequirePrivacySet,
+		SIWCEnabled:                     source.SIWCEnabled,
 		DefaultMappedModel:              source.DefaultMappedModel,
 		MessagesDispatchModelConfig:     cloneGroupMessagesDispatchModelConfig(source.MessagesDispatchModelConfig),
 		ModelAllowlist: GroupModelAllowlist{

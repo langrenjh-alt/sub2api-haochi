@@ -356,6 +356,95 @@ func (_u *AccountUpdate) SetNillableAutoPauseOnExpired(v *bool) *AccountUpdate {
 	return _u
 }
 
+// SetRateLimitMonitorPermanent sets the "rate_limit_monitor_permanent" field.
+func (_u *AccountUpdate) SetRateLimitMonitorPermanent(v bool) *AccountUpdate {
+	_u.mutation.SetRateLimitMonitorPermanent(v)
+	return _u
+}
+
+// SetNillableRateLimitMonitorPermanent sets the "rate_limit_monitor_permanent" field if the given value is not nil.
+func (_u *AccountUpdate) SetNillableRateLimitMonitorPermanent(v *bool) *AccountUpdate {
+	if v != nil {
+		_u.SetRateLimitMonitorPermanent(*v)
+	}
+	return _u
+}
+
+// SetRateLimitMonitorUntil sets the "rate_limit_monitor_until" field.
+func (_u *AccountUpdate) SetRateLimitMonitorUntil(v time.Time) *AccountUpdate {
+	_u.mutation.SetRateLimitMonitorUntil(v)
+	return _u
+}
+
+// SetNillableRateLimitMonitorUntil sets the "rate_limit_monitor_until" field if the given value is not nil.
+func (_u *AccountUpdate) SetNillableRateLimitMonitorUntil(v *time.Time) *AccountUpdate {
+	if v != nil {
+		_u.SetRateLimitMonitorUntil(*v)
+	}
+	return _u
+}
+
+// ClearRateLimitMonitorUntil clears the value of the "rate_limit_monitor_until" field.
+func (_u *AccountUpdate) ClearRateLimitMonitorUntil() *AccountUpdate {
+	_u.mutation.ClearRateLimitMonitorUntil()
+	return _u
+}
+
+// SetManualSchedulable sets the "manual_schedulable" field.
+func (_u *AccountUpdate) SetManualSchedulable(v bool) *AccountUpdate {
+	_u.mutation.SetManualSchedulable(v)
+	return _u
+}
+
+// SetNillableManualSchedulable sets the "manual_schedulable" field if the given value is not nil.
+func (_u *AccountUpdate) SetNillableManualSchedulable(v *bool) *AccountUpdate {
+	if v != nil {
+		_u.SetManualSchedulable(*v)
+	}
+	return _u
+}
+
+// SetFingerprintManualEpoch sets the "fingerprint_manual_epoch" field.
+func (_u *AccountUpdate) SetFingerprintManualEpoch(v int64) *AccountUpdate {
+	_u.mutation.ResetFingerprintManualEpoch()
+	_u.mutation.SetFingerprintManualEpoch(v)
+	return _u
+}
+
+// SetNillableFingerprintManualEpoch sets the "fingerprint_manual_epoch" field if the given value is not nil.
+func (_u *AccountUpdate) SetNillableFingerprintManualEpoch(v *int64) *AccountUpdate {
+	if v != nil {
+		_u.SetFingerprintManualEpoch(*v)
+	}
+	return _u
+}
+
+// AddFingerprintManualEpoch adds value to the "fingerprint_manual_epoch" field.
+func (_u *AccountUpdate) AddFingerprintManualEpoch(v int64) *AccountUpdate {
+	_u.mutation.AddFingerprintManualEpoch(v)
+	return _u
+}
+
+// SetRateLimitMonitorSavedSchedulable sets the "rate_limit_monitor_saved_schedulable" field.
+func (_u *AccountUpdate) SetRateLimitMonitorSavedSchedulable(v bool) *AccountUpdate {
+	_u.mutation.SetRateLimitMonitorSavedSchedulable(v)
+	return _u
+}
+
+// SetNillableRateLimitMonitorSavedSchedulable sets the "rate_limit_monitor_saved_schedulable" field if the given value is not nil.
+func (_u *AccountUpdate) SetNillableRateLimitMonitorSavedSchedulable(v *bool) *AccountUpdate {
+	if v != nil {
+		_u.SetRateLimitMonitorSavedSchedulable(*v)
+	}
+	return _u
+}
+
+// ClearRateLimitMonitorSavedSchedulable clears the value of the "rate_limit_monitor_saved_schedulable" field.
+func (_u *AccountUpdate) ClearRateLimitMonitorSavedSchedulable() *AccountUpdate {
+	_u.mutation.ClearRateLimitMonitorSavedSchedulable()
+	return _u
+}
+
 // SetFingerprintHoldCount sets the "fingerprint_hold_count" field.
 func (_u *AccountUpdate) SetFingerprintHoldCount(v int) *AccountUpdate {
 	_u.mutation.ResetFingerprintHoldCount()
@@ -798,6 +887,11 @@ func (_u *AccountUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Account.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.FingerprintManualEpoch(); ok {
+		if err := account.FingerprintManualEpochValidator(v); err != nil {
+			return &ValidationError{Name: "fingerprint_manual_epoch", err: fmt.Errorf(`ent: validator failed for field "Account.fingerprint_manual_epoch": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.FingerprintHoldCount(); ok {
 		if err := account.FingerprintHoldCountValidator(v); err != nil {
 			return &ValidationError{Name: "fingerprint_hold_count", err: fmt.Errorf(`ent: validator failed for field "Account.fingerprint_hold_count": %w`, err)}
@@ -917,6 +1011,30 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AutoPauseOnExpired(); ok {
 		_spec.SetField(account.FieldAutoPauseOnExpired, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.RateLimitMonitorPermanent(); ok {
+		_spec.SetField(account.FieldRateLimitMonitorPermanent, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.RateLimitMonitorUntil(); ok {
+		_spec.SetField(account.FieldRateLimitMonitorUntil, field.TypeTime, value)
+	}
+	if _u.mutation.RateLimitMonitorUntilCleared() {
+		_spec.ClearField(account.FieldRateLimitMonitorUntil, field.TypeTime)
+	}
+	if value, ok := _u.mutation.ManualSchedulable(); ok {
+		_spec.SetField(account.FieldManualSchedulable, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.FingerprintManualEpoch(); ok {
+		_spec.SetField(account.FieldFingerprintManualEpoch, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedFingerprintManualEpoch(); ok {
+		_spec.AddField(account.FieldFingerprintManualEpoch, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.RateLimitMonitorSavedSchedulable(); ok {
+		_spec.SetField(account.FieldRateLimitMonitorSavedSchedulable, field.TypeBool, value)
+	}
+	if _u.mutation.RateLimitMonitorSavedSchedulableCleared() {
+		_spec.ClearField(account.FieldRateLimitMonitorSavedSchedulable, field.TypeBool)
 	}
 	if value, ok := _u.mutation.FingerprintHoldCount(); ok {
 		_spec.SetField(account.FieldFingerprintHoldCount, field.TypeInt, value)
@@ -1528,6 +1646,95 @@ func (_u *AccountUpdateOne) SetNillableAutoPauseOnExpired(v *bool) *AccountUpdat
 	return _u
 }
 
+// SetRateLimitMonitorPermanent sets the "rate_limit_monitor_permanent" field.
+func (_u *AccountUpdateOne) SetRateLimitMonitorPermanent(v bool) *AccountUpdateOne {
+	_u.mutation.SetRateLimitMonitorPermanent(v)
+	return _u
+}
+
+// SetNillableRateLimitMonitorPermanent sets the "rate_limit_monitor_permanent" field if the given value is not nil.
+func (_u *AccountUpdateOne) SetNillableRateLimitMonitorPermanent(v *bool) *AccountUpdateOne {
+	if v != nil {
+		_u.SetRateLimitMonitorPermanent(*v)
+	}
+	return _u
+}
+
+// SetRateLimitMonitorUntil sets the "rate_limit_monitor_until" field.
+func (_u *AccountUpdateOne) SetRateLimitMonitorUntil(v time.Time) *AccountUpdateOne {
+	_u.mutation.SetRateLimitMonitorUntil(v)
+	return _u
+}
+
+// SetNillableRateLimitMonitorUntil sets the "rate_limit_monitor_until" field if the given value is not nil.
+func (_u *AccountUpdateOne) SetNillableRateLimitMonitorUntil(v *time.Time) *AccountUpdateOne {
+	if v != nil {
+		_u.SetRateLimitMonitorUntil(*v)
+	}
+	return _u
+}
+
+// ClearRateLimitMonitorUntil clears the value of the "rate_limit_monitor_until" field.
+func (_u *AccountUpdateOne) ClearRateLimitMonitorUntil() *AccountUpdateOne {
+	_u.mutation.ClearRateLimitMonitorUntil()
+	return _u
+}
+
+// SetManualSchedulable sets the "manual_schedulable" field.
+func (_u *AccountUpdateOne) SetManualSchedulable(v bool) *AccountUpdateOne {
+	_u.mutation.SetManualSchedulable(v)
+	return _u
+}
+
+// SetNillableManualSchedulable sets the "manual_schedulable" field if the given value is not nil.
+func (_u *AccountUpdateOne) SetNillableManualSchedulable(v *bool) *AccountUpdateOne {
+	if v != nil {
+		_u.SetManualSchedulable(*v)
+	}
+	return _u
+}
+
+// SetFingerprintManualEpoch sets the "fingerprint_manual_epoch" field.
+func (_u *AccountUpdateOne) SetFingerprintManualEpoch(v int64) *AccountUpdateOne {
+	_u.mutation.ResetFingerprintManualEpoch()
+	_u.mutation.SetFingerprintManualEpoch(v)
+	return _u
+}
+
+// SetNillableFingerprintManualEpoch sets the "fingerprint_manual_epoch" field if the given value is not nil.
+func (_u *AccountUpdateOne) SetNillableFingerprintManualEpoch(v *int64) *AccountUpdateOne {
+	if v != nil {
+		_u.SetFingerprintManualEpoch(*v)
+	}
+	return _u
+}
+
+// AddFingerprintManualEpoch adds value to the "fingerprint_manual_epoch" field.
+func (_u *AccountUpdateOne) AddFingerprintManualEpoch(v int64) *AccountUpdateOne {
+	_u.mutation.AddFingerprintManualEpoch(v)
+	return _u
+}
+
+// SetRateLimitMonitorSavedSchedulable sets the "rate_limit_monitor_saved_schedulable" field.
+func (_u *AccountUpdateOne) SetRateLimitMonitorSavedSchedulable(v bool) *AccountUpdateOne {
+	_u.mutation.SetRateLimitMonitorSavedSchedulable(v)
+	return _u
+}
+
+// SetNillableRateLimitMonitorSavedSchedulable sets the "rate_limit_monitor_saved_schedulable" field if the given value is not nil.
+func (_u *AccountUpdateOne) SetNillableRateLimitMonitorSavedSchedulable(v *bool) *AccountUpdateOne {
+	if v != nil {
+		_u.SetRateLimitMonitorSavedSchedulable(*v)
+	}
+	return _u
+}
+
+// ClearRateLimitMonitorSavedSchedulable clears the value of the "rate_limit_monitor_saved_schedulable" field.
+func (_u *AccountUpdateOne) ClearRateLimitMonitorSavedSchedulable() *AccountUpdateOne {
+	_u.mutation.ClearRateLimitMonitorSavedSchedulable()
+	return _u
+}
+
 // SetFingerprintHoldCount sets the "fingerprint_hold_count" field.
 func (_u *AccountUpdateOne) SetFingerprintHoldCount(v int) *AccountUpdateOne {
 	_u.mutation.ResetFingerprintHoldCount()
@@ -1983,6 +2190,11 @@ func (_u *AccountUpdateOne) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Account.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.FingerprintManualEpoch(); ok {
+		if err := account.FingerprintManualEpochValidator(v); err != nil {
+			return &ValidationError{Name: "fingerprint_manual_epoch", err: fmt.Errorf(`ent: validator failed for field "Account.fingerprint_manual_epoch": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.FingerprintHoldCount(); ok {
 		if err := account.FingerprintHoldCountValidator(v); err != nil {
 			return &ValidationError{Name: "fingerprint_hold_count", err: fmt.Errorf(`ent: validator failed for field "Account.fingerprint_hold_count": %w`, err)}
@@ -2119,6 +2331,30 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 	}
 	if value, ok := _u.mutation.AutoPauseOnExpired(); ok {
 		_spec.SetField(account.FieldAutoPauseOnExpired, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.RateLimitMonitorPermanent(); ok {
+		_spec.SetField(account.FieldRateLimitMonitorPermanent, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.RateLimitMonitorUntil(); ok {
+		_spec.SetField(account.FieldRateLimitMonitorUntil, field.TypeTime, value)
+	}
+	if _u.mutation.RateLimitMonitorUntilCleared() {
+		_spec.ClearField(account.FieldRateLimitMonitorUntil, field.TypeTime)
+	}
+	if value, ok := _u.mutation.ManualSchedulable(); ok {
+		_spec.SetField(account.FieldManualSchedulable, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.FingerprintManualEpoch(); ok {
+		_spec.SetField(account.FieldFingerprintManualEpoch, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedFingerprintManualEpoch(); ok {
+		_spec.AddField(account.FieldFingerprintManualEpoch, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.RateLimitMonitorSavedSchedulable(); ok {
+		_spec.SetField(account.FieldRateLimitMonitorSavedSchedulable, field.TypeBool, value)
+	}
+	if _u.mutation.RateLimitMonitorSavedSchedulableCleared() {
+		_spec.ClearField(account.FieldRateLimitMonitorSavedSchedulable, field.TypeBool)
 	}
 	if value, ok := _u.mutation.FingerprintHoldCount(); ok {
 		_spec.SetField(account.FieldFingerprintHoldCount, field.TypeInt, value)

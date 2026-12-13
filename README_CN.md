@@ -18,6 +18,8 @@
 
 </div>
 
+**[复现美东线上版](deploy/east-king-oauth-20261213/README.md)**：完整克隆后按发布说明准备工具，运行 `python deploy/east-king-oauth-20261213/build.py`，自动校验 Linux/amd64 程序与线上 SHA-256 一致。
+
 
 ## ⚠️ 重要提醒
 

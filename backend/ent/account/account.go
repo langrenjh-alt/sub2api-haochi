@@ -56,6 +56,16 @@ const (
 	FieldExpiresAt = "expires_at"
 	// FieldAutoPauseOnExpired holds the string denoting the auto_pause_on_expired field in the database.
 	FieldAutoPauseOnExpired = "auto_pause_on_expired"
+	// FieldRateLimitMonitorPermanent holds the string denoting the rate_limit_monitor_permanent field in the database.
+	FieldRateLimitMonitorPermanent = "rate_limit_monitor_permanent"
+	// FieldRateLimitMonitorUntil holds the string denoting the rate_limit_monitor_until field in the database.
+	FieldRateLimitMonitorUntil = "rate_limit_monitor_until"
+	// FieldManualSchedulable holds the string denoting the manual_schedulable field in the database.
+	FieldManualSchedulable = "manual_schedulable"
+	// FieldFingerprintManualEpoch holds the string denoting the fingerprint_manual_epoch field in the database.
+	FieldFingerprintManualEpoch = "fingerprint_manual_epoch"
+	// FieldRateLimitMonitorSavedSchedulable holds the string denoting the rate_limit_monitor_saved_schedulable field in the database.
+	FieldRateLimitMonitorSavedSchedulable = "rate_limit_monitor_saved_schedulable"
 	// FieldFingerprintHoldCount holds the string denoting the fingerprint_hold_count field in the database.
 	FieldFingerprintHoldCount = "fingerprint_hold_count"
 	// FieldSchedulable holds the string denoting the schedulable field in the database.
@@ -153,6 +163,11 @@ var Columns = []string{
 	FieldLastUsedAt,
 	FieldExpiresAt,
 	FieldAutoPauseOnExpired,
+	FieldRateLimitMonitorPermanent,
+	FieldRateLimitMonitorUntil,
+	FieldManualSchedulable,
+	FieldFingerprintManualEpoch,
+	FieldRateLimitMonitorSavedSchedulable,
 	FieldFingerprintHoldCount,
 	FieldSchedulable,
 	FieldRateLimitedAt,
@@ -219,6 +234,14 @@ var (
 	StatusValidator func(string) error
 	// DefaultAutoPauseOnExpired holds the default value on creation for the "auto_pause_on_expired" field.
 	DefaultAutoPauseOnExpired bool
+	// DefaultRateLimitMonitorPermanent holds the default value on creation for the "rate_limit_monitor_permanent" field.
+	DefaultRateLimitMonitorPermanent bool
+	// DefaultManualSchedulable holds the default value on creation for the "manual_schedulable" field.
+	DefaultManualSchedulable bool
+	// DefaultFingerprintManualEpoch holds the default value on creation for the "fingerprint_manual_epoch" field.
+	DefaultFingerprintManualEpoch int64
+	// FingerprintManualEpochValidator is a validator for the "fingerprint_manual_epoch" field. It is called by the builders before save.
+	FingerprintManualEpochValidator func(int64) error
 	// DefaultFingerprintHoldCount holds the default value on creation for the "fingerprint_hold_count" field.
 	DefaultFingerprintHoldCount int
 	// FingerprintHoldCountValidator is a validator for the "fingerprint_hold_count" field. It is called by the builders before save.
@@ -351,6 +374,31 @@ func ByExpiresAt(opts ...sql.OrderTermOption) OrderOption {
 // ByAutoPauseOnExpired orders the results by the auto_pause_on_expired field.
 func ByAutoPauseOnExpired(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAutoPauseOnExpired, opts...).ToFunc()
+}
+
+// ByRateLimitMonitorPermanent orders the results by the rate_limit_monitor_permanent field.
+func ByRateLimitMonitorPermanent(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRateLimitMonitorPermanent, opts...).ToFunc()
+}
+
+// ByRateLimitMonitorUntil orders the results by the rate_limit_monitor_until field.
+func ByRateLimitMonitorUntil(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRateLimitMonitorUntil, opts...).ToFunc()
+}
+
+// ByManualSchedulable orders the results by the manual_schedulable field.
+func ByManualSchedulable(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldManualSchedulable, opts...).ToFunc()
+}
+
+// ByFingerprintManualEpoch orders the results by the fingerprint_manual_epoch field.
+func ByFingerprintManualEpoch(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFingerprintManualEpoch, opts...).ToFunc()
+}
+
+// ByRateLimitMonitorSavedSchedulable orders the results by the rate_limit_monitor_saved_schedulable field.
+func ByRateLimitMonitorSavedSchedulable(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRateLimitMonitorSavedSchedulable, opts...).ToFunc()
 }
 
 // ByFingerprintHoldCount orders the results by the fingerprint_hold_count field.

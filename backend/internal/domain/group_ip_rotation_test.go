@@ -2,8 +2,9 @@ package domain
 
 import (
 	"encoding/json"
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestGroupIPRotationPolicy(t *testing.T) {

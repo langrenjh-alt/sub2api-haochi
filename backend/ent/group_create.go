@@ -112,6 +112,20 @@ func (_c *GroupCreate) SetNillableRateMultiplier(v *float64) *GroupCreate {
 	return _c
 }
 
+// SetRateLimitMonitor sets the "rate_limit_monitor" field.
+func (_c *GroupCreate) SetRateLimitMonitor(v domain.RateLimitMonitor) *GroupCreate {
+	_c.mutation.SetRateLimitMonitor(v)
+	return _c
+}
+
+// SetNillableRateLimitMonitor sets the "rate_limit_monitor" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableRateLimitMonitor(v *domain.RateLimitMonitor) *GroupCreate {
+	if v != nil {
+		_c.SetRateLimitMonitor(*v)
+	}
+	return _c
+}
+
 // SetFingerprintMonitor sets the "fingerprint_monitor" field.
 func (_c *GroupCreate) SetFingerprintMonitor(v domain.FingerprintMonitor) *GroupCreate {
 	_c.mutation.SetFingerprintMonitor(v)
@@ -192,6 +206,20 @@ func (_c *GroupCreate) SetPeakRateMultiplier(v float64) *GroupCreate {
 func (_c *GroupCreate) SetNillablePeakRateMultiplier(v *float64) *GroupCreate {
 	if v != nil {
 		_c.SetPeakRateMultiplier(*v)
+	}
+	return _c
+}
+
+// SetSiwcEnabled sets the "siwc_enabled" field.
+func (_c *GroupCreate) SetSiwcEnabled(v bool) *GroupCreate {
+	_c.mutation.SetSiwcEnabled(v)
+	return _c
+}
+
+// SetNillableSiwcEnabled sets the "siwc_enabled" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableSiwcEnabled(v *bool) *GroupCreate {
+	if v != nil {
+		_c.SetSiwcEnabled(*v)
 	}
 	return _c
 }
@@ -766,6 +794,20 @@ func (_c *GroupCreate) SetNillableForceOpenaiFast(v *bool) *GroupCreate {
 	return _c
 }
 
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (_c *GroupCreate) SetForceOpenaiUltrafast(v bool) *GroupCreate {
+	_c.mutation.SetForceOpenaiUltrafast(v)
+	return _c
+}
+
+// SetNillableForceOpenaiUltrafast sets the "force_openai_ultrafast" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableForceOpenaiUltrafast(v *bool) *GroupCreate {
+	if v != nil {
+		_c.SetForceOpenaiUltrafast(*v)
+	}
+	return _c
+}
+
 // SetFreeOpenaiFast sets the "free_openai_fast" field.
 func (_c *GroupCreate) SetFreeOpenaiFast(v bool) *GroupCreate {
 	_c.mutation.SetFreeOpenaiFast(v)
@@ -1131,6 +1173,13 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultRateMultiplier
 		_c.mutation.SetRateMultiplier(v)
 	}
+	if _, ok := _c.mutation.RateLimitMonitor(); !ok {
+		if group.DefaultRateLimitMonitor == nil {
+			return fmt.Errorf("ent: uninitialized group.DefaultRateLimitMonitor (forgotten import ent/runtime?)")
+		}
+		v := group.DefaultRateLimitMonitor()
+		_c.mutation.SetRateLimitMonitor(v)
+	}
 	if _, ok := _c.mutation.FingerprintMonitor(); !ok {
 		v := group.DefaultFingerprintMonitor
 		_c.mutation.SetFingerprintMonitor(v)
@@ -1154,6 +1203,10 @@ func (_c *GroupCreate) defaults() error {
 	if _, ok := _c.mutation.PeakRateMultiplier(); !ok {
 		v := group.DefaultPeakRateMultiplier
 		_c.mutation.SetPeakRateMultiplier(v)
+	}
+	if _, ok := _c.mutation.SiwcEnabled(); !ok {
+		v := group.DefaultSiwcEnabled
+		_c.mutation.SetSiwcEnabled(v)
 	}
 	if _, ok := _c.mutation.IsExclusive(); !ok {
 		v := group.DefaultIsExclusive
@@ -1247,6 +1300,10 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultForceOpenaiFast
 		_c.mutation.SetForceOpenaiFast(v)
 	}
+	if _, ok := _c.mutation.ForceOpenaiUltrafast(); !ok {
+		v := group.DefaultForceOpenaiUltrafast
+		_c.mutation.SetForceOpenaiUltrafast(v)
+	}
 	if _, ok := _c.mutation.FreeOpenaiFast(); !ok {
 		v := group.DefaultFreeOpenaiFast
 		_c.mutation.SetFreeOpenaiFast(v)
@@ -1336,6 +1393,9 @@ func (_c *GroupCreate) check() error {
 	if _, ok := _c.mutation.RateMultiplier(); !ok {
 		return &ValidationError{Name: "rate_multiplier", err: errors.New(`ent: missing required field "Group.rate_multiplier"`)}
 	}
+	if _, ok := _c.mutation.RateLimitMonitor(); !ok {
+		return &ValidationError{Name: "rate_limit_monitor", err: errors.New(`ent: missing required field "Group.rate_limit_monitor"`)}
+	}
 	if _, ok := _c.mutation.FingerprintMonitor(); !ok {
 		return &ValidationError{Name: "fingerprint_monitor", err: errors.New(`ent: missing required field "Group.fingerprint_monitor"`)}
 	}
@@ -1363,6 +1423,9 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.PeakRateMultiplier(); !ok {
 		return &ValidationError{Name: "peak_rate_multiplier", err: errors.New(`ent: missing required field "Group.peak_rate_multiplier"`)}
+	}
+	if _, ok := _c.mutation.SiwcEnabled(); !ok {
+		return &ValidationError{Name: "siwc_enabled", err: errors.New(`ent: missing required field "Group.siwc_enabled"`)}
 	}
 	if _, ok := _c.mutation.IsExclusive(); !ok {
 		return &ValidationError{Name: "is_exclusive", err: errors.New(`ent: missing required field "Group.is_exclusive"`)}
@@ -1472,6 +1535,9 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.ForceOpenaiFast(); !ok {
 		return &ValidationError{Name: "force_openai_fast", err: errors.New(`ent: missing required field "Group.force_openai_fast"`)}
+	}
+	if _, ok := _c.mutation.ForceOpenaiUltrafast(); !ok {
+		return &ValidationError{Name: "force_openai_ultrafast", err: errors.New(`ent: missing required field "Group.force_openai_ultrafast"`)}
 	}
 	if _, ok := _c.mutation.FreeOpenaiFast(); !ok {
 		return &ValidationError{Name: "free_openai_fast", err: errors.New(`ent: missing required field "Group.free_openai_fast"`)}
@@ -1596,6 +1662,10 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 		_spec.SetField(group.FieldRateMultiplier, field.TypeFloat64, value)
 		_node.RateMultiplier = value
 	}
+	if value, ok := _c.mutation.RateLimitMonitor(); ok {
+		_spec.SetField(group.FieldRateLimitMonitor, field.TypeJSON, value)
+		_node.RateLimitMonitor = value
+	}
 	if value, ok := _c.mutation.FingerprintMonitor(); ok {
 		_spec.SetField(group.FieldFingerprintMonitor, field.TypeJSON, value)
 		_node.FingerprintMonitor = value
@@ -1619,6 +1689,10 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PeakRateMultiplier(); ok {
 		_spec.SetField(group.FieldPeakRateMultiplier, field.TypeFloat64, value)
 		_node.PeakRateMultiplier = value
+	}
+	if value, ok := _c.mutation.SiwcEnabled(); ok {
+		_spec.SetField(group.FieldSiwcEnabled, field.TypeBool, value)
+		_node.SiwcEnabled = value
 	}
 	if value, ok := _c.mutation.IsExclusive(); ok {
 		_spec.SetField(group.FieldIsExclusive, field.TypeBool, value)
@@ -1791,6 +1865,10 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ForceOpenaiFast(); ok {
 		_spec.SetField(group.FieldForceOpenaiFast, field.TypeBool, value)
 		_node.ForceOpenaiFast = value
+	}
+	if value, ok := _c.mutation.ForceOpenaiUltrafast(); ok {
+		_spec.SetField(group.FieldForceOpenaiUltrafast, field.TypeBool, value)
+		_node.ForceOpenaiUltrafast = value
 	}
 	if value, ok := _c.mutation.FreeOpenaiFast(); ok {
 		_spec.SetField(group.FieldFreeOpenaiFast, field.TypeBool, value)
@@ -2102,6 +2180,18 @@ func (u *GroupUpsert) AddRateMultiplier(v float64) *GroupUpsert {
 	return u
 }
 
+// SetRateLimitMonitor sets the "rate_limit_monitor" field.
+func (u *GroupUpsert) SetRateLimitMonitor(v domain.RateLimitMonitor) *GroupUpsert {
+	u.Set(group.FieldRateLimitMonitor, v)
+	return u
+}
+
+// UpdateRateLimitMonitor sets the "rate_limit_monitor" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateRateLimitMonitor() *GroupUpsert {
+	u.SetExcluded(group.FieldRateLimitMonitor)
+	return u
+}
+
 // SetFingerprintMonitor sets the "fingerprint_monitor" field.
 func (u *GroupUpsert) SetFingerprintMonitor(v domain.FingerprintMonitor) *GroupUpsert {
 	u.Set(group.FieldFingerprintMonitor, v)
@@ -2177,6 +2267,18 @@ func (u *GroupUpsert) UpdatePeakRateMultiplier() *GroupUpsert {
 // AddPeakRateMultiplier adds v to the "peak_rate_multiplier" field.
 func (u *GroupUpsert) AddPeakRateMultiplier(v float64) *GroupUpsert {
 	u.Add(group.FieldPeakRateMultiplier, v)
+	return u
+}
+
+// SetSiwcEnabled sets the "siwc_enabled" field.
+func (u *GroupUpsert) SetSiwcEnabled(v bool) *GroupUpsert {
+	u.Set(group.FieldSiwcEnabled, v)
+	return u
+}
+
+// UpdateSiwcEnabled sets the "siwc_enabled" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateSiwcEnabled() *GroupUpsert {
+	u.SetExcluded(group.FieldSiwcEnabled)
 	return u
 }
 
@@ -2930,6 +3032,18 @@ func (u *GroupUpsert) UpdateForceOpenaiFast() *GroupUpsert {
 	return u
 }
 
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (u *GroupUpsert) SetForceOpenaiUltrafast(v bool) *GroupUpsert {
+	u.Set(group.FieldForceOpenaiUltrafast, v)
+	return u
+}
+
+// UpdateForceOpenaiUltrafast sets the "force_openai_ultrafast" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateForceOpenaiUltrafast() *GroupUpsert {
+	u.SetExcluded(group.FieldForceOpenaiUltrafast)
+	return u
+}
+
 // SetFreeOpenaiFast sets the "free_openai_fast" field.
 func (u *GroupUpsert) SetFreeOpenaiFast(v bool) *GroupUpsert {
 	u.Set(group.FieldFreeOpenaiFast, v)
@@ -3299,6 +3413,20 @@ func (u *GroupUpsertOne) UpdateRateMultiplier() *GroupUpsertOne {
 	})
 }
 
+// SetRateLimitMonitor sets the "rate_limit_monitor" field.
+func (u *GroupUpsertOne) SetRateLimitMonitor(v domain.RateLimitMonitor) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetRateLimitMonitor(v)
+	})
+}
+
+// UpdateRateLimitMonitor sets the "rate_limit_monitor" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateRateLimitMonitor() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateRateLimitMonitor()
+	})
+}
+
 // SetFingerprintMonitor sets the "fingerprint_monitor" field.
 func (u *GroupUpsertOne) SetFingerprintMonitor(v domain.FingerprintMonitor) *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
@@ -3387,6 +3515,20 @@ func (u *GroupUpsertOne) AddPeakRateMultiplier(v float64) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdatePeakRateMultiplier() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdatePeakRateMultiplier()
+	})
+}
+
+// SetSiwcEnabled sets the "siwc_enabled" field.
+func (u *GroupUpsertOne) SetSiwcEnabled(v bool) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetSiwcEnabled(v)
+	})
+}
+
+// UpdateSiwcEnabled sets the "siwc_enabled" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateSiwcEnabled() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateSiwcEnabled()
 	})
 }
 
@@ -4265,6 +4407,20 @@ func (u *GroupUpsertOne) UpdateForceOpenaiFast() *GroupUpsertOne {
 	})
 }
 
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (u *GroupUpsertOne) SetForceOpenaiUltrafast(v bool) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetForceOpenaiUltrafast(v)
+	})
+}
+
+// UpdateForceOpenaiUltrafast sets the "force_openai_ultrafast" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateForceOpenaiUltrafast() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateForceOpenaiUltrafast()
+	})
+}
+
 // SetFreeOpenaiFast sets the "free_openai_fast" field.
 func (u *GroupUpsertOne) SetFreeOpenaiFast(v bool) *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
@@ -4836,6 +4992,20 @@ func (u *GroupUpsertBulk) UpdateRateMultiplier() *GroupUpsertBulk {
 	})
 }
 
+// SetRateLimitMonitor sets the "rate_limit_monitor" field.
+func (u *GroupUpsertBulk) SetRateLimitMonitor(v domain.RateLimitMonitor) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetRateLimitMonitor(v)
+	})
+}
+
+// UpdateRateLimitMonitor sets the "rate_limit_monitor" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateRateLimitMonitor() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateRateLimitMonitor()
+	})
+}
+
 // SetFingerprintMonitor sets the "fingerprint_monitor" field.
 func (u *GroupUpsertBulk) SetFingerprintMonitor(v domain.FingerprintMonitor) *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
@@ -4924,6 +5094,20 @@ func (u *GroupUpsertBulk) AddPeakRateMultiplier(v float64) *GroupUpsertBulk {
 func (u *GroupUpsertBulk) UpdatePeakRateMultiplier() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdatePeakRateMultiplier()
+	})
+}
+
+// SetSiwcEnabled sets the "siwc_enabled" field.
+func (u *GroupUpsertBulk) SetSiwcEnabled(v bool) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetSiwcEnabled(v)
+	})
+}
+
+// UpdateSiwcEnabled sets the "siwc_enabled" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateSiwcEnabled() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateSiwcEnabled()
 	})
 }
 
@@ -5799,6 +5983,20 @@ func (u *GroupUpsertBulk) SetForceOpenaiFast(v bool) *GroupUpsertBulk {
 func (u *GroupUpsertBulk) UpdateForceOpenaiFast() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateForceOpenaiFast()
+	})
+}
+
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (u *GroupUpsertBulk) SetForceOpenaiUltrafast(v bool) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetForceOpenaiUltrafast(v)
+	})
+}
+
+// UpdateForceOpenaiUltrafast sets the "force_openai_ultrafast" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateForceOpenaiUltrafast() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateForceOpenaiUltrafast()
 	})
 }
 

@@ -212,6 +212,7 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 				group.FieldAllowMessagesDispatch,
 				group.FieldAllowLive,
 				group.FieldForceOpenaiFast,
+				group.FieldForceOpenaiUltrafast,
 				group.FieldFreeOpenaiFast,
 				group.FieldDefaultMappedModel,
 				group.FieldMessagesDispatchModelConfig,
@@ -233,6 +234,10 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 				group.FieldProfitControlEnabled,
 				group.FieldProfitMinMargin,
 				group.FieldProfitSafetyBuffer,
+				// OpenAI 选号从 ctx 分组读取隐私门，漏选会放行未设置隐私的账号。
+				group.FieldRequirePrivacySet,
+				// SIWC 分组开关：认证快照必须带上，否则网关会把 siwc 分组当成普通 Codex 分组。
+				group.FieldSiwcEnabled,
 			)
 		}).
 		Only(ctx)
@@ -1028,9 +1033,11 @@ func groupEntityToService(g *dbent.Group) *service.Group {
 		AllowMessagesDispatch:           g.AllowMessagesDispatch,
 		AllowLive:                       g.AllowLive,
 		ForceOpenAIFast:                 g.ForceOpenaiFast,
+		ForceOpenAIUltrafast:            g.ForceOpenaiUltrafast,
 		FreeOpenAIFast:                  g.FreeOpenaiFast,
 		RequireOAuthOnly:                g.RequireOauthOnly,
 		RequirePrivacySet:               g.RequirePrivacySet,
+		SIWCEnabled:                     g.SiwcEnabled,
 		DefaultMappedModel:              g.DefaultMappedModel,
 		MessagesDispatchModelConfig:     g.MessagesDispatchModelConfig,
 		ModelAllowlist:                  service.GroupModelAllowlistFromDomain(g.ModelAllowlist),
@@ -1045,6 +1052,7 @@ func groupEntityToService(g *dbent.Group) *service.Group {
 		PeakRateMultiplier:              g.PeakRateMultiplier,
 
 		FingerprintMonitor:                 g.FingerprintMonitor,
+		RateLimitMonitor:                   g.RateLimitMonitor,
 		IPRotation:                         g.IPRotation,
 		RefundConcurrencyEnabled:           g.RefundConcurrencyEnabled,
 		RefundConcurrencyNewRequestPercent: g.RefundConcurrencyNewRequestPercent,

@@ -2282,62 +2282,68 @@ func (m *APIKeyMutation) ResetEdge(name string) error {
 // AccountMutation represents an operation that mutates the Account nodes in the graph.
 type AccountMutation struct {
 	config
-	op                          Op
-	typ                         string
-	id                          *int64
-	created_at                  *time.Time
-	updated_at                  *time.Time
-	deleted_at                  *time.Time
-	name                        *string
-	notes                       *string
-	platform                    *string
-	_type                       *string
-	credentials                 *map[string]interface{}
-	extra                       *map[string]interface{}
-	proxy_fallback_origin_id    *int64
-	addproxy_fallback_origin_id *int64
-	concurrency                 *int
-	addconcurrency              *int
-	load_factor                 *int
-	addload_factor              *int
-	priority                    *int
-	addpriority                 *int
-	rate_multiplier             *float64
-	addrate_multiplier          *float64
-	status                      *string
-	error_message               *string
-	last_used_at                *time.Time
-	expires_at                  *time.Time
-	auto_pause_on_expired       *bool
-	fingerprint_hold_count      *int
-	addfingerprint_hold_count   *int
-	schedulable                 *bool
-	rate_limited_at             *time.Time
-	rate_limit_reset_at         *time.Time
-	overload_until              *time.Time
-	temp_unschedulable_until    *time.Time
-	temp_unschedulable_reason   *string
-	session_window_start        *time.Time
-	session_window_end          *time.Time
-	session_window_status       *string
-	quota_dimension             *account.QuotaDimension
-	clearedFields               map[string]struct{}
-	groups                      map[int64]struct{}
-	removedgroups               map[int64]struct{}
-	clearedgroups               bool
-	proxy                       *int64
-	clearedproxy                bool
-	parent                      *int64
-	clearedparent               bool
-	children                    map[int64]struct{}
-	removedchildren             map[int64]struct{}
-	clearedchildren             bool
-	usage_logs                  map[int64]struct{}
-	removedusage_logs           map[int64]struct{}
-	clearedusage_logs           bool
-	done                        bool
-	oldValue                    func(context.Context) (*Account, error)
-	predicates                  []predicate.Account
+	op                                   Op
+	typ                                  string
+	id                                   *int64
+	created_at                           *time.Time
+	updated_at                           *time.Time
+	deleted_at                           *time.Time
+	name                                 *string
+	notes                                *string
+	platform                             *string
+	_type                                *string
+	credentials                          *map[string]interface{}
+	extra                                *map[string]interface{}
+	proxy_fallback_origin_id             *int64
+	addproxy_fallback_origin_id          *int64
+	concurrency                          *int
+	addconcurrency                       *int
+	load_factor                          *int
+	addload_factor                       *int
+	priority                             *int
+	addpriority                          *int
+	rate_multiplier                      *float64
+	addrate_multiplier                   *float64
+	status                               *string
+	error_message                        *string
+	last_used_at                         *time.Time
+	expires_at                           *time.Time
+	auto_pause_on_expired                *bool
+	rate_limit_monitor_permanent         *bool
+	rate_limit_monitor_until             *time.Time
+	manual_schedulable                   *bool
+	fingerprint_manual_epoch             *int64
+	addfingerprint_manual_epoch          *int64
+	rate_limit_monitor_saved_schedulable *bool
+	fingerprint_hold_count               *int
+	addfingerprint_hold_count            *int
+	schedulable                          *bool
+	rate_limited_at                      *time.Time
+	rate_limit_reset_at                  *time.Time
+	overload_until                       *time.Time
+	temp_unschedulable_until             *time.Time
+	temp_unschedulable_reason            *string
+	session_window_start                 *time.Time
+	session_window_end                   *time.Time
+	session_window_status                *string
+	quota_dimension                      *account.QuotaDimension
+	clearedFields                        map[string]struct{}
+	groups                               map[int64]struct{}
+	removedgroups                        map[int64]struct{}
+	clearedgroups                        bool
+	proxy                                *int64
+	clearedproxy                         bool
+	parent                               *int64
+	clearedparent                        bool
+	children                             map[int64]struct{}
+	removedchildren                      map[int64]struct{}
+	clearedchildren                      bool
+	usage_logs                           map[int64]struct{}
+	removedusage_logs                    map[int64]struct{}
+	clearedusage_logs                    bool
+	done                                 bool
+	oldValue                             func(context.Context) (*Account, error)
+	predicates                           []predicate.Account
 }
 
 var _ ent.Mutation = (*AccountMutation)(nil)
@@ -3364,6 +3370,232 @@ func (m *AccountMutation) ResetAutoPauseOnExpired() {
 	m.auto_pause_on_expired = nil
 }
 
+// SetRateLimitMonitorPermanent sets the "rate_limit_monitor_permanent" field.
+func (m *AccountMutation) SetRateLimitMonitorPermanent(b bool) {
+	m.rate_limit_monitor_permanent = &b
+}
+
+// RateLimitMonitorPermanent returns the value of the "rate_limit_monitor_permanent" field in the mutation.
+func (m *AccountMutation) RateLimitMonitorPermanent() (r bool, exists bool) {
+	v := m.rate_limit_monitor_permanent
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRateLimitMonitorPermanent returns the old "rate_limit_monitor_permanent" field's value of the Account entity.
+// If the Account object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountMutation) OldRateLimitMonitorPermanent(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRateLimitMonitorPermanent is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRateLimitMonitorPermanent requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRateLimitMonitorPermanent: %w", err)
+	}
+	return oldValue.RateLimitMonitorPermanent, nil
+}
+
+// ResetRateLimitMonitorPermanent resets all changes to the "rate_limit_monitor_permanent" field.
+func (m *AccountMutation) ResetRateLimitMonitorPermanent() {
+	m.rate_limit_monitor_permanent = nil
+}
+
+// SetRateLimitMonitorUntil sets the "rate_limit_monitor_until" field.
+func (m *AccountMutation) SetRateLimitMonitorUntil(t time.Time) {
+	m.rate_limit_monitor_until = &t
+}
+
+// RateLimitMonitorUntil returns the value of the "rate_limit_monitor_until" field in the mutation.
+func (m *AccountMutation) RateLimitMonitorUntil() (r time.Time, exists bool) {
+	v := m.rate_limit_monitor_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRateLimitMonitorUntil returns the old "rate_limit_monitor_until" field's value of the Account entity.
+// If the Account object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountMutation) OldRateLimitMonitorUntil(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRateLimitMonitorUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRateLimitMonitorUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRateLimitMonitorUntil: %w", err)
+	}
+	return oldValue.RateLimitMonitorUntil, nil
+}
+
+// ClearRateLimitMonitorUntil clears the value of the "rate_limit_monitor_until" field.
+func (m *AccountMutation) ClearRateLimitMonitorUntil() {
+	m.rate_limit_monitor_until = nil
+	m.clearedFields[account.FieldRateLimitMonitorUntil] = struct{}{}
+}
+
+// RateLimitMonitorUntilCleared returns if the "rate_limit_monitor_until" field was cleared in this mutation.
+func (m *AccountMutation) RateLimitMonitorUntilCleared() bool {
+	_, ok := m.clearedFields[account.FieldRateLimitMonitorUntil]
+	return ok
+}
+
+// ResetRateLimitMonitorUntil resets all changes to the "rate_limit_monitor_until" field.
+func (m *AccountMutation) ResetRateLimitMonitorUntil() {
+	m.rate_limit_monitor_until = nil
+	delete(m.clearedFields, account.FieldRateLimitMonitorUntil)
+}
+
+// SetManualSchedulable sets the "manual_schedulable" field.
+func (m *AccountMutation) SetManualSchedulable(b bool) {
+	m.manual_schedulable = &b
+}
+
+// ManualSchedulable returns the value of the "manual_schedulable" field in the mutation.
+func (m *AccountMutation) ManualSchedulable() (r bool, exists bool) {
+	v := m.manual_schedulable
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldManualSchedulable returns the old "manual_schedulable" field's value of the Account entity.
+// If the Account object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountMutation) OldManualSchedulable(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldManualSchedulable is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldManualSchedulable requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldManualSchedulable: %w", err)
+	}
+	return oldValue.ManualSchedulable, nil
+}
+
+// ResetManualSchedulable resets all changes to the "manual_schedulable" field.
+func (m *AccountMutation) ResetManualSchedulable() {
+	m.manual_schedulable = nil
+}
+
+// SetFingerprintManualEpoch sets the "fingerprint_manual_epoch" field.
+func (m *AccountMutation) SetFingerprintManualEpoch(i int64) {
+	m.fingerprint_manual_epoch = &i
+	m.addfingerprint_manual_epoch = nil
+}
+
+// FingerprintManualEpoch returns the value of the "fingerprint_manual_epoch" field in the mutation.
+func (m *AccountMutation) FingerprintManualEpoch() (r int64, exists bool) {
+	v := m.fingerprint_manual_epoch
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFingerprintManualEpoch returns the old "fingerprint_manual_epoch" field's value of the Account entity.
+// If the Account object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountMutation) OldFingerprintManualEpoch(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFingerprintManualEpoch is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFingerprintManualEpoch requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFingerprintManualEpoch: %w", err)
+	}
+	return oldValue.FingerprintManualEpoch, nil
+}
+
+// AddFingerprintManualEpoch adds i to the "fingerprint_manual_epoch" field.
+func (m *AccountMutation) AddFingerprintManualEpoch(i int64) {
+	if m.addfingerprint_manual_epoch != nil {
+		*m.addfingerprint_manual_epoch += i
+	} else {
+		m.addfingerprint_manual_epoch = &i
+	}
+}
+
+// AddedFingerprintManualEpoch returns the value that was added to the "fingerprint_manual_epoch" field in this mutation.
+func (m *AccountMutation) AddedFingerprintManualEpoch() (r int64, exists bool) {
+	v := m.addfingerprint_manual_epoch
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFingerprintManualEpoch resets all changes to the "fingerprint_manual_epoch" field.
+func (m *AccountMutation) ResetFingerprintManualEpoch() {
+	m.fingerprint_manual_epoch = nil
+	m.addfingerprint_manual_epoch = nil
+}
+
+// SetRateLimitMonitorSavedSchedulable sets the "rate_limit_monitor_saved_schedulable" field.
+func (m *AccountMutation) SetRateLimitMonitorSavedSchedulable(b bool) {
+	m.rate_limit_monitor_saved_schedulable = &b
+}
+
+// RateLimitMonitorSavedSchedulable returns the value of the "rate_limit_monitor_saved_schedulable" field in the mutation.
+func (m *AccountMutation) RateLimitMonitorSavedSchedulable() (r bool, exists bool) {
+	v := m.rate_limit_monitor_saved_schedulable
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRateLimitMonitorSavedSchedulable returns the old "rate_limit_monitor_saved_schedulable" field's value of the Account entity.
+// If the Account object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountMutation) OldRateLimitMonitorSavedSchedulable(ctx context.Context) (v *bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRateLimitMonitorSavedSchedulable is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRateLimitMonitorSavedSchedulable requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRateLimitMonitorSavedSchedulable: %w", err)
+	}
+	return oldValue.RateLimitMonitorSavedSchedulable, nil
+}
+
+// ClearRateLimitMonitorSavedSchedulable clears the value of the "rate_limit_monitor_saved_schedulable" field.
+func (m *AccountMutation) ClearRateLimitMonitorSavedSchedulable() {
+	m.rate_limit_monitor_saved_schedulable = nil
+	m.clearedFields[account.FieldRateLimitMonitorSavedSchedulable] = struct{}{}
+}
+
+// RateLimitMonitorSavedSchedulableCleared returns if the "rate_limit_monitor_saved_schedulable" field was cleared in this mutation.
+func (m *AccountMutation) RateLimitMonitorSavedSchedulableCleared() bool {
+	_, ok := m.clearedFields[account.FieldRateLimitMonitorSavedSchedulable]
+	return ok
+}
+
+// ResetRateLimitMonitorSavedSchedulable resets all changes to the "rate_limit_monitor_saved_schedulable" field.
+func (m *AccountMutation) ResetRateLimitMonitorSavedSchedulable() {
+	m.rate_limit_monitor_saved_schedulable = nil
+	delete(m.clearedFields, account.FieldRateLimitMonitorSavedSchedulable)
+}
+
 // SetFingerprintHoldCount sets the "fingerprint_hold_count" field.
 func (m *AccountMutation) SetFingerprintHoldCount(i int) {
 	m.fingerprint_hold_count = &i
@@ -4196,7 +4428,7 @@ func (m *AccountMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AccountMutation) Fields() []string {
-	fields := make([]string, 0, 32)
+	fields := make([]string, 0, 37)
 	if m.created_at != nil {
 		fields = append(fields, account.FieldCreatedAt)
 	}
@@ -4256,6 +4488,21 @@ func (m *AccountMutation) Fields() []string {
 	}
 	if m.auto_pause_on_expired != nil {
 		fields = append(fields, account.FieldAutoPauseOnExpired)
+	}
+	if m.rate_limit_monitor_permanent != nil {
+		fields = append(fields, account.FieldRateLimitMonitorPermanent)
+	}
+	if m.rate_limit_monitor_until != nil {
+		fields = append(fields, account.FieldRateLimitMonitorUntil)
+	}
+	if m.manual_schedulable != nil {
+		fields = append(fields, account.FieldManualSchedulable)
+	}
+	if m.fingerprint_manual_epoch != nil {
+		fields = append(fields, account.FieldFingerprintManualEpoch)
+	}
+	if m.rate_limit_monitor_saved_schedulable != nil {
+		fields = append(fields, account.FieldRateLimitMonitorSavedSchedulable)
 	}
 	if m.fingerprint_hold_count != nil {
 		fields = append(fields, account.FieldFingerprintHoldCount)
@@ -4341,6 +4588,16 @@ func (m *AccountMutation) Field(name string) (ent.Value, bool) {
 		return m.ExpiresAt()
 	case account.FieldAutoPauseOnExpired:
 		return m.AutoPauseOnExpired()
+	case account.FieldRateLimitMonitorPermanent:
+		return m.RateLimitMonitorPermanent()
+	case account.FieldRateLimitMonitorUntil:
+		return m.RateLimitMonitorUntil()
+	case account.FieldManualSchedulable:
+		return m.ManualSchedulable()
+	case account.FieldFingerprintManualEpoch:
+		return m.FingerprintManualEpoch()
+	case account.FieldRateLimitMonitorSavedSchedulable:
+		return m.RateLimitMonitorSavedSchedulable()
 	case account.FieldFingerprintHoldCount:
 		return m.FingerprintHoldCount()
 	case account.FieldSchedulable:
@@ -4414,6 +4671,16 @@ func (m *AccountMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldExpiresAt(ctx)
 	case account.FieldAutoPauseOnExpired:
 		return m.OldAutoPauseOnExpired(ctx)
+	case account.FieldRateLimitMonitorPermanent:
+		return m.OldRateLimitMonitorPermanent(ctx)
+	case account.FieldRateLimitMonitorUntil:
+		return m.OldRateLimitMonitorUntil(ctx)
+	case account.FieldManualSchedulable:
+		return m.OldManualSchedulable(ctx)
+	case account.FieldFingerprintManualEpoch:
+		return m.OldFingerprintManualEpoch(ctx)
+	case account.FieldRateLimitMonitorSavedSchedulable:
+		return m.OldRateLimitMonitorSavedSchedulable(ctx)
 	case account.FieldFingerprintHoldCount:
 		return m.OldFingerprintHoldCount(ctx)
 	case account.FieldSchedulable:
@@ -4587,6 +4854,41 @@ func (m *AccountMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetAutoPauseOnExpired(v)
 		return nil
+	case account.FieldRateLimitMonitorPermanent:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRateLimitMonitorPermanent(v)
+		return nil
+	case account.FieldRateLimitMonitorUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRateLimitMonitorUntil(v)
+		return nil
+	case account.FieldManualSchedulable:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetManualSchedulable(v)
+		return nil
+	case account.FieldFingerprintManualEpoch:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFingerprintManualEpoch(v)
+		return nil
+	case account.FieldRateLimitMonitorSavedSchedulable:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRateLimitMonitorSavedSchedulable(v)
+		return nil
 	case account.FieldFingerprintHoldCount:
 		v, ok := value.(int)
 		if !ok {
@@ -4694,6 +4996,9 @@ func (m *AccountMutation) AddedFields() []string {
 	if m.addrate_multiplier != nil {
 		fields = append(fields, account.FieldRateMultiplier)
 	}
+	if m.addfingerprint_manual_epoch != nil {
+		fields = append(fields, account.FieldFingerprintManualEpoch)
+	}
 	if m.addfingerprint_hold_count != nil {
 		fields = append(fields, account.FieldFingerprintHoldCount)
 	}
@@ -4715,6 +5020,8 @@ func (m *AccountMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedPriority()
 	case account.FieldRateMultiplier:
 		return m.AddedRateMultiplier()
+	case account.FieldFingerprintManualEpoch:
+		return m.AddedFingerprintManualEpoch()
 	case account.FieldFingerprintHoldCount:
 		return m.AddedFingerprintHoldCount()
 	}
@@ -4761,6 +5068,13 @@ func (m *AccountMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddRateMultiplier(v)
 		return nil
+	case account.FieldFingerprintManualEpoch:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFingerprintManualEpoch(v)
+		return nil
 	case account.FieldFingerprintHoldCount:
 		v, ok := value.(int)
 		if !ok {
@@ -4799,6 +5113,12 @@ func (m *AccountMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(account.FieldExpiresAt) {
 		fields = append(fields, account.FieldExpiresAt)
+	}
+	if m.FieldCleared(account.FieldRateLimitMonitorUntil) {
+		fields = append(fields, account.FieldRateLimitMonitorUntil)
+	}
+	if m.FieldCleared(account.FieldRateLimitMonitorSavedSchedulable) {
+		fields = append(fields, account.FieldRateLimitMonitorSavedSchedulable)
 	}
 	if m.FieldCleared(account.FieldRateLimitedAt) {
 		fields = append(fields, account.FieldRateLimitedAt)
@@ -4864,6 +5184,12 @@ func (m *AccountMutation) ClearField(name string) error {
 		return nil
 	case account.FieldExpiresAt:
 		m.ClearExpiresAt()
+		return nil
+	case account.FieldRateLimitMonitorUntil:
+		m.ClearRateLimitMonitorUntil()
+		return nil
+	case account.FieldRateLimitMonitorSavedSchedulable:
+		m.ClearRateLimitMonitorSavedSchedulable()
 		return nil
 	case account.FieldRateLimitedAt:
 		m.ClearRateLimitedAt()
@@ -4959,6 +5285,21 @@ func (m *AccountMutation) ResetField(name string) error {
 		return nil
 	case account.FieldAutoPauseOnExpired:
 		m.ResetAutoPauseOnExpired()
+		return nil
+	case account.FieldRateLimitMonitorPermanent:
+		m.ResetRateLimitMonitorPermanent()
+		return nil
+	case account.FieldRateLimitMonitorUntil:
+		m.ResetRateLimitMonitorUntil()
+		return nil
+	case account.FieldManualSchedulable:
+		m.ResetManualSchedulable()
+		return nil
+	case account.FieldFingerprintManualEpoch:
+		m.ResetFingerprintManualEpoch()
+		return nil
+	case account.FieldRateLimitMonitorSavedSchedulable:
+		m.ResetRateLimitMonitorSavedSchedulable()
 		return nil
 	case account.FieldFingerprintHoldCount:
 		m.ResetFingerprintHoldCount()
@@ -22176,6 +22517,7 @@ type GroupMutation struct {
 	i18n                                      *domain.GroupI18n
 	rate_multiplier                           *float64
 	addrate_multiplier                        *float64
+	rate_limit_monitor                        *domain.RateLimitMonitor
 	fingerprint_monitor                       *domain.FingerprintMonitor
 	ip_rotation                               *domain.GroupIPRotation
 	peak_rate_enabled                         *bool
@@ -22183,6 +22525,7 @@ type GroupMutation struct {
 	peak_end                                  *string
 	peak_rate_multiplier                      *float64
 	addpeak_rate_multiplier                   *float64
+	siwc_enabled                              *bool
 	is_exclusive                              *bool
 	status                                    *string
 	duplicate_operation_id                    *string
@@ -22250,6 +22593,7 @@ type GroupMutation struct {
 	allow_messages_dispatch                   *bool
 	allow_live                                *bool
 	force_openai_fast                         *bool
+	force_openai_ultrafast                    *bool
 	free_openai_fast                          *bool
 	require_oauth_only                        *bool
 	require_privacy_set                       *bool
@@ -22691,6 +23035,42 @@ func (m *GroupMutation) ResetRateMultiplier() {
 	m.addrate_multiplier = nil
 }
 
+// SetRateLimitMonitor sets the "rate_limit_monitor" field.
+func (m *GroupMutation) SetRateLimitMonitor(dlm domain.RateLimitMonitor) {
+	m.rate_limit_monitor = &dlm
+}
+
+// RateLimitMonitor returns the value of the "rate_limit_monitor" field in the mutation.
+func (m *GroupMutation) RateLimitMonitor() (r domain.RateLimitMonitor, exists bool) {
+	v := m.rate_limit_monitor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRateLimitMonitor returns the old "rate_limit_monitor" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldRateLimitMonitor(ctx context.Context) (v domain.RateLimitMonitor, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRateLimitMonitor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRateLimitMonitor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRateLimitMonitor: %w", err)
+	}
+	return oldValue.RateLimitMonitor, nil
+}
+
+// ResetRateLimitMonitor resets all changes to the "rate_limit_monitor" field.
+func (m *GroupMutation) ResetRateLimitMonitor() {
+	m.rate_limit_monitor = nil
+}
+
 // SetFingerprintMonitor sets the "fingerprint_monitor" field.
 func (m *GroupMutation) SetFingerprintMonitor(dm domain.FingerprintMonitor) {
 	m.fingerprint_monitor = &dm
@@ -22925,6 +23305,42 @@ func (m *GroupMutation) AddedPeakRateMultiplier() (r float64, exists bool) {
 func (m *GroupMutation) ResetPeakRateMultiplier() {
 	m.peak_rate_multiplier = nil
 	m.addpeak_rate_multiplier = nil
+}
+
+// SetSiwcEnabled sets the "siwc_enabled" field.
+func (m *GroupMutation) SetSiwcEnabled(b bool) {
+	m.siwc_enabled = &b
+}
+
+// SiwcEnabled returns the value of the "siwc_enabled" field in the mutation.
+func (m *GroupMutation) SiwcEnabled() (r bool, exists bool) {
+	v := m.siwc_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSiwcEnabled returns the old "siwc_enabled" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldSiwcEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSiwcEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSiwcEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSiwcEnabled: %w", err)
+	}
+	return oldValue.SiwcEnabled, nil
+}
+
+// ResetSiwcEnabled resets all changes to the "siwc_enabled" field.
+func (m *GroupMutation) ResetSiwcEnabled() {
+	m.siwc_enabled = nil
 }
 
 // SetIsExclusive sets the "is_exclusive" field.
@@ -25222,6 +25638,42 @@ func (m *GroupMutation) ResetForceOpenaiFast() {
 	m.force_openai_fast = nil
 }
 
+// SetForceOpenaiUltrafast sets the "force_openai_ultrafast" field.
+func (m *GroupMutation) SetForceOpenaiUltrafast(b bool) {
+	m.force_openai_ultrafast = &b
+}
+
+// ForceOpenaiUltrafast returns the value of the "force_openai_ultrafast" field in the mutation.
+func (m *GroupMutation) ForceOpenaiUltrafast() (r bool, exists bool) {
+	v := m.force_openai_ultrafast
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldForceOpenaiUltrafast returns the old "force_openai_ultrafast" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldForceOpenaiUltrafast(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldForceOpenaiUltrafast is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldForceOpenaiUltrafast requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldForceOpenaiUltrafast: %w", err)
+	}
+	return oldValue.ForceOpenaiUltrafast, nil
+}
+
+// ResetForceOpenaiUltrafast resets all changes to the "force_openai_ultrafast" field.
+func (m *GroupMutation) ResetForceOpenaiUltrafast() {
+	m.force_openai_ultrafast = nil
+}
+
 // SetFreeOpenaiFast sets the "free_openai_fast" field.
 func (m *GroupMutation) SetFreeOpenaiFast(b bool) {
 	m.free_openai_fast = &b
@@ -26251,7 +26703,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 72)
+	fields := make([]string, 0, 75)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -26273,6 +26725,9 @@ func (m *GroupMutation) Fields() []string {
 	if m.rate_multiplier != nil {
 		fields = append(fields, group.FieldRateMultiplier)
 	}
+	if m.rate_limit_monitor != nil {
+		fields = append(fields, group.FieldRateLimitMonitor)
+	}
 	if m.fingerprint_monitor != nil {
 		fields = append(fields, group.FieldFingerprintMonitor)
 	}
@@ -26290,6 +26745,9 @@ func (m *GroupMutation) Fields() []string {
 	}
 	if m.peak_rate_multiplier != nil {
 		fields = append(fields, group.FieldPeakRateMultiplier)
+	}
+	if m.siwc_enabled != nil {
+		fields = append(fields, group.FieldSiwcEnabled)
 	}
 	if m.is_exclusive != nil {
 		fields = append(fields, group.FieldIsExclusive)
@@ -26420,6 +26878,9 @@ func (m *GroupMutation) Fields() []string {
 	if m.force_openai_fast != nil {
 		fields = append(fields, group.FieldForceOpenaiFast)
 	}
+	if m.force_openai_ultrafast != nil {
+		fields = append(fields, group.FieldForceOpenaiUltrafast)
+	}
 	if m.free_openai_fast != nil {
 		fields = append(fields, group.FieldFreeOpenaiFast)
 	}
@@ -26490,6 +26951,8 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.I18n()
 	case group.FieldRateMultiplier:
 		return m.RateMultiplier()
+	case group.FieldRateLimitMonitor:
+		return m.RateLimitMonitor()
 	case group.FieldFingerprintMonitor:
 		return m.FingerprintMonitor()
 	case group.FieldIPRotation:
@@ -26502,6 +26965,8 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.PeakEnd()
 	case group.FieldPeakRateMultiplier:
 		return m.PeakRateMultiplier()
+	case group.FieldSiwcEnabled:
+		return m.SiwcEnabled()
 	case group.FieldIsExclusive:
 		return m.IsExclusive()
 	case group.FieldStatus:
@@ -26588,6 +27053,8 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.AllowLive()
 	case group.FieldForceOpenaiFast:
 		return m.ForceOpenaiFast()
+	case group.FieldForceOpenaiUltrafast:
+		return m.ForceOpenaiUltrafast()
 	case group.FieldFreeOpenaiFast:
 		return m.FreeOpenaiFast()
 	case group.FieldRequireOauthOnly:
@@ -26643,6 +27110,8 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldI18n(ctx)
 	case group.FieldRateMultiplier:
 		return m.OldRateMultiplier(ctx)
+	case group.FieldRateLimitMonitor:
+		return m.OldRateLimitMonitor(ctx)
 	case group.FieldFingerprintMonitor:
 		return m.OldFingerprintMonitor(ctx)
 	case group.FieldIPRotation:
@@ -26655,6 +27124,8 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldPeakEnd(ctx)
 	case group.FieldPeakRateMultiplier:
 		return m.OldPeakRateMultiplier(ctx)
+	case group.FieldSiwcEnabled:
+		return m.OldSiwcEnabled(ctx)
 	case group.FieldIsExclusive:
 		return m.OldIsExclusive(ctx)
 	case group.FieldStatus:
@@ -26741,6 +27212,8 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldAllowLive(ctx)
 	case group.FieldForceOpenaiFast:
 		return m.OldForceOpenaiFast(ctx)
+	case group.FieldForceOpenaiUltrafast:
+		return m.OldForceOpenaiUltrafast(ctx)
 	case group.FieldFreeOpenaiFast:
 		return m.OldFreeOpenaiFast(ctx)
 	case group.FieldRequireOauthOnly:
@@ -26831,6 +27304,13 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetRateMultiplier(v)
 		return nil
+	case group.FieldRateLimitMonitor:
+		v, ok := value.(domain.RateLimitMonitor)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRateLimitMonitor(v)
+		return nil
 	case group.FieldFingerprintMonitor:
 		v, ok := value.(domain.FingerprintMonitor)
 		if !ok {
@@ -26872,6 +27352,13 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPeakRateMultiplier(v)
+		return nil
+	case group.FieldSiwcEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSiwcEnabled(v)
 		return nil
 	case group.FieldIsExclusive:
 		v, ok := value.(bool)
@@ -27173,6 +27660,13 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetForceOpenaiFast(v)
+		return nil
+	case group.FieldForceOpenaiUltrafast:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetForceOpenaiUltrafast(v)
 		return nil
 	case group.FieldFreeOpenaiFast:
 		v, ok := value.(bool)
@@ -27830,6 +28324,9 @@ func (m *GroupMutation) ResetField(name string) error {
 	case group.FieldRateMultiplier:
 		m.ResetRateMultiplier()
 		return nil
+	case group.FieldRateLimitMonitor:
+		m.ResetRateLimitMonitor()
+		return nil
 	case group.FieldFingerprintMonitor:
 		m.ResetFingerprintMonitor()
 		return nil
@@ -27847,6 +28344,9 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldPeakRateMultiplier:
 		m.ResetPeakRateMultiplier()
+		return nil
+	case group.FieldSiwcEnabled:
+		m.ResetSiwcEnabled()
 		return nil
 	case group.FieldIsExclusive:
 		m.ResetIsExclusive()
@@ -27976,6 +28476,9 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldForceOpenaiFast:
 		m.ResetForceOpenaiFast()
+		return nil
+	case group.FieldForceOpenaiUltrafast:
+		m.ResetForceOpenaiUltrafast()
 		return nil
 	case group.FieldFreeOpenaiFast:
 		m.ResetFreeOpenaiFast()
@@ -45246,6 +45749,10 @@ type UsageLogMutation struct {
 	addcache_creation_5m_tokens  *int
 	cache_creation_1h_tokens     *int
 	addcache_creation_1h_tokens  *int
+	cache_creation_30m_tokens    *int
+	addcache_creation_30m_tokens *int
+	cache_creation_12h_tokens    *int
+	addcache_creation_12h_tokens *int
 	input_cost                   *float64
 	addinput_cost                *float64
 	output_cost                  *float64
@@ -46425,6 +46932,118 @@ func (m *UsageLogMutation) AddedCacheCreation1hTokens() (r int, exists bool) {
 func (m *UsageLogMutation) ResetCacheCreation1hTokens() {
 	m.cache_creation_1h_tokens = nil
 	m.addcache_creation_1h_tokens = nil
+}
+
+// SetCacheCreation30mTokens sets the "cache_creation_30m_tokens" field.
+func (m *UsageLogMutation) SetCacheCreation30mTokens(i int) {
+	m.cache_creation_30m_tokens = &i
+	m.addcache_creation_30m_tokens = nil
+}
+
+// CacheCreation30mTokens returns the value of the "cache_creation_30m_tokens" field in the mutation.
+func (m *UsageLogMutation) CacheCreation30mTokens() (r int, exists bool) {
+	v := m.cache_creation_30m_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCacheCreation30mTokens returns the old "cache_creation_30m_tokens" field's value of the UsageLog entity.
+// If the UsageLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageLogMutation) OldCacheCreation30mTokens(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCacheCreation30mTokens is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCacheCreation30mTokens requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCacheCreation30mTokens: %w", err)
+	}
+	return oldValue.CacheCreation30mTokens, nil
+}
+
+// AddCacheCreation30mTokens adds i to the "cache_creation_30m_tokens" field.
+func (m *UsageLogMutation) AddCacheCreation30mTokens(i int) {
+	if m.addcache_creation_30m_tokens != nil {
+		*m.addcache_creation_30m_tokens += i
+	} else {
+		m.addcache_creation_30m_tokens = &i
+	}
+}
+
+// AddedCacheCreation30mTokens returns the value that was added to the "cache_creation_30m_tokens" field in this mutation.
+func (m *UsageLogMutation) AddedCacheCreation30mTokens() (r int, exists bool) {
+	v := m.addcache_creation_30m_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCacheCreation30mTokens resets all changes to the "cache_creation_30m_tokens" field.
+func (m *UsageLogMutation) ResetCacheCreation30mTokens() {
+	m.cache_creation_30m_tokens = nil
+	m.addcache_creation_30m_tokens = nil
+}
+
+// SetCacheCreation12hTokens sets the "cache_creation_12h_tokens" field.
+func (m *UsageLogMutation) SetCacheCreation12hTokens(i int) {
+	m.cache_creation_12h_tokens = &i
+	m.addcache_creation_12h_tokens = nil
+}
+
+// CacheCreation12hTokens returns the value of the "cache_creation_12h_tokens" field in the mutation.
+func (m *UsageLogMutation) CacheCreation12hTokens() (r int, exists bool) {
+	v := m.cache_creation_12h_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCacheCreation12hTokens returns the old "cache_creation_12h_tokens" field's value of the UsageLog entity.
+// If the UsageLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageLogMutation) OldCacheCreation12hTokens(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCacheCreation12hTokens is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCacheCreation12hTokens requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCacheCreation12hTokens: %w", err)
+	}
+	return oldValue.CacheCreation12hTokens, nil
+}
+
+// AddCacheCreation12hTokens adds i to the "cache_creation_12h_tokens" field.
+func (m *UsageLogMutation) AddCacheCreation12hTokens(i int) {
+	if m.addcache_creation_12h_tokens != nil {
+		*m.addcache_creation_12h_tokens += i
+	} else {
+		m.addcache_creation_12h_tokens = &i
+	}
+}
+
+// AddedCacheCreation12hTokens returns the value that was added to the "cache_creation_12h_tokens" field in this mutation.
+func (m *UsageLogMutation) AddedCacheCreation12hTokens() (r int, exists bool) {
+	v := m.addcache_creation_12h_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCacheCreation12hTokens resets all changes to the "cache_creation_12h_tokens" field.
+func (m *UsageLogMutation) ResetCacheCreation12hTokens() {
+	m.cache_creation_12h_tokens = nil
+	m.addcache_creation_12h_tokens = nil
 }
 
 // SetInputCost sets the "input_cost" field.
@@ -47972,7 +48591,7 @@ func (m *UsageLogMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UsageLogMutation) Fields() []string {
-	fields := make([]string, 0, 47)
+	fields := make([]string, 0, 49)
 	if m.user != nil {
 		fields = append(fields, usagelog.FieldUserID)
 	}
@@ -48035,6 +48654,12 @@ func (m *UsageLogMutation) Fields() []string {
 	}
 	if m.cache_creation_1h_tokens != nil {
 		fields = append(fields, usagelog.FieldCacheCreation1hTokens)
+	}
+	if m.cache_creation_30m_tokens != nil {
+		fields = append(fields, usagelog.FieldCacheCreation30mTokens)
+	}
+	if m.cache_creation_12h_tokens != nil {
+		fields = append(fields, usagelog.FieldCacheCreation12hTokens)
 	}
 	if m.input_cost != nil {
 		fields = append(fields, usagelog.FieldInputCost)
@@ -48164,6 +48789,10 @@ func (m *UsageLogMutation) Field(name string) (ent.Value, bool) {
 		return m.CacheCreation5mTokens()
 	case usagelog.FieldCacheCreation1hTokens:
 		return m.CacheCreation1hTokens()
+	case usagelog.FieldCacheCreation30mTokens:
+		return m.CacheCreation30mTokens()
+	case usagelog.FieldCacheCreation12hTokens:
+		return m.CacheCreation12hTokens()
 	case usagelog.FieldInputCost:
 		return m.InputCost()
 	case usagelog.FieldOutputCost:
@@ -48267,6 +48896,10 @@ func (m *UsageLogMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldCacheCreation5mTokens(ctx)
 	case usagelog.FieldCacheCreation1hTokens:
 		return m.OldCacheCreation1hTokens(ctx)
+	case usagelog.FieldCacheCreation30mTokens:
+		return m.OldCacheCreation30mTokens(ctx)
+	case usagelog.FieldCacheCreation12hTokens:
+		return m.OldCacheCreation12hTokens(ctx)
 	case usagelog.FieldInputCost:
 		return m.OldInputCost(ctx)
 	case usagelog.FieldOutputCost:
@@ -48474,6 +49107,20 @@ func (m *UsageLogMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCacheCreation1hTokens(v)
+		return nil
+	case usagelog.FieldCacheCreation30mTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCacheCreation30mTokens(v)
+		return nil
+	case usagelog.FieldCacheCreation12hTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCacheCreation12hTokens(v)
 		return nil
 	case usagelog.FieldInputCost:
 		v, ok := value.(float64)
@@ -48686,6 +49333,12 @@ func (m *UsageLogMutation) AddedFields() []string {
 	if m.addcache_creation_1h_tokens != nil {
 		fields = append(fields, usagelog.FieldCacheCreation1hTokens)
 	}
+	if m.addcache_creation_30m_tokens != nil {
+		fields = append(fields, usagelog.FieldCacheCreation30mTokens)
+	}
+	if m.addcache_creation_12h_tokens != nil {
+		fields = append(fields, usagelog.FieldCacheCreation12hTokens)
+	}
 	if m.addinput_cost != nil {
 		fields = append(fields, usagelog.FieldInputCost)
 	}
@@ -48750,6 +49403,10 @@ func (m *UsageLogMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedCacheCreation5mTokens()
 	case usagelog.FieldCacheCreation1hTokens:
 		return m.AddedCacheCreation1hTokens()
+	case usagelog.FieldCacheCreation30mTokens:
+		return m.AddedCacheCreation30mTokens()
+	case usagelog.FieldCacheCreation12hTokens:
+		return m.AddedCacheCreation12hTokens()
 	case usagelog.FieldInputCost:
 		return m.AddedInputCost()
 	case usagelog.FieldOutputCost:
@@ -48835,6 +49492,20 @@ func (m *UsageLogMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddCacheCreation1hTokens(v)
+		return nil
+	case usagelog.FieldCacheCreation30mTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCacheCreation30mTokens(v)
+		return nil
+	case usagelog.FieldCacheCreation12hTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCacheCreation12hTokens(v)
 		return nil
 	case usagelog.FieldInputCost:
 		v, ok := value.(float64)
@@ -49158,6 +49829,12 @@ func (m *UsageLogMutation) ResetField(name string) error {
 		return nil
 	case usagelog.FieldCacheCreation1hTokens:
 		m.ResetCacheCreation1hTokens()
+		return nil
+	case usagelog.FieldCacheCreation30mTokens:
+		m.ResetCacheCreation30mTokens()
+		return nil
+	case usagelog.FieldCacheCreation12hTokens:
+		m.ResetCacheCreation12hTokens()
 		return nil
 	case usagelog.FieldInputCost:
 		m.ResetInputCost()

@@ -44,6 +44,7 @@ const messages: Record<string, string> = {
   'admin.groups.columns.capacity': 'Capacity',
   'admin.groups.columns.usage': 'Usage',
   'admin.groups.columns.status': 'Status',
+  'admin.groups.ipRotation.title': 'IP rotation',
   'admin.groups.columns.actions': 'Actions',
   'admin.groups.usageToday': 'Today',
   'admin.groups.usageYesterday': 'Yesterday',
@@ -377,6 +378,17 @@ describe('admin GroupsView column settings', () => {
     expect(JSON.parse(localStorage.getItem('group-hidden-columns')!)).toEqual(
       expect.arrayContaining(['id', 'usage']),
     )
+  })
+
+  it('shows IP rotation by default and can persist it as hidden', async () => {
+    const wrapper = await mountView()
+    expect(columnKeys(wrapper)).toContain('ip_rotation')
+    await openColumnSettings(wrapper)
+    await clickColumnToggle(wrapper, 'IP rotation')
+    expect(columnKeys(wrapper)).not.toContain('ip_rotation')
+    expect(JSON.parse(localStorage.getItem('group-hidden-columns')!)).toContain('ip_rotation')
+    await clickColumnToggle(wrapper, 'IP rotation')
+    expect(columnKeys(wrapper)).toContain('ip_rotation')
   })
 
   it('can show the id column from column settings', async () => {

@@ -26,7 +26,9 @@ func prepareOpenAIMultiAgentV2(c *gin.Context, account *Account, body []byte, ws
 		c.Set(multiAgentActiveKey, false)
 		c.Set(multiAgentSessionKey, false)
 	}
-	if account == nil || !account.IsOpenAI() {
+	// OAuth keeps King-native namespaces and encrypted envelopes. Do not apply
+	// the East API-key adapter to a subsequent OAuth failover using the same context.
+	if account == nil || !account.IsOpenAIApiKey() {
 		return body, nil
 	}
 	event := gjson.GetBytes(body, "type").String()

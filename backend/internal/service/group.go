@@ -15,6 +15,7 @@ type OpenAIMessagesDispatchModelConfig = domain.OpenAIMessagesDispatchModelConfi
 type GroupCodexModelsManifestConfig = domain.GroupCodexModelsManifestConfig
 type ReasoningEffortMapping = domain.ReasoningEffortMapping
 
+type RateLimitMonitor = domain.RateLimitMonitor
 type FingerprintMonitor = domain.FingerprintMonitor
 type IPRotation = domain.GroupIPRotation
 
@@ -106,9 +107,14 @@ type Group struct {
 	AllowMessagesDispatch       bool
 	AllowLive                   bool
 	ForceOpenAIFast             bool // 强制 OpenAI 网关请求使用 service_tier=priority
+	ForceOpenAIUltrafast        bool // 对支持 Ultrafast 的模型强制 service_tier=ultrafast，优先于 ForceOpenAIFast
 	FreeOpenAIFast              bool // OpenAI Fast 请求按 Standard 价格向用户计费
 	RequireOAuthOnly            bool // 仅允许非 apikey 类型账号关联（OpenAI/Antigravity/Anthropic/Gemini）
 	RequirePrivacySet           bool // 调度时仅允许 privacy 已成功设置的账号（OpenAI/Antigravity/Anthropic/Gemini）
+	// SIWCEnabled 开启后，该分组的 openai oauth（ChatGPT）账号改用
+	// Sign in with ChatGPT（SIWC）协议调用 api.openai.com Responses。
+	// 仅已单独完成 SIWC 授权的账号可被调度。
+	SIWCEnabled                 bool
 	DefaultMappedModel          string
 	MessagesDispatchModelConfig OpenAIMessagesDispatchModelConfig
 	ModelAllowlist              GroupModelAllowlist
@@ -131,6 +137,7 @@ type Group struct {
 
 	// 退款流并发统筹：默认关闭，共享容量默认 90%。
 	FingerprintMonitor                 FingerprintMonitor
+	RateLimitMonitor                   RateLimitMonitor
 	IPRotation                         IPRotation
 	RefundConcurrencyEnabled           bool
 	RefundConcurrencyNewRequestPercent int

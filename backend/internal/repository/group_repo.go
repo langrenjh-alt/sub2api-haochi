@@ -92,6 +92,9 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		return errors.New("group is nil")
 	}
 	// Some non-admin creators build a Group directly rather than through CreateGroupInput.
+	if groupIn.RateLimitMonitor == (domain.RateLimitMonitor{}) {
+		groupIn.RateLimitMonitor = domain.DefaultRateLimitMonitor()
+	}
 	if groupIn.IPRotation == (domain.GroupIPRotation{}) {
 		groupIn.IPRotation = domain.DefaultGroupIPRotation()
 	}
@@ -146,9 +149,11 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetAllowMessagesDispatch(groupIn.AllowMessagesDispatch).
 		SetAllowLive(groupIn.AllowLive).
 		SetForceOpenaiFast(groupIn.ForceOpenAIFast).
+		SetForceOpenaiUltrafast(groupIn.ForceOpenAIUltrafast).
 		SetFreeOpenaiFast(groupIn.FreeOpenAIFast).
 		SetRequireOauthOnly(groupIn.RequireOAuthOnly).
 		SetRequirePrivacySet(groupIn.RequirePrivacySet).
+		SetSiwcEnabled(groupIn.SIWCEnabled).
 		SetDefaultMappedModel(groupIn.DefaultMappedModel).
 		SetMessagesDispatchModelConfig(groupIn.MessagesDispatchModelConfig).
 		SetModelAllowlist(service.DomainGroupModelAllowlist(groupIn.ModelAllowlist)).
@@ -162,6 +167,7 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetPeakEnd(groupIn.PeakEnd).
 		SetPeakRateMultiplier(groupIn.PeakRateMultiplier).
 		SetFingerprintMonitor(groupIn.FingerprintMonitor).
+		SetRateLimitMonitor(groupIn.RateLimitMonitor).
 		SetIPRotation(groupIn.IPRotation).
 		SetRefundConcurrencyEnabled(groupIn.RefundConcurrencyEnabled).
 		SetRefundConcurrencyNewRequestPercent(groupIn.RefundConcurrencyPercent()).
@@ -296,6 +302,9 @@ func (r *groupRepository) GetByIDLite(ctx context.Context, id int64) (*service.G
 
 func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) error {
 	// Some non-admin creators build a Group directly rather than through CreateGroupInput.
+	if groupIn.RateLimitMonitor == (domain.RateLimitMonitor{}) {
+		groupIn.RateLimitMonitor = domain.DefaultRateLimitMonitor()
+	}
 	if groupIn.IPRotation == (domain.GroupIPRotation{}) {
 		groupIn.IPRotation = domain.DefaultGroupIPRotation()
 	}
@@ -342,9 +351,11 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetAllowMessagesDispatch(groupIn.AllowMessagesDispatch).
 		SetAllowLive(groupIn.AllowLive).
 		SetForceOpenaiFast(groupIn.ForceOpenAIFast).
+		SetForceOpenaiUltrafast(groupIn.ForceOpenAIUltrafast).
 		SetFreeOpenaiFast(groupIn.FreeOpenAIFast).
 		SetRequireOauthOnly(groupIn.RequireOAuthOnly).
 		SetRequirePrivacySet(groupIn.RequirePrivacySet).
+		SetSiwcEnabled(groupIn.SIWCEnabled).
 		SetDefaultMappedModel(groupIn.DefaultMappedModel).
 		SetMessagesDispatchModelConfig(groupIn.MessagesDispatchModelConfig).
 		SetModelAllowlist(service.DomainGroupModelAllowlist(groupIn.ModelAllowlist)).
@@ -358,6 +369,7 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetPeakEnd(groupIn.PeakEnd).
 		SetPeakRateMultiplier(groupIn.PeakRateMultiplier).
 		SetFingerprintMonitor(groupIn.FingerprintMonitor).
+		SetRateLimitMonitor(groupIn.RateLimitMonitor).
 		SetIPRotation(groupIn.IPRotation).
 		SetRefundConcurrencyEnabled(groupIn.RefundConcurrencyEnabled).
 		SetRefundConcurrencyNewRequestPercent(groupIn.RefundConcurrencyPercent()).

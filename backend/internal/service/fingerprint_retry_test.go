@@ -13,8 +13,7 @@ import (
 func TestFingerprintFiniteRetries(t *testing.T) {
 	good := fp.Verdict{Status: fp.Pass, Reason: "match"}
 	bad := fp.Verdict{Status: fp.Fail, Prediction: "other", Reason: "mismatch"}
-	different := bad
-	different.Prediction = "another"
+
 	u := func(reason string) fp.Verdict { return fp.Verdict{Status: fp.Unknown, Reason: reason} }
 	for _, c := range []struct {
 		name   string
@@ -25,9 +24,9 @@ func TestFingerprintFiniteRetries(t *testing.T) {
 		{"pass", []fp.Verdict{good}, good, nil},
 		{"retry recovers", []fp.Verdict{u("http_429"), good}, good, []time.Duration{5 * time.Second}},
 		{"transient cap", []fp.Verdict{u("timeout"), u("http_503"), u("transport_error")}, u("transport_error"), []time.Duration{5 * time.Second, 15 * time.Second}},
-		{"confirm mismatch", []fp.Verdict{bad, bad}, bad, []time.Duration{5 * time.Second}},
-		{"false alarm", []fp.Verdict{bad, good}, good, []time.Duration{5 * time.Second}},
-		{"mixed confidence", []fp.Verdict{bad, u("timeout"), different}, fp.Verdict{Status: fp.Unknown, Prediction: "another", Reason: "mismatch_unconfirmed"}, []time.Duration{5 * time.Second, 15 * time.Second}},
+		{"first mismatch is final", []fp.Verdict{bad}, bad, nil},
+		{"mismatch after transient", []fp.Verdict{u("timeout"), bad}, bad, []time.Duration{5 * time.Second}},
+		{"third attempt mismatch is final", []fp.Verdict{u("timeout"), u("partial"), bad}, bad, []time.Duration{5 * time.Second, 15 * time.Second}},
 		{"no reference", []fp.Verdict{u("no_reference")}, u("no_reference"), nil},
 		{"unauthorized", []fp.Verdict{u("http_401")}, u("http_401"), nil},
 	} {

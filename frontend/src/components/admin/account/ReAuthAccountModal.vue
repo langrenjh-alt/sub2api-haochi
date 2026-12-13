@@ -48,6 +48,12 @@
         </div>
       </div>
 
+      <!-- Sign in with ChatGPT (SIWC) authorization -->
+      <SIWCAuthorizationCard
+        v-if="isOpenAI && account.type === 'oauth'"
+        :account="account"
+      />
+
       <!-- Add Method Selection (Claude only) -->
       <fieldset v-if="isAnthropic" class="border-0 p-0">
         <legend class="input-label">{{ t('admin.accounts.oauth.authMethod') }}</legend>
@@ -207,6 +213,7 @@ import type { Account } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import OAuthAuthorizationFlow from '@/components/account/OAuthAuthorizationFlow.vue'
+import SIWCAuthorizationCard from '@/components/admin/account/SIWCAuthorizationCard.vue'
 
 // Type for exposed OAuthAuthorizationFlow component
 // Note: defineExpose automatically unwraps refs, so we use the unwrapped types

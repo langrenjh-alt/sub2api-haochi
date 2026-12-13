@@ -44,6 +44,11 @@ func finishGroupSmartWSAttempt(attempt *groupSmartWSAttempt, err error) error {
 	if err == nil || attempt == nil || !attempt.sent.Load() {
 		return err
 	}
+	// This provider-scoped error explicitly forbids every handler retry and
+	// account switch. Preserve its 503 mapping without opening replay.
+	if failure, ok := openAIAuthBackendFailure(err); ok && !failure.ShouldRetryNextAccount() && !failure.RetryableOnSameAccount {
+		return err
+	}
 	// Core's normal early-stream failover policy must not replay a WS generation.
 	sentErr := &PluginTransportError{Code: "SMART_WS_REQUEST_SENT",
 		Message: "WS upstream attempt ended after dispatch; automatic replay is disabled", RequestSent: true, cause: err}
@@ -52,7 +57,7 @@ func finishGroupSmartWSAttempt(attempt *groupSmartWSAttempt, err error) error {
 	}
 	logGroupSmartWSFailure(attempt, sentErr)
 	// Preserve request-error classification without permitting WS replay.
-	return sentErr
+	return wrapOpenAIInvalidEncryptedContentError(sentErr, isOpenAIInvalidEncryptedContentError(err))
 }
 
 type groupSmartWSPool interface {

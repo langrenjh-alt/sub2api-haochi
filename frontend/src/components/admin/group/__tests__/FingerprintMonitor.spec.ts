@@ -4,6 +4,7 @@ import { createI18n } from 'vue-i18n'
 import FingerprintMonitorFields from '../FingerprintMonitorFields.vue'
 import FingerprintUptime from '../../FingerprintUptime.vue'
 import { fingerprintDefaults, fingerprintPayload } from '@/views/admin/groupFingerprint'
+import zhAdmin from '@/i18n/locales/zh/admin/overview'
 import type { FingerprintTrack } from '@/types'
 
 const global = { plugins: [createI18n({ legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false, messages: { en: { admin: { groups: { fingerprint: { attempts: 'Attempt {count}/3' } } } } } })] }
@@ -16,7 +17,7 @@ describe('group fingerprint monitoring', () => {
     const enabled = { ...init, enabled: true }
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([enabled])
     await wrapper.setProps({ modelValue: enabled })
-    expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('gpt-6-astra\ngpt-6.1-sol')
+    expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('gpt-6-astra\ngpt-6.1-sol\ngpt-6.2-sol\ngpt-6.2-astra')
     await wrapper.get('textarea').setValue('gpt-6-astra, custom-model')
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([{ ...enabled, models: ['gpt-6-astra', ' custom-model'] }])
     await wrapper.get('#test-interval').setValue('17')
@@ -31,6 +32,17 @@ describe('group fingerprint monitoring', () => {
     for (const n of [0, 2.5, 1441]) expect(fingerprintPayload({ ...policy, interval_minutes: n })).toBeNull()
     for (const m of [[], ['a', 'a'], ['a b']]) expect(fingerprintPayload({ ...policy, models: m })).toBeNull()
     expect(fingerprintDefaults().models).not.toBe(fingerprintDefaults().models)
+  })
+  it('shows the first mismatch as red and degraded even when pausing is off', () => {
+    const track: FingerprintTrack = { group_id: 7, group_name: 'A', model: 'expected', held: false, history: [
+      { at: '2026-11-26T09:00:00Z', status: 'fail', reason: 'mismatch', attempts: 1, prediction: 'gpt-5.6-luna', confidence: 1 }
+    ] }
+    const wrapper = mount(FingerprintUptime, { props: { tracks: [track] }, global: { plugins: [
+      createI18n({ legacy: false, locale: 'zh', messages: { zh: { admin: zhAdmin } } })
+    ] } })
+    expect(wrapper.get('[role="img"] .bg-red-600').attributes('title')).toContain('降智')
+    expect(wrapper.text()).toContain('A · 降智')
+    expect(wrapper.text()).toContain('100.0%')
   })
   it('shows pending, latest decision, independent holds and accessible time history', () => {
     const track: FingerprintTrack = { group_id: 7, group_name: 'Alpha', model: 'gpt-6-astra', held: true, history: [

@@ -139,6 +139,7 @@ type CreateAccountRequest struct {
 	ExpiresAt               *int64         `json:"expires_at"`
 	AutoPauseOnExpired      *bool          `json:"auto_pause_on_expired"`
 	ProbeEnabled            *bool          `json:"upstream_billing_probe_enabled"`
+	GroupSyncEnabled        *bool          `json:"upstream_billing_group_sync_enabled"`
 	ConfirmMixedChannelRisk *bool          `json:"confirm_mixed_channel_risk"` // 用户确认混合渠道风险
 }
 
@@ -160,6 +161,7 @@ type UpdateAccountRequest struct {
 	ExpiresAt               *int64         `json:"expires_at"`
 	AutoPauseOnExpired      *bool          `json:"auto_pause_on_expired"`
 	ProbeEnabled            *bool          `json:"upstream_billing_probe_enabled"`
+	GroupSyncEnabled        *bool          `json:"upstream_billing_group_sync_enabled"`
 	RateSyncEnabled         *bool          `json:"upstream_billing_rate_sync_enabled"`
 	ConfirmMixedChannelRisk *bool          `json:"confirm_mixed_channel_risk"` // 用户确认混合渠道风险
 }
@@ -202,11 +204,12 @@ type CheckMixedChannelRequest struct {
 // AccountWithConcurrency extends Account with real-time concurrency info
 type AccountWithConcurrency struct {
 	*dto.Account
-	simpleMode         bool                         `json:"-"`
-	FingerprintTracks  []service.FingerprintTrack   `json:"fingerprint_tracks,omitempty"`
-	CurrentConcurrency int                          `json:"current_concurrency"`
-	SchedulerScore     *AccountSchedulerScore       `json:"scheduler_score,omitempty"`
-	SchedulerScores    []AccountSchedulerGroupScore `json:"scheduler_scores,omitempty"`
+	simpleMode             bool                            `json:"-"`
+	RateLimitMonitorStates []service.RateLimitMonitorState `json:"rate_limit_monitor_states,omitempty"`
+	FingerprintTracks      []service.FingerprintTrack      `json:"fingerprint_tracks,omitempty"`
+	CurrentConcurrency     int                             `json:"current_concurrency"`
+	SchedulerScore         *AccountSchedulerScore          `json:"scheduler_score,omitempty"`
+	SchedulerScores        []AccountSchedulerGroupScore    `json:"scheduler_scores,omitempty"`
 	// 以下字段仅对 Anthropic OAuth/SetupToken 账号有效，且仅在启用相应功能时返回
 	CurrentWindowCost *float64 `json:"current_window_cost,omitempty"` // 当前窗口费用
 	ActiveSessions    *int     `json:"active_sessions,omitempty"`     // 当前活跃会话数
@@ -218,13 +221,14 @@ type AccountWithConcurrency struct {
 // so groups/account_groups never appear in the list payload.
 type AccountListItemWithConcurrency struct {
 	*dto.AccountListItem
-	FingerprintTracks  []service.FingerprintTrack   `json:"fingerprint_tracks,omitempty"`
-	CurrentConcurrency int                          `json:"current_concurrency"`
-	SchedulerScore     *AccountSchedulerScore       `json:"scheduler_score,omitempty"`
-	SchedulerScores    []AccountSchedulerGroupScore `json:"scheduler_scores,omitempty"`
-	CurrentWindowCost  *float64                     `json:"current_window_cost,omitempty"`
-	ActiveSessions     *int                         `json:"active_sessions,omitempty"`
-	CurrentRPM         *int                         `json:"current_rpm,omitempty"`
+	RateLimitMonitorStates []service.RateLimitMonitorState `json:"rate_limit_monitor_states,omitempty"`
+	FingerprintTracks      []service.FingerprintTrack      `json:"fingerprint_tracks,omitempty"`
+	CurrentConcurrency     int                             `json:"current_concurrency"`
+	SchedulerScore         *AccountSchedulerScore          `json:"scheduler_score,omitempty"`
+	SchedulerScores        []AccountSchedulerGroupScore    `json:"scheduler_scores,omitempty"`
+	CurrentWindowCost      *float64                        `json:"current_window_cost,omitempty"`
+	ActiveSessions         *int                            `json:"active_sessions,omitempty"`
+	CurrentRPM             *int                            `json:"current_rpm,omitempty"`
 }
 
 type simpleModeGroupReference struct {
@@ -810,6 +814,14 @@ func (h *AccountHandler) List(c *gin.Context) {
 			return
 		}
 	}
+	var rateStates map[int64][]service.RateLimitMonitorState
+	if svc, ok := h.adminService.(service.RateLimitMonitorAdmin); ok {
+		rateStates, err = svc.RateLimitMonitorStates(c.Request.Context(), accountIDs)
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+	}
 	// Build response with concurrency info
 	result := make([]AccountWithConcurrency, len(accounts))
 	for i := range accounts {
@@ -822,12 +834,13 @@ func (h *AccountHandler) List(c *gin.Context) {
 			}
 		}
 		item := AccountWithConcurrency{
-			Account:            accountResponse,
-			simpleMode:         h.isSimpleMode(),
-			CurrentConcurrency: concurrencyCounts[acc.ID],
-			FingerprintTracks:  tracks[acc.ID],
-			SchedulerScore:     schedulerScores[acc.ID],
-			SchedulerScores:    schedulerGroupScores[acc.ID],
+			Account:                accountResponse,
+			simpleMode:             h.isSimpleMode(),
+			CurrentConcurrency:     concurrencyCounts[acc.ID],
+			FingerprintTracks:      tracks[acc.ID],
+			RateLimitMonitorStates: rateStates[acc.ID],
+			SchedulerScore:         schedulerScores[acc.ID],
+			SchedulerScores:        schedulerGroupScores[acc.ID],
 		}
 
 		// 添加窗口费用（仅当启用时）
@@ -861,14 +874,15 @@ func (h *AccountHandler) List(c *gin.Context) {
 		for i := range result {
 			item := result[i]
 			compact[i] = AccountListItemWithConcurrency{
-				AccountListItem:    dto.AccountListItemFromAccount(item.Account),
-				CurrentConcurrency: item.CurrentConcurrency,
-				FingerprintTracks:  item.FingerprintTracks,
-				SchedulerScore:     item.SchedulerScore,
-				SchedulerScores:    item.SchedulerScores,
-				CurrentWindowCost:  item.CurrentWindowCost,
-				ActiveSessions:     item.ActiveSessions,
-				CurrentRPM:         item.CurrentRPM,
+				AccountListItem:        dto.AccountListItemFromAccount(item.Account),
+				CurrentConcurrency:     item.CurrentConcurrency,
+				FingerprintTracks:      item.FingerprintTracks,
+				RateLimitMonitorStates: item.RateLimitMonitorStates,
+				SchedulerScore:         item.SchedulerScore,
+				SchedulerScores:        item.SchedulerScores,
+				CurrentWindowCost:      item.CurrentWindowCost,
+				ActiveSessions:         item.ActiveSessions,
+				CurrentRPM:             item.CurrentRPM,
 			}
 		}
 		etag := buildAccountsListETag(compact, total, page, pageSize, platform, accountType, status, search, true)
@@ -1077,6 +1091,7 @@ func (h *AccountHandler) Create(c *gin.Context) {
 			ExpiresAt:             req.ExpiresAt,
 			AutoPauseOnExpired:    req.AutoPauseOnExpired,
 			ProbeEnabled:          req.ProbeEnabled,
+			GroupSyncEnabled:      req.GroupSyncEnabled,
 			SkipMixedChannelCheck: skipCheck,
 		})
 		if execErr != nil {
@@ -1209,6 +1224,7 @@ func (h *AccountHandler) Update(c *gin.Context) {
 		ExpiresAt:             req.ExpiresAt,
 		AutoPauseOnExpired:    req.AutoPauseOnExpired,
 		ProbeEnabled:          req.ProbeEnabled,
+		GroupSyncEnabled:      req.GroupSyncEnabled,
 		RateSyncEnabled:       req.RateSyncEnabled,
 		SkipMixedChannelCheck: skipCheck,
 	})
@@ -1338,6 +1354,21 @@ func (h *AccountHandler) Test(c *gin.Context) {
 
 // RecoverState handles unified recovery of recoverable account runtime state.
 // POST /api/v1/admin/accounts/:id/recover-state
+func (h *AccountHandler) ResetRateLimitMonitor(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.BadRequest(c, "Invalid account ID")
+		return
+	}
+	if svc, ok := h.adminService.(service.RateLimitMonitorAdmin); ok {
+		if err := svc.ResetRateLimitMonitor(c.Request.Context(), id); err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+	}
+	response.Success(c, gin.H{"reset": true})
+}
+
 func (h *AccountHandler) RecoverState(c *gin.Context) {
 	accountID, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {

@@ -18,6 +18,8 @@ English | [中文](README_CN.md) | [日本語](README_JA.md)
 
 </div>
 
+**[Reproduce the US East release](deploy/east-king-oauth-20261213/README.md)** — from a full clone with the pinned tools, run `python deploy/east-king-oauth-20261213/build.py` to build and verify the Linux/amd64 executable.
+
 ## ⚠️ Important Notice
 
 Please read the following carefully before using this project:

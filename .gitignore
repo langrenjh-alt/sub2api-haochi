@@ -11,6 +11,7 @@
 *.dll
 *.so
 *.dylib
+/sub2api
 backend/bin/
 backend/server
 backend/sub2api

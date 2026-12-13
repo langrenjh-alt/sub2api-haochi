@@ -1,7 +1,7 @@
 import type { FingerprintMonitor } from '@/types'
 
 export function fingerprintDefaults(): FingerprintMonitor {
-  return { enabled: false, interval_minutes: 10, models: ['gpt-6-astra', 'gpt-6.1-sol'], pause_on_failure: false }
+  return { enabled: false, interval_minutes: 10, models: ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.2-astra'], pause_on_failure: false }
 }
 
 export function fingerprintPayload(policy: FingerprintMonitor): FingerprintMonitor | null {

@@ -145,6 +145,31 @@ func AutoPauseOnExpired(v bool) predicate.Account {
 	return predicate.Account(sql.FieldEQ(FieldAutoPauseOnExpired, v))
 }
 
+// RateLimitMonitorPermanent applies equality check predicate on the "rate_limit_monitor_permanent" field. It's identical to RateLimitMonitorPermanentEQ.
+func RateLimitMonitorPermanent(v bool) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldRateLimitMonitorPermanent, v))
+}
+
+// RateLimitMonitorUntil applies equality check predicate on the "rate_limit_monitor_until" field. It's identical to RateLimitMonitorUntilEQ.
+func RateLimitMonitorUntil(v time.Time) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldRateLimitMonitorUntil, v))
+}
+
+// ManualSchedulable applies equality check predicate on the "manual_schedulable" field. It's identical to ManualSchedulableEQ.
+func ManualSchedulable(v bool) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldManualSchedulable, v))
+}
+
+// FingerprintManualEpoch applies equality check predicate on the "fingerprint_manual_epoch" field. It's identical to FingerprintManualEpochEQ.
+func FingerprintManualEpoch(v int64) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldFingerprintManualEpoch, v))
+}
+
+// RateLimitMonitorSavedSchedulable applies equality check predicate on the "rate_limit_monitor_saved_schedulable" field. It's identical to RateLimitMonitorSavedSchedulableEQ.
+func RateLimitMonitorSavedSchedulable(v bool) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldRateLimitMonitorSavedSchedulable, v))
+}
+
 // FingerprintHoldCount applies equality check predicate on the "fingerprint_hold_count" field. It's identical to FingerprintHoldCountEQ.
 func FingerprintHoldCount(v int) predicate.Account {
 	return predicate.Account(sql.FieldEQ(FieldFingerprintHoldCount, v))
@@ -1098,6 +1123,136 @@ func AutoPauseOnExpiredEQ(v bool) predicate.Account {
 // AutoPauseOnExpiredNEQ applies the NEQ predicate on the "auto_pause_on_expired" field.
 func AutoPauseOnExpiredNEQ(v bool) predicate.Account {
 	return predicate.Account(sql.FieldNEQ(FieldAutoPauseOnExpired, v))
+}
+
+// RateLimitMonitorPermanentEQ applies the EQ predicate on the "rate_limit_monitor_permanent" field.
+func RateLimitMonitorPermanentEQ(v bool) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldRateLimitMonitorPermanent, v))
+}
+
+// RateLimitMonitorPermanentNEQ applies the NEQ predicate on the "rate_limit_monitor_permanent" field.
+func RateLimitMonitorPermanentNEQ(v bool) predicate.Account {
+	return predicate.Account(sql.FieldNEQ(FieldRateLimitMonitorPermanent, v))
+}
+
+// RateLimitMonitorUntilEQ applies the EQ predicate on the "rate_limit_monitor_until" field.
+func RateLimitMonitorUntilEQ(v time.Time) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldRateLimitMonitorUntil, v))
+}
+
+// RateLimitMonitorUntilNEQ applies the NEQ predicate on the "rate_limit_monitor_until" field.
+func RateLimitMonitorUntilNEQ(v time.Time) predicate.Account {
+	return predicate.Account(sql.FieldNEQ(FieldRateLimitMonitorUntil, v))
+}
+
+// RateLimitMonitorUntilIn applies the In predicate on the "rate_limit_monitor_until" field.
+func RateLimitMonitorUntilIn(vs ...time.Time) predicate.Account {
+	return predicate.Account(sql.FieldIn(FieldRateLimitMonitorUntil, vs...))
+}
+
+// RateLimitMonitorUntilNotIn applies the NotIn predicate on the "rate_limit_monitor_until" field.
+func RateLimitMonitorUntilNotIn(vs ...time.Time) predicate.Account {
+	return predicate.Account(sql.FieldNotIn(FieldRateLimitMonitorUntil, vs...))
+}
+
+// RateLimitMonitorUntilGT applies the GT predicate on the "rate_limit_monitor_until" field.
+func RateLimitMonitorUntilGT(v time.Time) predicate.Account {
+	return predicate.Account(sql.FieldGT(FieldRateLimitMonitorUntil, v))
+}
+
+// RateLimitMonitorUntilGTE applies the GTE predicate on the "rate_limit_monitor_until" field.
+func RateLimitMonitorUntilGTE(v time.Time) predicate.Account {
+	return predicate.Account(sql.FieldGTE(FieldRateLimitMonitorUntil, v))
+}
+
+// RateLimitMonitorUntilLT applies the LT predicate on the "rate_limit_monitor_until" field.
+func RateLimitMonitorUntilLT(v time.Time) predicate.Account {
+	return predicate.Account(sql.FieldLT(FieldRateLimitMonitorUntil, v))
+}
+
+// RateLimitMonitorUntilLTE applies the LTE predicate on the "rate_limit_monitor_until" field.
+func RateLimitMonitorUntilLTE(v time.Time) predicate.Account {
+	return predicate.Account(sql.FieldLTE(FieldRateLimitMonitorUntil, v))
+}
+
+// RateLimitMonitorUntilIsNil applies the IsNil predicate on the "rate_limit_monitor_until" field.
+func RateLimitMonitorUntilIsNil() predicate.Account {
+	return predicate.Account(sql.FieldIsNull(FieldRateLimitMonitorUntil))
+}
+
+// RateLimitMonitorUntilNotNil applies the NotNil predicate on the "rate_limit_monitor_until" field.
+func RateLimitMonitorUntilNotNil() predicate.Account {
+	return predicate.Account(sql.FieldNotNull(FieldRateLimitMonitorUntil))
+}
+
+// ManualSchedulableEQ applies the EQ predicate on the "manual_schedulable" field.
+func ManualSchedulableEQ(v bool) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldManualSchedulable, v))
+}
+
+// ManualSchedulableNEQ applies the NEQ predicate on the "manual_schedulable" field.
+func ManualSchedulableNEQ(v bool) predicate.Account {
+	return predicate.Account(sql.FieldNEQ(FieldManualSchedulable, v))
+}
+
+// FingerprintManualEpochEQ applies the EQ predicate on the "fingerprint_manual_epoch" field.
+func FingerprintManualEpochEQ(v int64) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldFingerprintManualEpoch, v))
+}
+
+// FingerprintManualEpochNEQ applies the NEQ predicate on the "fingerprint_manual_epoch" field.
+func FingerprintManualEpochNEQ(v int64) predicate.Account {
+	return predicate.Account(sql.FieldNEQ(FieldFingerprintManualEpoch, v))
+}
+
+// FingerprintManualEpochIn applies the In predicate on the "fingerprint_manual_epoch" field.
+func FingerprintManualEpochIn(vs ...int64) predicate.Account {
+	return predicate.Account(sql.FieldIn(FieldFingerprintManualEpoch, vs...))
+}
+
+// FingerprintManualEpochNotIn applies the NotIn predicate on the "fingerprint_manual_epoch" field.
+func FingerprintManualEpochNotIn(vs ...int64) predicate.Account {
+	return predicate.Account(sql.FieldNotIn(FieldFingerprintManualEpoch, vs...))
+}
+
+// FingerprintManualEpochGT applies the GT predicate on the "fingerprint_manual_epoch" field.
+func FingerprintManualEpochGT(v int64) predicate.Account {
+	return predicate.Account(sql.FieldGT(FieldFingerprintManualEpoch, v))
+}
+
+// FingerprintManualEpochGTE applies the GTE predicate on the "fingerprint_manual_epoch" field.
+func FingerprintManualEpochGTE(v int64) predicate.Account {
+	return predicate.Account(sql.FieldGTE(FieldFingerprintManualEpoch, v))
+}
+
+// FingerprintManualEpochLT applies the LT predicate on the "fingerprint_manual_epoch" field.
+func FingerprintManualEpochLT(v int64) predicate.Account {
+	return predicate.Account(sql.FieldLT(FieldFingerprintManualEpoch, v))
+}
+
+// FingerprintManualEpochLTE applies the LTE predicate on the "fingerprint_manual_epoch" field.
+func FingerprintManualEpochLTE(v int64) predicate.Account {
+	return predicate.Account(sql.FieldLTE(FieldFingerprintManualEpoch, v))
+}
+
+// RateLimitMonitorSavedSchedulableEQ applies the EQ predicate on the "rate_limit_monitor_saved_schedulable" field.
+func RateLimitMonitorSavedSchedulableEQ(v bool) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldRateLimitMonitorSavedSchedulable, v))
+}
+
+// RateLimitMonitorSavedSchedulableNEQ applies the NEQ predicate on the "rate_limit_monitor_saved_schedulable" field.
+func RateLimitMonitorSavedSchedulableNEQ(v bool) predicate.Account {
+	return predicate.Account(sql.FieldNEQ(FieldRateLimitMonitorSavedSchedulable, v))
+}
+
+// RateLimitMonitorSavedSchedulableIsNil applies the IsNil predicate on the "rate_limit_monitor_saved_schedulable" field.
+func RateLimitMonitorSavedSchedulableIsNil() predicate.Account {
+	return predicate.Account(sql.FieldIsNull(FieldRateLimitMonitorSavedSchedulable))
+}
+
+// RateLimitMonitorSavedSchedulableNotNil applies the NotNil predicate on the "rate_limit_monitor_saved_schedulable" field.
+func RateLimitMonitorSavedSchedulableNotNil() predicate.Account {
+	return predicate.Account(sql.FieldNotNull(FieldRateLimitMonitorSavedSchedulable))
 }
 
 // FingerprintHoldCountEQ applies the EQ predicate on the "fingerprint_hold_count" field.

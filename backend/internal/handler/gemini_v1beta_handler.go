@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/antigravity"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/gemini"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/googleapi"
@@ -374,11 +373,11 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 
 	body, err := pkghttputil.ReadRequestBodyWithPrealloc(c.Request)
 	if err != nil {
-		if maxErr, ok := extractMaxBytesError(err); ok {
-			googleError(c, http.StatusRequestEntityTooLarge, buildBodyTooLargeMessage(maxErr.Limit))
+		if handleRequestBodyReadError(c, reqLog, err) {
 			return
 		}
-		googleError(c, http.StatusBadRequest, "Failed to read request body")
+		status, message := requestBodyReadFailure(reqLog, c.Request, err)
+		googleErrorWithType(c, status, "invalid_request_error", "", message)
 		return
 	}
 	if len(body) == 0 {
@@ -468,16 +467,8 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 		sessionHash = extractGeminiCLISessionHash(c, body)
 	}
 	if sessionHash == "" && cachedContentBinding == nil {
-		// Fallback: 使用通用的会话哈希生成逻辑（适用于其他客户端）
-		parsedReq, _ := service.ParseGatewayRequest(service.NewRequestBodyRef(body), domain.PlatformGemini)
-		if parsedReq != nil {
-			parsedReq.SessionContext = &service.SessionContext{
-				ClientIP:  ip.GetClientIP(c),
-				UserAgent: c.GetHeader("User-Agent"),
-				APIKeyID:  apiKey.ID,
-			}
-		}
-		sessionHash = h.gatewayService.GenerateSessionHash(parsedReq)
+		// 其他客户端：按 API Key + 模型 + tools + systemInstruction + 第一条 user contents 的 parts 生成内容哈希
+		sessionHash = service.GenerateGeminiContentSessionHash(apiKey.ID, reqModel, body)
 	}
 	sessionKey := sessionHash
 	if sessionHash != "" {
@@ -582,6 +573,44 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 			return
 		}
 	}
+	var toolInput string
+	var toolOwner int64
+	if (action == "generateContent" || action == "streamGenerateContent") && cachedContentBinding == nil && service.GeminiToolRouteEnabled(service.GeminiToolRouteGroups, derefGroupID(apiKey.GroupID), reqModel) {
+		var parent string
+		var refill bool
+		toolInput, parent, refill = service.GeminiToolRouteKeys(apiKey.ID, reqModel+"\x00"+c.GetHeader("X-ACP2API-Conversation-ID"), body)
+		if refill {
+			owner, readErr := h.gatewayService.GetCachedSessionAccountID(c.Request.Context(), apiKey.GroupID, parent)
+			if readErr != nil && !errors.Is(readErr, service.ErrStickySessionNotFound) {
+				c.Header("Retry-After", "2")
+				googleError(c, 503, "Tool session routing is temporarily unavailable")
+				return
+			}
+			if owner < 0 {
+				googleError(c, 409, "Tool results match more than one prior upstream; start a new conversation with a unique session identifier")
+				return
+			}
+			source := "previous_request"
+			if owner == 0 {
+				owner = sessionBoundAccountID
+				source = "sticky"
+			}
+			if owner > 0 {
+				toolOwner = owner
+				sessionBoundAccountID = owner
+				hasBoundSession = true
+				maxAccountSwitches = 0
+				c.Request = c.Request.WithContext(service.WithPrefetchedStickySession(c.Request.Context(), owner, derefGroupID(apiKey.GroupID), h.metadataBridgeEnabled()))
+				cachedContentExclusions, err = h.gatewayService.GeminiExplicitCacheExclusions(c.Request.Context(), apiKey.GroupID, owner)
+				if err != nil {
+					c.Header("Retry-After", "2")
+					googleError(c, 503, "Tool session upstream temporarily unavailable")
+					return
+				}
+				reqLog.Info("gemini.tool_result_pinned", zap.Int64("account_id", owner), zap.String("binding_source", source))
+			}
+		}
+	}
 	fs := NewFailoverState(maxAccountSwitches, hasBoundSession)
 
 	// 单账号分组首次 503 就不设模型限流标记，避免设 29s 限流导致后续请求连续快速失败；
@@ -594,7 +623,7 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 			excludedAccountIDs = mergeAccountIDSets(cachedContentExclusions, fs.FailedAccountIDs)
 		}
 		selection, err := h.gatewayService.SelectAccountWithLoadAwareness(c.Request.Context(), apiKey.GroupID, sessionKey, modelName, excludedAccountIDs, "", int64(0)) // Gemini 不使用会话限制
-		if err == nil && cachedContentBinding != nil && selection.Account.ID != cachedContentBinding.AccountID {
+		if err == nil && ((cachedContentBinding != nil && selection.Account.ID != cachedContentBinding.AccountID) || (toolOwner > 0 && selection.Account.ID != toolOwner)) {
 			if selection.Acquired && selection.ReleaseFunc != nil {
 				selection.ReleaseFunc()
 			}
@@ -603,6 +632,12 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 		if err != nil {
 			if failoverClientGone(c) {
 				reqLog.Info("gemini.account_select_aborted_client_disconnected", zap.Error(err))
+				return
+			}
+			if toolOwner > 0 {
+				c.Header("Retry-After", "2")
+				markOpsRoutingCapacityLimited(c)
+				googleError(c, 503, "Waiting for the original tool session upstream; retry shortly")
 				return
 			}
 			if cachedContentBinding != nil {
@@ -780,6 +815,10 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 		if err != nil {
 			var failoverErr *service.UpstreamFailoverError
 			if errors.As(err, &failoverErr) {
+				if toolOwner > 0 {
+					h.handleGeminiFailoverExhausted(c, failoverErr)
+					return
+				}
 				failoverAction := fs.HandleFailoverError(c.Request.Context(), h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
 				switch failoverAction {
 				case FailoverContinue:
@@ -802,6 +841,11 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 			return
 		}
 
+		if toolInput != "" && c.Writer.Status() >= 200 && c.Writer.Status() < 300 {
+			if bindErr := h.gatewayService.RememberGeminiToolParent(c.Request.Context(), apiKey.GroupID, toolInput, account.ID); bindErr != nil {
+				reqLog.Warn("gemini.tool_parent_write_failed", zap.Int64("account_id", account.ID))
+			}
+		}
 		// 捕获请求信息（用于异步记录，避免在 goroutine 中访问 gin.Context）
 		userAgent := c.GetHeader("User-Agent")
 		clientIP := ip.GetClientIP(c)
@@ -830,6 +874,7 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 		quotaPlatform := service.QuotaPlatform(c.Request.Context(), apiKey)
 		sessionID := service.ExtractClientSessionID(c)
 		// 长上下文阶梯由目录数据驱动，统一在计费路径内生效，入口无需声明。
+		channelUsageFields := clientRequestedUsageFields(c, channelMapping, reqModel, result.UpstreamModel)
 		h.submitUsageRecordTask(c.Request.Context(), func(ctx context.Context) {
 			if err := h.gatewayService.RecordUsage(ctx, &service.RecordUsageInput{
 				Result:             result,
@@ -847,7 +892,7 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 				ForceCacheBilling:  forceCacheBilling,
 				APIKeyService:      h.apiKeyService,
 				SessionID:          sessionID,
-				ChannelUsageFields: clientRequestedUsageFields(c, channelMapping, reqModel, result.UpstreamModel),
+				ChannelUsageFields: channelUsageFields,
 			}); err != nil {
 				logger.L().With(
 					zap.String("component", "handler.gemini_v1beta.models"),

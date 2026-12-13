@@ -1244,6 +1244,7 @@
         </div>
 
         <!-- 分组利润控制（五个平台 token 请求） -->
+        <RateLimitMonitorFields prefix="create-429" v-model="createForm.rate_limit_monitor" />
         <IPRotationFields prefix="create-ip-rotation" v-model="createForm.ip_rotation" />
         <FingerprintMonitorFields prefix="create-fingerprint" v-model="createForm.fingerprint_monitor" />
         <RefundConcurrencyFields
@@ -1611,6 +1612,19 @@
           </p>
           <div class="flex items-center justify-between gap-4 mt-4">
             <label class="text-sm text-gray-600 dark:text-gray-400">
+              {{ t("admin.groups.openaiFast.forceUltrafast") }}
+            </label>
+            <Toggle
+              data-testid="create-force-openai-ultrafast"
+              :aria-label="t('admin.groups.openaiFast.forceUltrafast')"
+              v-model="createForm.force_openai_ultrafast"
+            />
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+            {{ t("admin.groups.openaiFast.ultrafastHint") }}
+          </p>
+          <div class="flex items-center justify-between gap-4 mt-4">
+            <label class="text-sm text-gray-600 dark:text-gray-400">
               {{ t("admin.groups.openaiFast.free") }}
             </label>
             <Toggle
@@ -1903,6 +1917,26 @@
               </p>
             </div>
             <Toggle v-model="createForm.require_privacy_set" />
+          </div>
+
+          <!-- siwc toggle (openai only) -->
+          <div
+            v-if="createForm.platform === 'openai'"
+            class="flex items-center justify-between"
+          >
+            <div>
+              <label class="text-sm text-gray-600 dark:text-gray-400">{{
+                t("admin.groups.siwc.title")
+              }}</label>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                {{
+                  createForm.siwc_enabled
+                    ? t("admin.groups.siwc.enabled")
+                    : t("admin.groups.siwc.disabled")
+                }}
+              </p>
+            </div>
+            <Toggle v-model="createForm.siwc_enabled" />
           </div>
         </div>
 
@@ -2905,6 +2939,7 @@
         </div>
 
         <!-- 分组利润控制（五个平台 token 请求） -->
+        <RateLimitMonitorFields prefix="edit-429" v-model="editForm.rate_limit_monitor" />
         <SmartWSControl
           v-if="editingGroup && editForm.platform === 'openai'"
           ref="editSmartWSRef"
@@ -3289,6 +3324,19 @@
           </p>
           <div class="flex items-center justify-between gap-4 mt-4">
             <label class="text-sm text-gray-600 dark:text-gray-400">
+              {{ t("admin.groups.openaiFast.forceUltrafast") }}
+            </label>
+            <Toggle
+              data-testid="edit-force-openai-ultrafast"
+              :aria-label="t('admin.groups.openaiFast.forceUltrafast')"
+              v-model="editForm.force_openai_ultrafast"
+            />
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+            {{ t("admin.groups.openaiFast.ultrafastHint") }}
+          </p>
+          <div class="flex items-center justify-between gap-4 mt-4">
+            <label class="text-sm text-gray-600 dark:text-gray-400">
               {{ t("admin.groups.openaiFast.free") }}
             </label>
             <Toggle
@@ -3580,6 +3628,26 @@
               </p>
             </div>
             <Toggle v-model="editForm.require_privacy_set" />
+          </div>
+
+          <!-- siwc toggle (openai only) -->
+          <div
+            v-if="editForm.platform === 'openai'"
+            class="flex items-center justify-between"
+          >
+            <div>
+              <label class="text-sm text-gray-600 dark:text-gray-400">{{
+                t("admin.groups.siwc.title")
+              }}</label>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                {{
+                  editForm.siwc_enabled
+                    ? t("admin.groups.siwc.enabled")
+                    : t("admin.groups.siwc.disabled")
+                }}
+              </p>
+            </div>
+            <Toggle v-model="editForm.siwc_enabled" />
           </div>
         </div>
 
@@ -4364,6 +4432,8 @@ import GroupI18nField from "@/components/admin/group/GroupI18nField.vue";
 import GroupRateMultipliersModal from "@/components/admin/group/GroupRateMultipliersModal.vue";
 import GroupRPMOverridesModal from "@/components/admin/group/GroupRPMOverridesModal.vue";
 import GroupCapacityBadge from "@/components/common/GroupCapacityBadge.vue";
+import RateLimitMonitorFields from "@/components/admin/group/RateLimitMonitorFields.vue";
+import { rateLimitMonitorDefaults, rateLimitMonitorPayload } from "@/views/admin/groupRateLimitMonitor";
 import IPRotationFields from "@/components/admin/group/IPRotationFields.vue";
 import IPRotationControl from "@/components/admin/group/IPRotationControl.vue";
 import { ipRotationDefaults, ipRotationPayload } from "@/views/admin/groupIPRotation";
@@ -4459,6 +4529,7 @@ const emptyGroupPricing = (): PricingFormEntry => ({
   output_price: null,
   cache_write_price: null,
   cache_write_1h_price: null,
+  cache_write_12h_price: null,
   cache_read_price: null,
   reasoning_effort_multipliers: null,
   image_input_price: null,
@@ -4481,6 +4552,7 @@ const groupPricingFromAPI = (
     output_price: perTokenToMTok(entry.output_price),
     cache_write_price: perTokenToMTok(entry.cache_write_price),
     cache_write_1h_price: perTokenToMTok(entry.cache_write_1h_price),
+    cache_write_12h_price: perTokenToMTok(entry.cache_write_12h_price),
     cache_read_price: perTokenToMTok(entry.cache_read_price),
     reasoning_effort_multipliers: entry.reasoning_effort_multipliers
       ? { ...entry.reasoning_effort_multipliers }
@@ -4506,6 +4578,7 @@ const groupPricingToAPI = (
       output_price: mTokToPerToken(entry.output_price),
       cache_write_price: mTokToPerToken(entry.cache_write_price),
       cache_write_1h_price: mTokToPerToken(entry.cache_write_1h_price),
+      cache_write_12h_price: mTokToPerToken(entry.cache_write_12h_price),
       cache_read_price: mTokToPerToken(entry.cache_read_price),
       reasoning_effort_multipliers: formReasoningEffortMultipliersToAPI(
         entry.reasoning_effort_multipliers,
@@ -5026,6 +5099,7 @@ const createForm = reactive({
   monthly_limit_usd: null as number | null,
   long_context_pricing_enabled: true,
   force_openai_fast: false,
+  force_openai_ultrafast: false,
   free_openai_fast: false,
   model_pricing: [] as PricingFormEntry[],
   // 图片生成计费配置
@@ -5060,6 +5134,7 @@ const createForm = reactive({
   // 分组利润控制（五个 token 平台）；界面按百分比输入，提交时转小数
   ip_rotation: ipRotationDefaults(),
   fingerprint_monitor: fingerprintDefaults(),
+  rate_limit_monitor: rateLimitMonitorDefaults(),
   refund_concurrency_enabled: false,
   refund_concurrency_new_request_percent: 90 as number | string,
   profit_control_enabled: false,
@@ -5072,6 +5147,8 @@ const createForm = reactive({
   // OpenAI Messages 调度配置（仅 openai 平台使用）
   allow_messages_dispatch: false,
   allow_live: false,
+  // Sign in with ChatGPT（仅 openai 平台使用）
+  siwc_enabled: false,
   opus_mapped_model: createMessagesDispatchDefaults.opus_mapped_model,
   sonnet_mapped_model: createMessagesDispatchDefaults.sonnet_mapped_model,
   haiku_mapped_model: createMessagesDispatchDefaults.haiku_mapped_model,
@@ -5397,6 +5474,7 @@ const editForm = reactive({
   monthly_limit_usd: null as number | null,
   long_context_pricing_enabled: true,
   force_openai_fast: false,
+  force_openai_ultrafast: false,
   free_openai_fast: false,
   model_pricing: [] as PricingFormEntry[],
   // 图片生成计费配置
@@ -5431,6 +5509,7 @@ const editForm = reactive({
   // 分组利润控制（五个 token 平台）；界面按百分比输入，提交时转小数
   ip_rotation: ipRotationDefaults(),
   fingerprint_monitor: fingerprintDefaults(),
+  rate_limit_monitor: rateLimitMonitorDefaults(),
   refund_concurrency_enabled: false,
   refund_concurrency_new_request_percent: 90 as number | string,
   profit_control_enabled: false,
@@ -5443,6 +5522,8 @@ const editForm = reactive({
   // OpenAI Messages 调度配置（仅 openai 平台使用）
   allow_messages_dispatch: false,
   allow_live: false,
+  // Sign in with ChatGPT（仅 openai 平台使用）
+  siwc_enabled: false,
   default_mapped_model: '',
   opus_mapped_model: editMessagesDispatchDefaults.opus_mapped_model,
   sonnet_mapped_model: editMessagesDispatchDefaults.sonnet_mapped_model,
@@ -5893,6 +5974,7 @@ const closeCreateModal = () => {
   createForm.video_model_prices = createVideoModelPricesForm();
   createForm.long_context_pricing_enabled = true;
   createForm.force_openai_fast = false;
+  createForm.force_openai_ultrafast = false;
   createForm.free_openai_fast = false;
   createForm.model_pricing = [];
   createForm.web_search_price_per_call = null;
@@ -5905,7 +5987,9 @@ const closeCreateModal = () => {
   createForm.peak_end = "";
   createForm.peak_rate_multiplier = 1.0;
   createForm.ip_rotation = ipRotationDefaults();
+  createForm.siwc_enabled = false;
   createForm.fingerprint_monitor = fingerprintDefaults();
+  createForm.rate_limit_monitor = rateLimitMonitorDefaults();
   createForm.refund_concurrency_enabled = false;
   createForm.refund_concurrency_new_request_percent = 90;
   createForm.profit_control_enabled = false;
@@ -5995,6 +6079,8 @@ const handleCreateGroup = async () => {
   ) {
     return;
   }
+  const rateMonitor = rateLimitMonitorPayload(createForm.rate_limit_monitor);
+  if (!rateMonitor) { appStore.showError(t("admin.groups.rateLimitMonitor.invalid")); return; }
   const ipRotation = ipRotationPayload(createForm.ip_rotation);
   if (!ipRotation) { appStore.showError(t("admin.groups.ipRotation.invalid")); return; }
   const monitor = fingerprintPayload(createForm.fingerprint_monitor);
@@ -6033,6 +6119,10 @@ const handleCreateGroup = async () => {
       force_openai_fast: normalizeGroupOpenAIFast(
         createForm.platform,
         createForm.force_openai_fast,
+      ),
+      force_openai_ultrafast: normalizeGroupOpenAIFast(
+        createForm.platform,
+        createForm.force_openai_ultrafast,
       ),
       free_openai_fast: normalizeGroupOpenAIFast(
         createForm.platform,
@@ -6080,7 +6170,9 @@ const handleCreateGroup = async () => {
       // 利润控制：界面百分比转小数提交；仅五个 token 平台可启用
       ip_rotation: ipRotation,
       fingerprint_monitor: monitor,
+      rate_limit_monitor: rateMonitor,
       refund_concurrency_enabled: createForm.refund_concurrency_enabled,
+      siwc_enabled: createForm.siwc_enabled === true,
       refund_concurrency_new_request_percent: Number(createForm.refund_concurrency_new_request_percent),
       profit_control_enabled:
         isProfitControlPlatform(createForm.platform) &&
@@ -6187,6 +6279,7 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.long_context_pricing_enabled =
     group.long_context_pricing_enabled ?? true;
   editForm.force_openai_fast = group.force_openai_fast ?? false;
+  editForm.force_openai_ultrafast = group.force_openai_ultrafast ?? false;
   editForm.free_openai_fast = group.free_openai_fast ?? false;
   editForm.model_pricing = groupPricingFromAPI(group.model_pricing);
   editForm.allow_image_generation = group.allow_image_generation ?? false;
@@ -6218,6 +6311,7 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.peak_start = group.peak_start ?? "";
   editForm.peak_end = group.peak_end ?? "";
   editForm.peak_rate_multiplier = group.peak_rate_multiplier ?? 1.0;
+  editForm.rate_limit_monitor = group.rate_limit_monitor ? { ...group.rate_limit_monitor } : rateLimitMonitorDefaults();
   editForm.ip_rotation = group.ip_rotation ? { ...group.ip_rotation } : ipRotationDefaults();
   editForm.fingerprint_monitor = group.fingerprint_monitor ? { ...group.fingerprint_monitor, models: [...group.fingerprint_monitor.models] } : fingerprintDefaults();
   editForm.refund_concurrency_enabled = group.refund_concurrency_enabled ?? false;
@@ -6230,6 +6324,7 @@ const handleEdit = async (group: AdminGroup) => {
     group.profit_safety_buffer ?? 0,
   );
   editForm.claude_code_only = group.claude_code_only || false;
+  editForm.siwc_enabled = group.siwc_enabled ?? false;
   editForm.fallback_group_id = group.fallback_group_id;
   editForm.fallback_group_id_on_invalid_request =
     group.fallback_group_id_on_invalid_request;
@@ -6316,7 +6411,9 @@ const closeEditModal = () => {
   editForm.peak_end = "";
   editForm.peak_rate_multiplier = 1.0;
   editForm.ip_rotation = ipRotationDefaults();
+  editForm.siwc_enabled = false;
   editForm.fingerprint_monitor = fingerprintDefaults();
+  editForm.rate_limit_monitor = rateLimitMonitorDefaults();
   editForm.refund_concurrency_enabled = false;
   editForm.refund_concurrency_new_request_percent = 90;
   editForm.profit_control_enabled = false;
@@ -6330,6 +6427,7 @@ const closeEditModal = () => {
   editForm.video_model_prices = createVideoModelPricesForm();
   editForm.long_context_pricing_enabled = true;
   editForm.force_openai_fast = false;
+  editForm.force_openai_ultrafast = false;
   editForm.free_openai_fast = false;
   editForm.model_pricing = [];
   editForm.web_search_price_per_call = null;
@@ -6359,6 +6457,8 @@ const handleUpdateGroup = async () => {
   ) {
     return;
   }
+  const rateMonitor = rateLimitMonitorPayload(editForm.rate_limit_monitor);
+  if (!rateMonitor) { appStore.showError(t("admin.groups.rateLimitMonitor.invalid")); return; }
   const ipRotation = ipRotationPayload(editForm.ip_rotation);
   if (!ipRotation) { appStore.showError(t("admin.groups.ipRotation.invalid")); return; }
   const monitor = fingerprintPayload(editForm.fingerprint_monitor);
@@ -6401,6 +6501,10 @@ const handleUpdateGroup = async () => {
       force_openai_fast: normalizeGroupOpenAIFast(
         editForm.platform,
         editForm.force_openai_fast,
+      ),
+      force_openai_ultrafast: normalizeGroupOpenAIFast(
+        editForm.platform,
+        editForm.force_openai_ultrafast,
       ),
       free_openai_fast: normalizeGroupOpenAIFast(
         editForm.platform,
@@ -6461,6 +6565,7 @@ const handleUpdateGroup = async () => {
       // 利润控制：界面百分比转小数提交；仅五个 token 平台可启用
       ip_rotation: ipRotation,
       fingerprint_monitor: monitor,
+      rate_limit_monitor: rateMonitor,
       refund_concurrency_enabled: editForm.refund_concurrency_enabled,
       refund_concurrency_new_request_percent: Number(editForm.refund_concurrency_new_request_percent),
       profit_control_enabled:
@@ -6867,6 +6972,9 @@ watch(
     if (!supportsLivePlatform(newVal)) {
       createForm.allow_live = false;
     }
+    if (newVal !== "openai") {
+      createForm.siwc_enabled = false;
+    }
     if (!isProfitControlPlatform(newVal)) {
       createForm.profit_control_enabled = false;
       createForm.profit_min_margin_percent = 0;
@@ -6924,6 +7032,9 @@ watch(
     }
     if (!supportsLivePlatform(newVal)) {
       editForm.allow_live = false;
+    }
+    if (newVal !== "openai") {
+      editForm.siwc_enabled = false;
     }
     if (!isProfitControlPlatform(newVal)) {
       editForm.profit_control_enabled = false;

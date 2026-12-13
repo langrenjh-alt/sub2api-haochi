@@ -40,3 +40,31 @@ func TestFingerprintVerdictUncertainty(t *testing.T) {
 		require.Equal(t, c.want, classify("expected", &lmfpd.Analysis{Decision: c.decision, Prediction: c.pred, UsedOutputs: c.n, Probability: c.p}).Status)
 	}
 }
+
+func TestFingerprintGPT62PublishedReplies(t *testing.T) {
+	b, err := Load()
+	require.NoError(t, err)
+	data, err := os.ReadFile("testdata/gpt-6.2-replies.json")
+	require.NoError(t, err)
+	var samples map[string][]lmfpd.Output
+	require.NoError(t, json.Unmarshal(data, &samples))
+	for _, requested := range []string{"sol", "astra"} {
+		id := "gpt-6.2-" + requested
+		require.True(t, b.Supports(id))
+		require.Equal(t, id, b.ids[id])
+		for _, sample := range []string{"sol", "astra"} {
+			v := b.Score(id, samples[sample])
+			require.NotNil(t, v.Confidence)
+			t.Logf("requested=%s sample=%s status=%s prediction=%s confidence=%.6f", id, sample, v.Status, v.Prediction, *v.Confidence)
+			require.Equal(t, "gpt-6.2-"+sample, v.Prediction)
+			if requested == sample {
+				require.Equal(t, Pass, v.Status)
+			} else {
+				require.Equal(t, Fail, v.Status)
+			}
+		}
+		require.Equal(t, Unknown, b.Score(id, samples[requested][:1]).Status)
+	}
+	require.False(t, b.Supports("gpt-6.2"))
+	require.False(t, b.Supports("gpt-6.2-sol-fake"))
+}

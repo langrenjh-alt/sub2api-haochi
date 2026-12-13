@@ -153,6 +153,8 @@ type Group struct {
 	// 账号过滤控制（仅 OpenAI/Antigravity 平台有效）
 	RequireOAuthOnly  bool `json:"require_oauth_only"`
 	RequirePrivacySet bool `json:"require_privacy_set"`
+	// SIWC 开启后，该分组 ChatGPT 账号改用 Sign in with ChatGPT 调用模型。
+	SIWCEnabled bool `json:"siwc_enabled"`
 
 	// RPMLimit 分组级每分钟请求数上限（0 = 不限制），设置后覆盖用户级 rpm_limit。
 	RPMLimit int `json:"rpm_limit"`
@@ -172,12 +174,14 @@ type Group struct {
 type AdminGroup struct {
 	Group
 	// ForceOpenAIFast 是管理端请求策略，用户侧分组 DTO 无需暴露。
-	ForceOpenAIFast bool `json:"force_openai_fast"`
+	ForceOpenAIFast      bool `json:"force_openai_fast"`
+	ForceOpenAIUltrafast bool `json:"force_openai_ultrafast"`
 	// FreeOpenAIFast 是管理端计费策略，用户侧分组 DTO 无需暴露。
 	FreeOpenAIFast bool `json:"free_openai_fast"`
 
 	// 退款流并发统筹：默认关闭，共享容量默认 90%。
 	FingerprintMonitor service.FingerprintMonitor `json:"fingerprint_monitor"`
+	RateLimitMonitor   service.RateLimitMonitor   `json:"rate_limit_monitor"`
 	IPRotation         service.IPRotation         `json:"ip_rotation"`
 
 	RefundConcurrencyEnabled           bool `json:"refund_concurrency_enabled"`
@@ -244,7 +248,10 @@ type Account struct {
 	CreatedAt               time.Time                      `json:"created_at"`
 	UpdatedAt               time.Time                      `json:"updated_at"`
 
-	Schedulable bool `json:"schedulable"`
+	Schedulable               bool       `json:"schedulable"`
+	ManualSchedulable         bool       `json:"manual_schedulable"`
+	RateLimitMonitorUntil     *time.Time `json:"rate_limit_monitor_until"`
+	RateLimitMonitorPermanent bool       `json:"rate_limit_monitor_permanent"`
 
 	RateLimitedAt    *time.Time `json:"rate_limited_at"`
 	RateLimitResetAt *time.Time `json:"rate_limit_reset_at"`
@@ -373,7 +380,10 @@ type AccountListItem struct {
 	CreatedAt               time.Time  `json:"created_at"`
 	UpdatedAt               time.Time  `json:"updated_at"`
 
-	Schedulable bool `json:"schedulable"`
+	Schedulable               bool       `json:"schedulable"`
+	ManualSchedulable         bool       `json:"manual_schedulable"`
+	RateLimitMonitorUntil     *time.Time `json:"rate_limit_monitor_until"`
+	RateLimitMonitorPermanent bool       `json:"rate_limit_monitor_permanent"`
 
 	RateLimitedAt    *time.Time `json:"rate_limited_at"`
 	RateLimitResetAt *time.Time `json:"rate_limit_reset_at"`
@@ -605,12 +615,13 @@ type BatchUpdateRedeemCodesRequest struct {
 
 // UsageLog 是普通用户接口使用的 usage log DTO（不包含管理员字段）。
 type UsageLog struct {
-	ID        int64  `json:"id"`
-	UserID    int64  `json:"user_id"`
-	APIKeyID  int64  `json:"api_key_id"`
-	AccountID int64  `json:"account_id"`
-	RequestID string `json:"request_id"`
-	Model     string `json:"model"`
+	UsageSettlement *service.UsageSettlement `json:"usage_settlement,omitempty"`
+	ID              int64                    `json:"id"`
+	UserID          int64                    `json:"user_id"`
+	APIKeyID        int64                    `json:"api_key_id"`
+	AccountID       int64                    `json:"account_id"`
+	RequestID       string                   `json:"request_id"`
+	Model           string                   `json:"model"`
 	// ServiceTier records the OpenAI service tier used for billing, e.g. "priority" / "flex".
 	ServiceTier *string `json:"service_tier,omitempty"`
 	// ReasoningEffort is the client-requested effort (mapping-hidden, like Model).
@@ -630,8 +641,10 @@ type UsageLog struct {
 	CacheCreationTokens int `json:"cache_creation_tokens"`
 	CacheReadTokens     int `json:"cache_read_tokens"`
 
-	CacheCreation5mTokens int `json:"cache_creation_5m_tokens"`
-	CacheCreation1hTokens int `json:"cache_creation_1h_tokens"`
+	CacheCreation5mTokens  int `json:"cache_creation_5m_tokens"`
+	CacheCreation1hTokens  int `json:"cache_creation_1h_tokens"`
+	CacheCreation30mTokens int `json:"cache_creation_30m_tokens"`
+	CacheCreation12hTokens int `json:"cache_creation_12h_tokens"`
 
 	InputCost                 float64 `json:"input_cost"`
 	OutputCost                float64 `json:"output_cost"`
