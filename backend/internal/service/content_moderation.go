@@ -1684,9 +1684,21 @@ func (s *ContentModerationService) worker(id int) {
 				s.asyncProcessed.Add(1)
 				return
 			}
-			// Never send a queued turn to an engine different from the one that extracted it.
-			if task.config != nil && (moderationEngine(task.config.Engine) != cfg.Engine || (cfg.Engine == ContentModerationEngineOpenCodeGo && (task.config.Model != cfg.Model || task.config.Mode != cfg.Mode))) {
+			// A worker may have been waiting for a task when the admin
+			// switched models. Compare admission against the current snapshot,
+			// not the one captured before waiting on the queue.
+			runtimeSnapshot = s.runtimeSnapshot.Load()
+			if runtimeSnapshot == nil || runtimeSnapshot.config == nil {
 				return
+			}
+			cfg = runtimeSnapshot.config
+			if task.config != nil {
+				if moderationEngine(task.config.Engine) != cfg.Engine {
+					return
+				}
+				if cfg.Engine == ContentModerationEngineOpenCodeGo && (task.config.Model != cfg.Model || task.config.Mode != cfg.Mode) {
+					return
+				}
 			}
 			if runtimeSnapshot.isAccountExcluded(task.input.AccountID) {
 				return
