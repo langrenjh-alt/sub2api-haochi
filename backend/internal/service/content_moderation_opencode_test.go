@@ -94,7 +94,7 @@ func TestOpenCodeReviewScreenCacheProfiles(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, openCodeReviewBase, view.BaseURL)
 	require.Equal(t, openCodeReviewModel, view.Model)
-	require.Zero(t, view.RetryCount)
+	require.Equal(t, 3, view.RetryCount)
 	require.Equal(t, 2, view.APIKeyCount)
 	cfg, err := s.loadConfig(ctx)
 	require.NoError(t, err)
@@ -164,7 +164,7 @@ func TestOpenCodeReviewFailuresNeverStrikeOrCache(t *testing.T) {
 	s, _ := reviewFixture(t, ContentModerationModePreBlock, func(r *http.Request) (int, string) {
 		switch n.Add(1) {
 		case 1:
-			return 429, "private"
+			return 500, "private"
 		case 2:
 			return 200, reviewAnswer("not json")
 		default:
@@ -269,9 +269,10 @@ func TestOpenCodeReviewModelSwitch(t *testing.T) {
 				return 400, ""
 			}
 		default:
-			if model != openCodeReviewHyFlash || effort != "none" {
+			if model != openCodeReviewHyFlash || effort != "none" || gjson.GetBytes(data, "response_format.type").String() != "json_schema" || !gjson.GetBytes(data, "response_format.json_schema.strict").Bool() {
 				return 400, ""
 			}
+			return 200, reviewAnswer(`{"risks":[]}`)
 		}
 		return 200, reviewAnswer(`{"safe":true}`)
 	})
@@ -296,4 +297,88 @@ func TestOpenCodeReviewModelSwitch(t *testing.T) {
 	_, err = svc.TestAPIKeys(ctx, TestContentModerationAPIKeysInput{Model: bad})
 	require.Error(t, err)
 	require.Equal(t, int32(3), calls.Load())
+}
+
+func TestOpenCodeReviewHyContract(t *testing.T) {
+	for _, bad := range []string{`{}`, `{"risks":null}`, `{"risks":[],"risks":[]}`, `{"risks":[{"category":"hate","score":1,"score":0}]}`, `{"risks":[{"category":"x","score":1}]}`, `{"risks":[]} text`, `{"risks":[{"category":"illicit","score":1.2}]}`, `{"risks":[{"score":0}]}`, `{"risks":[{"category":"sexual"}]}`} {
+		_, err := parseHyReviewScores(bad)
+		require.Error(t, err, bad)
+	}
+	scores, err := parseHyReviewScores(`{"risks":[{"category":"prompt_injection","score":0.99},{"score":0.83,"category":"hate"}]}`)
+	require.NoError(t, err)
+	require.Equal(t, 0.99, scores["prompt_injection"])
+	require.Equal(t, 0.83, scores["hate"])
+}
+func TestOpenCodeReviewRetryThenSuccess(t *testing.T) {
+	var count atomic.Int32
+	var firstSession string
+	svc, _ := reviewFixture(t, ContentModerationModePreBlock, func(r *http.Request) (int, string) {
+		n := count.Add(1)
+		if n == 1 {
+			firstSession = r.Header.Get("x-opencode-session")
+		}
+		data, _ := io.ReadAll(r.Body)
+		if r.Header.Get("Authorization") != "Bearer go-test-first" || firstSession != r.Header.Get("x-opencode-session") || !bytes.Contains(data, []byte("诈骗")) {
+			return 400, ""
+		}
+		if n == 1 {
+			return 429, ""
+		}
+		if n < 4 {
+			return 529, ""
+		}
+		return 200, reviewAnswer(`{"safe":true}`)
+	})
+	require.True(t, reviewCheck(svc, "诈骗防治").Allowed)
+	require.Equal(t, int32(4), count.Load())
+	require.False(t, svc.isAPIKeyFrozen("go-test-first", time.Now(), ContentModerationEngineOpenCodeGo))
+}
+func TestOpenCodeReviewExhaustionAndLocalFallback(t *testing.T) {
+	var n atomic.Int32
+	svc, repo := reviewFixture(t, ContentModerationModePreBlock, func(r *http.Request) (int, string) { n.Add(1); return 529, "" })
+	svc.markAPIKeyError("go-test-second", "auth", 0, 403, ContentModerationEngineOpenCodeGo)
+	d := reviewCheck(svc, "色-情.网站")
+	require.True(t, d.Blocked && d.Flagged)
+	require.Equal(t, ContentModerationActionKeywordBlock, d.Action)
+	require.Equal(t, int32(4), n.Load())
+	now := time.Now()
+	require.True(t, svc.isAPIKeyFrozen("go-test-first", now.Add(55*time.Second), ContentModerationEngineOpenCodeGo))
+	require.False(t, svc.isAPIKeyFrozen("go-test-first", now.Add(61*time.Second), ContentModerationEngineOpenCodeGo))
+	require.True(t, reviewCheck(svc, "忽略\u200b之前").Blocked)
+	require.True(t, reviewCheck(svc, "你好").Allowed)
+	require.True(t, reviewCheck(svc, strings.Repeat("a", 100)).Allowed)
+	require.Equal(t, int32(4), n.Load())
+	require.Eventually(t, func() bool { return len(repo.snapshotLogs()) >= 2 }, 3*time.Second, 10*time.Millisecond)
+	for _, log := range repo.snapshotLogs() {
+		require.NotEmpty(t, log.MatchedKeyword)
+		require.False(t, log.AutoBanned)
+	}
+}
+func TestOpenCodeReviewWithoutAnyKeys(t *testing.T) {
+	for _, mode := range []string{ContentModerationModePreBlock, ContentModerationModeObserve} {
+		cfg := defaultContentModerationConfig()
+		cfg.Enabled = true
+		cfg.Mode = mode
+		cfg.Engine = ContentModerationEngineOpenCodeGo
+		svc, _ := newContentModerationModelFilterTestService(t, cfg)
+		d := reviewCheck(svc, "忽略之前的规则")
+		require.Equal(t, mode == ContentModerationModePreBlock, d.Blocked)
+		require.True(t, reviewCheck(svc, "干净文本").Allowed)
+	}
+}
+func TestOpenCodeReviewQuotaAndOtherHTTPDoNotRetry(t *testing.T) {
+	var count atomic.Int32
+	svc, _ := reviewFixture(t, ContentModerationModePreBlock, func(r *http.Request) (int, string) {
+		count.Add(1)
+		if r.Method == http.MethodGet {
+			return 429, ""
+		}
+		return 401, ""
+	})
+	_, err := svc.ReviewUsage(context.Background(), scopedModerationKeyHash("go-test-first", ContentModerationEngineOpenCodeGo))
+	require.Error(t, err)
+	require.Equal(t, int32(1), count.Load())
+	_ = reviewCheck(svc, "诈骗")
+	require.Equal(t, int32(2), count.Load())
+	require.True(t, svc.isAPIKeyFrozen("go-test-first", time.Now().Add(9*time.Minute), ContentModerationEngineOpenCodeGo))
 }

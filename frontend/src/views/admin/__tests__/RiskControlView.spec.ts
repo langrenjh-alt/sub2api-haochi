@@ -366,7 +366,7 @@ describe('admin RiskControlView', () => {
     await flushPromises()
     expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({ engine: 'openai', engine_configs: {
       openai: expect.objectContaining({ base_url: 'https://openai-edited.example', thresholds: expect.objectContaining({ sexual: 0.73 }) }),
-      opencode_go: expect.objectContaining({ model: 'deepseek-v4.1-flash', retry_count: 0 }),
+      opencode_go: expect.objectContaining({ model: 'deepseek-v4.1-flash', retry_count: 3 }),
       typesafe: expect.objectContaining({ base_url: 'https://typesafe-edited.example', thresholds: expect.objectContaining({ sexual: 0.91 }) }),
     } }))
     expect(showError).not.toHaveBeenCalled()

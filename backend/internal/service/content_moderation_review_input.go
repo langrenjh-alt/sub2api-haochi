@@ -37,16 +37,22 @@ killall threaten harass hatespeech racialslur weapons firearm explosives makeabo
 var reviewTriggers = newContentModerationKeywordMatcher(strings.Fields(reviewCommunityTerms + " " + reviewAdditionalTerms))
 
 func suspiciousReviewText(text string) bool {
+	_, suspect := screenReviewText(text)
+	return suspect
+}
+
+func screenReviewText(text string) (string, bool) {
+	unusual := false
 	var folded strings.Builder
 	run := 0
 	for _, r := range norm.NFKC.String(text) {
 		if unicode.Is(unicode.Cf, r) || r == '\uFFFD' {
-			return true
+			unusual = true
 		}
 		if r < 128 && (unicode.IsLetter(r) || unicode.IsNumber(r) || r == '+' || r == '/') {
 			run++
 			if run >= 96 {
-				return true
+				unusual = true
 			}
 		} else {
 			run = 0
@@ -55,8 +61,8 @@ func suspiciousReviewText(text string) bool {
 			_, _ = folded.WriteRune(unicode.ToLower(r))
 		}
 	}
-	_, hit := reviewTriggers.Match(folded.String())
-	return hit
+	word, hit := reviewTriggers.Match(folded.String())
+	return word, hit || unusual
 }
 
 var (

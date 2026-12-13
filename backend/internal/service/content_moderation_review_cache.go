@@ -68,3 +68,29 @@ func (s *ContentModerationService) reviewUnavailable(input ContentModerationChec
 	}
 	return &ContentModerationDecision{Allowed: true, Action: ContentModerationActionAllow}
 }
+
+// Offline policy: only literal built-in terms trigger a keyword decision;
+// weak heuristics (e.g. a long opaque string) are not offline violations.
+// Preserve evidence without adding strikes or poisoning the model hash cache.
+func (s *ContentModerationService) reviewKeywordFallback(input ContentModerationCheckInput, cfg *ContentModerationConfig, content ContentModerationInput) *ContentModerationDecision {
+	word, _ := screenReviewText(content.Text)
+	if word == "" {
+		return nil
+	}
+	block := cfg.Mode == ContentModerationModePreBlock && !input.riskControlLogOnly
+	action := ContentModerationActionAllow
+	if block {
+		action = ContentModerationActionKeywordBlock
+	}
+	scores := map[string]float64{contentModerationKeywordCategory: 1}
+	log := s.buildLog(input, cfg, action, true, contentModerationKeywordCategory, 1, scores, content.ExcerptText(), nil, nil, "")
+	log.MatchedKeyword = word
+	log.EngineMeta = &ContentModerationEngineMeta{Engine: cfg.Engine, RulesVersion: openCodeReviewVersion + "-local"}
+	s.enqueueRecord(input, cfg, log, "", false, false)
+	d := &ContentModerationDecision{Allowed: !block, Blocked: block, Flagged: true, Action: action, HighestCategory: contentModerationKeywordCategory, HighestScore: 1, CategoryScores: scores}
+	if block {
+		d.Message = cfg.BlockMessage
+		d.StatusCode = cfg.BlockStatus
+	}
+	return d
+}

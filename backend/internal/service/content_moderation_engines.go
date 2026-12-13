@@ -61,7 +61,7 @@ func moderationEngineDefaults(engine string) *ContentModerationEngineConfig {
 		p.BaseURL, p.Model = "https://api.typesafe.ai", "jev-latest"
 	}
 	if engine == ContentModerationEngineOpenCodeGo {
-		p.BaseURL, p.Model, p.TimeoutMS, p.RetryCount = openCodeReviewBase, openCodeReviewModel, 12000, 0
+		p.BaseURL, p.Model, p.TimeoutMS, p.RetryCount = openCodeReviewBase, openCodeReviewModel, 12000, openCodeReviewRetries
 		p.Thresholds["prompt_injection"] = openCodeInjectionThreshold
 	}
 	return p
@@ -80,7 +80,7 @@ func (cfg *ContentModerationConfig) engineProfile(engine string) *ContentModerat
 			return moderationEngineDefaults(engine)
 		}
 		p = *cfg.OpenCodeGo
-		p.BaseURL, p.RetryCount = openCodeReviewBase, 0
+		p.BaseURL, p.RetryCount = openCodeReviewBase, openCodeReviewRetries
 		if p.Model == "" {
 			p.Model = openCodeReviewModel
 		}
@@ -168,7 +168,7 @@ func (s *ContentModerationService) updateEngineProfile(ctx context.Context, cfg 
 		if err != nil {
 			return err
 		}
-		p.BaseURL, p.Model, p.RetryCount = openCodeReviewBase, model, 0
+		p.BaseURL, p.Model, p.RetryCount = openCodeReviewBase, model, openCodeReviewRetries
 	}
 	check := cloneContentModerationConfig(cfg)
 	check.Engine = engine

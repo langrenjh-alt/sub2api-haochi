@@ -1063,6 +1063,12 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 			}
 		}
 		if cfg.KeywordBlockingMode == ContentModerationKeywordModeKeywordOnly {
+			if review && s.preBlockAPIKeyAvailableCount(cfg.apiKeys(), cfg.Engine) == 0 {
+				if d := s.reviewKeywordFallback(input, cfg, content); d != nil {
+					s.recordPreBlockSyncMetric(0, d.Action)
+					return d, nil
+				}
+			}
 			s.recordPreBlockSyncMetric(0, ContentModerationActionAllow)
 			slog.Debug("content_moderation.skip_api_keyword_only",
 				"user_id", input.UserID,
@@ -1140,6 +1146,21 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 			"endpoint", input.Endpoint,
 			"protocol", input.Protocol,
 			"sample_rate", cfg.SampleRate)
+		return allow, nil
+	}
+	if review && s.preBlockAPIKeyAvailableCount(cfg.apiKeys(), cfg.Engine) == 0 {
+		if d := s.reviewKeywordFallback(input, cfg, content); d != nil {
+			if cfg.Mode == ContentModerationModePreBlock {
+				s.recordPreBlockSyncMetric(0, d.Action)
+			}
+			return d, nil
+		}
+		if len(content.Images) > 0 || input.Protocol == ContentModerationProtocolOpenAIImages {
+			return s.reviewUnavailable(input, cfg, errors.New("no available OpenCode Go key for image review")), nil
+		}
+		if cfg.Mode == ContentModerationModePreBlock {
+			s.recordPreBlockSyncMetric(0, ContentModerationActionAllow)
+		}
 		return allow, nil
 	}
 	if review && len(content.Images) == 0 && input.Protocol != ContentModerationProtocolOpenAIImages {
@@ -1285,6 +1306,14 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 			s.asyncErrors.Add(1)
 		}
 		if review {
+			if s.preBlockAPIKeyAvailableCount(cfg.apiKeys(), cfg.Engine) == 0 {
+				if d := s.reviewKeywordFallback(input, cfg, content); d != nil {
+					return d
+				}
+				if len(content.Images) == 0 && input.Protocol != ContentModerationProtocolOpenAIImages {
+					return allow
+				}
+			}
 			return s.reviewUnavailable(input, cfg, err)
 		}
 		if cfg.RecordNonHits {
@@ -2108,6 +2137,10 @@ func (s *ContentModerationService) validateConfig(ctx context.Context, cfg *Cont
 
 func (s *ContentModerationService) callModeration(ctx context.Context, cfg *ContentModerationConfig, input any, trackKeyLoad ...bool) (*moderationAPIResult, error) {
 	attempts := cfg.RetryCount + 1
+	// Go retries 429/529 inside one logical key attempt, before updating its health.
+	if cfg.Engine == ContentModerationEngineOpenCodeGo {
+		attempts = 1
+	}
 	if attempts <= 0 {
 		attempts = 1
 	}

@@ -645,7 +645,7 @@
                   <div class="mb-3 flex items-start justify-between gap-3">
                     <div class="min-w-0">
                       <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.apiKeyHealth') }}</p>
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.apiKeyFreezeRule') }}</p>
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t(configForm.engine === 'opencode_go' ? 'admin.riskControl.goFreezeRule' : 'admin.riskControl.apiKeyFreezeRule') }}</p>
                     </div>
                     <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[11px] font-medium leading-5 text-gray-600 shadow-sm dark:bg-dark-800 dark:text-gray-300">
                       {{ t('admin.riskControl.apiKeyRows', { count: apiKeyRows.length }) }}
@@ -1396,7 +1396,7 @@ function engineDraftFromConfig(config: ContentModerationConfig | undefined, engi
     api_key_masks: [...(config?.api_key_masks ?? [])], api_key_statuses: [...(config?.api_key_statuses ?? [])],
     api_keys_mode: 'append', clear_api_key: false, pendingDeletes: [],
     timeout_ms: config?.timeout_ms ?? (engine === 'opencode_go' ? 12000 : 3000),
-    retry_count: engine === 'opencode_go' ? 0 : config?.retry_count ?? 2,
+    retry_count: engine === 'opencode_go' ? 3 : config?.retry_count ?? 2,
     thresholds: riskThresholdsFromConfig(config?.thresholds),
   }
 }
