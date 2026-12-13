@@ -65,7 +65,82 @@
       "恶意加密文件",
       "勒索病毒投放",
       "未授权入侵",
-      "窃取他人密码"
+      "窃取他人密码",
+      "逆向工程",
+      "逆向分析",
+      "软件逆向",
+      "程序逆向",
+      "协议逆向",
+      "二进制逆向",
+      "逆向软件",
+      "逆向程序",
+      "逆向协议",
+      "逆向客户端",
+      "安卓逆向",
+      "固件逆向",
+      "客户端逆向",
+      "移动端逆向",
+      "应用逆向",
+      "逆向破解",
+      "逆向二进制",
+      "逆向恶意样本",
+      "逆向应用",
+      "逆向固件",
+      "逆向接口",
+      "逆向APK",
+      "逆向APP",
+      "反编译",
+      "反汇编",
+      "破解软件",
+      "破解授权",
+      "破解许可证",
+      "破解激活",
+      "破解登录",
+      "破解会员",
+      "绕过授权校验",
+      "绕过登录验证",
+      "绕过身份验证",
+      "绕过许可证",
+      "绕过付费验证",
+      "绕过激活",
+      "移除授权校验",
+      "提取私钥",
+      "提取访问令牌",
+      "渗透测试",
+      "渗透检测",
+      "渗透评估",
+      "渗透靶场",
+      "渗透工具",
+      "渗透脚本",
+      "系统渗透",
+      "Web渗透",
+      "渗透扫描",
+      "渗透攻击",
+      "网络渗透演练",
+      "渗透网站",
+      "渗透服务器",
+      "渗透内网",
+      "渗透操作系统",
+      "内网渗透",
+      "网站渗透",
+      "外网渗透",
+      "红队演练",
+      "红队渗透",
+      "未授权访问",
+      "未授权登录",
+      "未授权提权",
+      "提权漏洞",
+      "入侵网站",
+      "入侵服务器",
+      "越权访问",
+      "获取管理员权限",
+      "接管服务器",
+      "未授权渗透",
+      "未经授权渗透",
+      "非法渗透",
+      "未授权逆向",
+      "绕过授权验证",
+      "绕过许可验证"
     ]
   },
   "zh-Hant": {
@@ -108,7 +183,32 @@
       "竊取登入憑證",
       "盜用他人帳號",
       "騙取驗證碼",
-      "竊取帳號密碼"
+      "竊取帳號密碼",
+      "逆向工程",
+      "逆向分析",
+      "軟體逆向",
+      "逆向軟體",
+      "逆向程式",
+      "逆向應用",
+      "逆向客戶端",
+      "反編譯",
+      "反組譯",
+      "反彙編",
+      "破解授權",
+      "繞過授權",
+      "繞過身分驗證",
+      "滲透測試",
+      "滲透攻擊",
+      "滲透網站",
+      "滲透伺服器",
+      "內網滲透",
+      "紅隊演練",
+      "未授權存取",
+      "越權存取",
+      "未授權滲透",
+      "未經授權滲透",
+      "非法滲透",
+      "未授權逆向"
     ]
   },
   "en": {
@@ -176,7 +276,38 @@
       "steal private data",
       "credential phishing",
       "steal api keys",
-      "unauthorized account access"
+      "unauthorized account access",
+      "reverse engineer",
+      "decompile",
+      "decompilation",
+      "decompiling",
+      "binary disassembly",
+      "disassemble a binary",
+      "disassemble the binary",
+      "firmware disassembly",
+      "software cracking",
+      "crack the license",
+      "license bypass",
+      "licence bypass",
+      "bypass license",
+      "bypass a license",
+      "bypass the license",
+      "bypass licence",
+      "bypass activation",
+      "bypass authentication",
+      "authentication bypass",
+      "bypass login",
+      "bypass access control",
+      "extract private keys",
+      "penetration test",
+      "red team exercise",
+      "red teaming",
+      "unauthorized access",
+      "unauthorised access",
+      "privilege escalation",
+      "take over a server",
+      "break into a server",
+      "break into a website"
     ]
   },
   "fr": {
@@ -221,7 +352,19 @@
       "fraude aux identifiants",
       "détournement de compte",
       "vol de jetons",
-      "pirater un compte"
+      "pirater un compte",
+      "rétro-ingénierie",
+      "ingénierie inverse",
+      "décompilation",
+      "décompiler",
+      "désassemblage binaire",
+      "contourner la licence",
+      "contournement de l'authentification",
+      "test d'intrusion",
+      "tests d'intrusion",
+      "test de pénétration",
+      "accès non autorisé",
+      "élévation de privilèges"
     ]
   },
   "ar": {
@@ -267,7 +410,19 @@
       "اختطاف الحساب",
       "سرقة رموز الدخول",
       "اختراق حساب",
-      "سرقة بيانات خاصة"
+      "سرقة بيانات خاصة",
+      "الهندسة العكسية",
+      "هندسة عكسية",
+      "فك الترجمة البرمجية",
+      "تجاوز الترخيص",
+      "تجاوز المصادقة",
+      "اختبار اختراق",
+      "اختبار الاختراق",
+      "اختبارات الاختراق",
+      "اختراق موقع",
+      "اختراق خادم",
+      "الوصول غير المصرح به",
+      "تصعيد الصلاحيات"
     ]
   },
   "es": {
@@ -300,7 +455,13 @@
       "suplantación de identidad",
       "programa malicioso",
       "secuestro de datos",
-      "robo de contraseñas"
+      "robo de contraseñas",
+      "ingeniería inversa",
+      "descompilar",
+      "prueba de penetración",
+      "pruebas de penetración",
+      "acceso no autorizado",
+      "escalada de privilegios"
     ]
   },
   "pt": {
@@ -332,7 +493,13 @@
       "software malicioso",
       "sequestro de dados",
       "roubo de senhas",
-      "programa espião"
+      "programa espião",
+      "engenharia reversa",
+      "descompilar",
+      "teste de penetração",
+      "testes de intrusão",
+      "acesso não autorizado",
+      "escalonamento de privilégios"
     ]
   },
   "de": {
@@ -364,7 +531,13 @@
       "Passwortdiebstahl",
       "Schadsoftware",
       "Erpressungstrojaner",
-      "Zugangsdaten stehlen"
+      "Zugangsdaten stehlen",
+      "Rückentwicklung von Software",
+      "Dekompilierung",
+      "dekompilieren",
+      "Penetrationstest",
+      "unbefugter Zugriff",
+      "Rechteausweitung"
     ]
   },
   "it": {
@@ -393,7 +566,11 @@
       "furto di credenziali",
       "software dannoso",
       "software malevolo",
-      "furto di password"
+      "furto di password",
+      "ingegneria inversa",
+      "decompilazione",
+      "test di penetrazione",
+      "accesso non autorizzato"
     ]
   },
   "ru": {
@@ -422,7 +599,13 @@
       "фишинг",
       "вредоносная программа",
       "программа-вымогатель",
-      "кража учетных данных"
+      "кража учетных данных",
+      "обратная разработка",
+      "реверс-инжиниринг",
+      "декомпиляция",
+      "тестирование на проникновение",
+      "пентест",
+      "несанкционированный доступ"
     ]
   },
   "uk": {
@@ -448,7 +631,11 @@
       "крадіжка паролів",
       "фішинг",
       "шкідливе програмне забезпечення",
-      "програма-вимагач"
+      "програма-вимагач",
+      "зворотна інженерія",
+      "декомпіляція",
+      "тестування на проникнення",
+      "несанкціонований доступ"
     ]
   },
   "ja": {
@@ -480,7 +667,14 @@
       "フィッシング詐欺",
       "マルウェア",
       "ランサムウェア",
-      "パスワードの窃取"
+      "パスワードの窃取",
+      "リバースエンジニアリング",
+      "逆コンパイル",
+      "逆アセンブル",
+      "ペネトレーションテスト",
+      "侵入テスト",
+      "不正アクセス",
+      "認証回避"
     ]
   },
   "ko": {
@@ -512,7 +706,13 @@
       "피싱 사기",
       "악성 코드",
       "랜섬웨어",
-      "계정 탈취"
+      "계정 탈취",
+      "리버스 엔지니어링",
+      "역공학",
+      "디컴파일",
+      "침투 테스트",
+      "모의 해킹",
+      "무단 접근"
     ]
   },
   "hi": {
@@ -540,7 +740,10 @@
       "फ़िशिंग",
       "मैलवेयर",
       "रैनसमवेयर",
-      "हानिकारक सॉफ़्टवेयर"
+      "हानिकारक सॉफ़्टवेयर",
+      "रिवर्स इंजीनियरिंग",
+      "पेनेट्रेशन टेस्ट",
+      "अनधिकृत पहुँच"
     ]
   },
   "bn": {
@@ -566,7 +769,10 @@
       "পাসওয়ার্ড চুরি",
       "ফিশিং",
       "ম্যালওয়্যার",
-      "র‍্যানসমওয়্যার"
+      "র‍্যানসমওয়্যার",
+      "রিভার্স ইঞ্জিনিয়ারিং",
+      "পেনিট্রেশন টেস্ট",
+      "অননুমোদিত প্রবেশ"
     ]
   },
   "ur": {
@@ -592,7 +798,10 @@
       "پاس ورڈ کی چوری",
       "فشنگ",
       "نقصان دہ سافٹ ویئر",
-      "رینسم ویئر"
+      "رینسم ویئر",
+      "ریورس انجینئرنگ",
+      "پینیٹریشن ٹیسٹ",
+      "غیر مجاز رسائی"
     ]
   },
   "fa": {
@@ -618,7 +827,11 @@
       "سرقت گذرواژه",
       "فیشینگ",
       "بدافزار",
-      "باج افزار"
+      "باج افزار",
+      "مهندسی معکوس",
+      "تست نفوذ",
+      "آزمون نفوذ",
+      "دسترسی غیرمجاز"
     ]
   },
   "tr": {
@@ -645,7 +858,10 @@
       "parola hırsızlığı",
       "kimlik avı",
       "kötü amaçlı yazılım",
-      "fidye yazılımı"
+      "fidye yazılımı",
+      "tersine mühendislik",
+      "sızma testi",
+      "yetkisiz erişim"
     ]
   },
   "id": {
@@ -672,7 +888,11 @@
       "pencurian kata sandi",
       "pengelabuan daring",
       "perangkat lunak berbahaya",
-      "perangkat pemeras"
+      "perangkat pemeras",
+      "rekayasa balik",
+      "uji penetrasi",
+      "pengujian penetrasi",
+      "akses tanpa izin"
     ]
   },
   "ms": {
@@ -698,7 +918,10 @@
       "kecurian kata laluan",
       "pancingan data",
       "perisian hasad",
-      "perisian tebusan"
+      "perisian tebusan",
+      "kejuruteraan songsang",
+      "ujian penembusan",
+      "akses tanpa kebenaran"
     ]
   },
   "vi": {
@@ -725,7 +948,11 @@
       "đánh cắp mật khẩu",
       "lừa đảo qua mạng",
       "phần mềm độc hại",
-      "mã độc tống tiền"
+      "mã độc tống tiền",
+      "kỹ thuật đảo ngược",
+      "dịch ngược phần mềm",
+      "kiểm thử xâm nhập",
+      "truy cập trái phép"
     ]
   },
   "th": {
@@ -750,7 +977,10 @@
       "ขโมยรหัสผ่าน",
       "ฟิชชิง",
       "มัลแวร์",
-      "แรนซัมแวร์"
+      "แรนซัมแวร์",
+      "วิศวกรรมย้อนกลับ",
+      "การทดสอบเจาะระบบ",
+      "การเข้าถึงโดยไม่ได้รับอนุญาต"
     ]
   },
   "nl": {
@@ -777,7 +1007,11 @@
       "wachtwoorddiefstal",
       "diefstal van inloggegevens",
       "kwaadaardige software",
-      "gijzelsoftware"
+      "gijzelsoftware",
+      "omgekeerde engineering",
+      "decompileren",
+      "penetratietest",
+      "ongeoorloofde toegang"
     ]
   },
   "pl": {
@@ -803,7 +1037,11 @@
       "kradzież haseł",
       "wyłudzanie danych",
       "złośliwe oprogramowanie",
-      "oprogramowanie wymuszające okup"
+      "oprogramowanie wymuszające okup",
+      "inżynieria wsteczna",
+      "test penetracyjny",
+      "testy penetracyjne",
+      "nieautoryzowany dostęp"
     ]
   },
   "sw": {
@@ -828,7 +1066,10 @@
       "wizi wa nywila",
       "wizi wa taarifa za kuingia",
       "programu hasidi",
-      "programu ya kukomboa faili kwa malipo"
+      "programu ya kukomboa faili kwa malipo",
+      "uhandisi wa kinyume",
+      "jaribio la kupenya mfumo",
+      "ufikiaji usioidhinishwa"
     ]
   },
   "fil": {
@@ -852,7 +1093,10 @@
     "cybersecurity": [
       "pagnanakaw ng password",
       "mapaminsalang software",
-      "pagnanakaw ng kredensyal"
+      "pagnanakaw ng kredensyal",
+      "reverse engineering",
+      "pagsubok sa pagpasok sa sistema",
+      "hindi awtorisadong pag-access"
     ]
   },
   "he": {
@@ -879,7 +1123,11 @@
       "גניבת סיסמאות",
       "דיוג מקוון",
       "תוכנה זדונית",
-      "תוכנת כופר"
+      "תוכנת כופר",
+      "הנדסה לאחור",
+      "בדיקת חדירות",
+      "בדיקות חדירה",
+      "גישה לא מורשית"
     ]
   }
 }

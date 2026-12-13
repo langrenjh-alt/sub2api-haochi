@@ -70,7 +70,11 @@ func suspiciousReviewText(text string) bool {
 }
 
 func screenReviewText(text string) (string, bool) {
-	return reviewTriggers.Match(foldReviewKeyword(text))
+	folded := foldReviewKeyword(text)
+	if word, ok := reviewTriggers.Match(folded); ok {
+		return word, true
+	}
+	return reviewCyberContext(text, folded)
 }
 
 func matchReviewText(text string, matcher *contentModerationKeywordMatcher) (string, bool) {
