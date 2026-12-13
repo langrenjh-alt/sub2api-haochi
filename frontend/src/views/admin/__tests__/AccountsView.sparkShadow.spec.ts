@@ -45,7 +45,7 @@ vi.mock('@/api/admin', () => ({
       batchRefresh: vi.fn(),
       toggleSchedulable: vi.fn()
     },
-    proxies: { getAll: getAllProxies },
+    proxies: { getAllWithCount: getAllProxies },
     groups: { getAll: getAllGroups }
   }
 }))
@@ -343,6 +343,7 @@ describe('admin AccountsView — 账号行展示', () => {
     expect(tooltip.props('widthClass')).toBe('w-max max-w-sm break-all')
     // v0.2.25 adds the upstream-group sync action in a horizontal row.
     expect(tooltip.element.parentElement?.classList.contains('items-center')).toBe(true)
+    expect(tooltip.classes()).toEqual(expect.arrayContaining(['inline-flex', 'items-center', 'align-middle', '-ml-1']))
     expect(wrapper.text()).toContain('oauth-account')
     expect(wrapper.text()).toContain('invalid-url')
 

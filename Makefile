@@ -10,6 +10,7 @@ FRONTEND_CRITICAL_VITEST := \
 	src/components/account/__tests__/OpenAIReferralCell.transport.spec.ts \
 	src/components/account/__tests__/OpenAIQuotaResetCell.spark_shadow.spec.ts \
 	src/constants/__tests__/platforms.spec.ts \
+	src/components/account/__tests__/CNProviderQuotaCell.spec.ts \
 	src/components/account/__tests__/credentialsBuilder.platformCatalog.spec.ts \
 	src/components/account/__tests__/CreateAccountModal.spec.ts \
 	src/components/account/__tests__/EditAccountModal.spec.ts \
@@ -35,10 +36,10 @@ FRONTEND_CRITICAL_VITEST := \
 # 一键编译前后端
 build: build-backend build-frontend
 
-# Reproduce the pinned Linux/amd64 release, including the embedded UI.
+# Build the current East release. The previous 0.2.28 recipe is pinned to 071e473c.
 PYTHON ?= python3
-build-east:
-	$(PYTHON) deploy/east-king-oauth-20261213/build.py
+build-east: build-frontend
+	$(PYTHON) deploy/east-0.2.29/build.py
 
 # 编译后端（复用 backend/Makefile）
 build-backend:

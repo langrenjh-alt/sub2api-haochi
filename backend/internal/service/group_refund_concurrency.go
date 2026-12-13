@@ -102,9 +102,8 @@ func (s *GatewayService) selectRefundNewRequest(ctx context.Context, group *Grou
 			result.ReleaseFunc()
 			continue
 		}
-		selection, err := s.newSelectionResult(ctx, account, true, result.ReleaseFunc, nil)
+		selection, err := s.newSelectionResult(ctx, groupID, account, true, result.ReleaseFunc, nil)
 		if err != nil {
-			result.ReleaseFunc()
 			return nil, err
 		}
 		if sessionHash != "" && s.cache != nil {
@@ -119,7 +118,7 @@ func (s *GatewayService) selectRefundNewRequest(ctx context.Context, group *Grou
 		if !s.checkAndRegisterSession(ctx, account, sessionHash) {
 			continue
 		}
-		return s.newSelectionResult(ctx, account, false, nil, &AccountWaitPlan{
+		return s.newSelectionResult(ctx, groupID, account, false, nil, &AccountWaitPlan{
 			AccountID: account.ID, MaxConcurrency: group.RefundNewRequestConcurrency(account.Concurrency),
 			Timeout: cfg.FallbackWaitTimeout, MaxWaiting: cfg.FallbackMaxWaiting,
 		})
@@ -146,7 +145,7 @@ func (s *OpenAIGatewayService) selectRefundNewRequest(ctx context.Context, group
 			}
 			continue
 		}
-		selection, err := s.newAcquiredSelectionResult(ctx, fresh, result.ReleaseFunc)
+		selection, err := s.newAcquiredSelectionResult(ctx, groupID, fresh, result.ReleaseFunc)
 		if err != nil {
 			return nil, err
 		}
@@ -157,7 +156,7 @@ func (s *OpenAIGatewayService) selectRefundNewRequest(ctx context.Context, group
 	}
 	if waitAccount != nil {
 		cfg := s.schedulingConfig()
-		return s.newSelectionResult(ctx, waitAccount, false, nil, &AccountWaitPlan{
+		return s.newSelectionResult(ctx, groupID, waitAccount, false, nil, &AccountWaitPlan{
 			AccountID: waitAccount.ID, MaxConcurrency: group.RefundNewRequestConcurrency(waitAccount.Concurrency),
 			Timeout: cfg.FallbackWaitTimeout, MaxWaiting: cfg.FallbackMaxWaiting,
 		})
