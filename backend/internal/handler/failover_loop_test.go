@@ -181,9 +181,8 @@ func TestSameAccountRetryLogLimitMatchesEnforcedBudget(t *testing.T) {
 	})
 }
 
-// TestHandleFailoverErrorLogsEffectiveRetryBudget pins the log wiring itself:
-// the failover actor reports a deadline-bound budget as unbounded (-1) and
-// carries the remaining window, instead of echoing the pool-mode count (#9245).
+// The failover actor must log the effective count cap together with the
+// remaining 429 window, matching the retry policy enforced above (#9245).
 func TestHandleFailoverErrorLogsEffectiveRetryBudget(t *testing.T) {
 	core, observed := observer.New(zap.WarnLevel)
 	ctx := logger.IntoContext(context.Background(), zap.New(core))
@@ -209,7 +208,7 @@ func TestHandleFailoverErrorLogsEffectiveRetryBudget(t *testing.T) {
 			budgetRemaining = field.Integer
 		}
 	}
-	require.Equal(t, int64(-1), retryMax, "a deadline-bound budget must not report the pool-mode count")
+	require.Equal(t, int64(maxSameAccountRetries), retryMax, "the deadline does not override the local retry cap")
 	require.Equal(t, int64(1), retryCount)
 	require.Greater(t, budgetRemaining, int64(0))
 	require.Zero(t, fs.SwitchCount)
