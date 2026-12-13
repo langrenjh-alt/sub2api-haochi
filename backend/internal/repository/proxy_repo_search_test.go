@@ -29,8 +29,9 @@ func newSearchQueryMatcher() sqlmock.QueryMatcher {
 		case "count", "select":
 			if !strings.Contains(actual, `"proxies"."name" ILIKE`) ||
 				!strings.Contains(actual, `"proxies"."host" ILIKE`) ||
-				!strings.Contains(actual, " OR ") {
-				return fmt.Errorf("expected case-insensitive OR search across name and host, got: %s", actual)
+				!strings.Contains(actual, `"proxies"."local_ipv6_address" ILIKE`) ||
+				strings.Count(actual, " OR ") < 2 {
+				return fmt.Errorf("expected case-insensitive OR search across name, host and local IPv6, got: %s", actual)
 			}
 		case "account_counts":
 			if !strings.Contains(actual, "FROM accounts") {
@@ -52,10 +53,10 @@ func TestProxyRepoSearchByNameOrHostSQL(t *testing.T) {
 
 		now := time.Now()
 		mock.ExpectQuery("count").
-			WithArgs("%192.168.1%", "%192.168.1%").
+			WithArgs("%192.168.1%", "%192.168.1%", "%192.168.1%").
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 		mock.ExpectQuery("select").
-			WithArgs("%192.168.1%", "%192.168.1%").
+			WithArgs("%192.168.1%", "%192.168.1%", "%192.168.1%").
 			WillReturnRows(sqlmock.NewRows(proxyColumns()).AddRow(
 				int64(42), now, now, nil, "tokyo-node", "socks5", "192.168.1.50", 1080,
 				nil, nil, service.StatusActive, nil, service.FallbackModeNone, nil, 7,
@@ -86,10 +87,10 @@ func TestProxyRepoSearchByNameOrHostSQL(t *testing.T) {
 
 		now := time.Now()
 		mock.ExpectQuery("count").
-			WithArgs("%proxy.example%", "%proxy.example%").
+			WithArgs("%proxy.example%", "%proxy.example%", "%proxy.example%").
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 		mock.ExpectQuery("select").
-			WithArgs("%proxy.example%", "%proxy.example%").
+			WithArgs("%proxy.example%", "%proxy.example%", "%proxy.example%").
 			WillReturnRows(sqlmock.NewRows(proxyColumns()).AddRow(
 				int64(7), now, now, nil, "us-west", "http", "Proxy.Example.net", 8080,
 				nil, nil, service.StatusActive, nil, service.FallbackModeNone, nil, 7,
