@@ -356,6 +356,13 @@ describe('admin RiskControlView', () => {
     await wrapper.get('[data-test="risk-threshold-sexual"]').setValue('73')
     await findButtonByText(wrapper, 'admin.riskControl.tabs.basic').trigger('click')
     const engine = () => wrapper.findComponent('[data-test="audit-engine-select"]')
+    expect(wrapper.find('[data-test="risk-threshold-cybersecurity"]').exists()).toBe(false)
+    engine().vm.$emit('update:modelValue', 'opencode_go')
+    await flushPromises()
+    await findButtonByText(wrapper, 'admin.riskControl.tabs.riskThresholds').trigger('click')
+    expect((wrapper.get('[data-test="risk-threshold-biosecurity"]').element as HTMLInputElement).value).toBe('95')
+    await wrapper.get('[data-test="risk-threshold-cybersecurity"]').setValue('97')
+    await findButtonByText(wrapper, 'admin.riskControl.tabs.basic').trigger('click')
     engine().vm.$emit('update:modelValue', 'typesafe')
     await flushPromises()
     expect((wrapper.get('[data-test="audit-model"]').element as HTMLInputElement).value).toBe('jev-latest')
@@ -371,10 +378,28 @@ describe('admin RiskControlView', () => {
     await flushPromises()
     expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({ engine: 'openai', engine_configs: {
       openai: expect.objectContaining({ base_url: 'https://openai-edited.example', thresholds: expect.objectContaining({ sexual: 0.73 }) }),
-      opencode_go: expect.objectContaining({ model: 'deepseek-v4.1-flash', retry_count: 3 }),
+      opencode_go: expect.objectContaining({ model: 'deepseek-v4.1-flash', retry_count: 3, thresholds: expect.objectContaining({ cybersecurity: 0.97, biosecurity: 0.95 }) }),
       typesafe: expect.objectContaining({ base_url: 'https://typesafe-edited.example', thresholds: expect.objectContaining({ sexual: 0.91 }) }),
     } }))
     expect(showError).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('reports a filtered review separately from a failed key or a valid verdict', async () => {
+    testAPIKeys.mockResolvedValue({ items: [{ status: 'ok', last_http_status: 200, last_error: '', configured: false }], image_count: 0, audit_result: { flagged: true, highest_category: 'upstream_filter', category_scores: {}, engine_meta: { engine: 'opencode_go', upstream_filtered: true } } })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
+    wrapper.findComponent('[data-test="audit-engine-select"]').vm.$emit('update:modelValue', 'opencode_go')
+    await flushPromises()
+    await wrapper.get('textarea[autocomplete="new-password"]').setValue('test-only-key')
+    await findButtonByText(wrapper, 'admin.riskControl.testInputApiKeys').trigger('click')
+    await flushPromises()
+    expect(showError).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="go-filter-decision"]').text()).toContain('admin.riskControl.goFilteredHint')
+    expect(wrapper.text()).not.toContain('admin.riskControl.auditTestPassed')
+    expect(wrapper.text()).toContain('admin.riskControl.goUpstreamFiltered')
+    expect(updateConfig).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 

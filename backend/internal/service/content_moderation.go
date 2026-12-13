@@ -798,7 +798,7 @@ func (s *ContentModerationService) UpdateConfig(ctx context.Context, input Updat
 			return nil, err
 		}
 	}
-	if err := s.validateConfig(ctx, cfg); err != nil {
+	if err := s.validateConfig(ctx, cfg, ContentModerationEngineOpenAI); err != nil {
 		return nil, err
 	}
 	cfg.normalize()
@@ -872,7 +872,7 @@ func (s *ContentModerationService) TestAPIKeys(ctx context.Context, input TestCo
 		}
 		cfg.Model, cfg.BaseURL = model, openCodeReviewBase
 	}
-	cfg.normalize()
+	cfg.normalizeForEngine(engine)
 	testInput, imageCount, err := buildModerationTestInput(input.Prompt, input.Images, engine)
 	if err != nil {
 		return nil, err
@@ -909,7 +909,7 @@ func (s *ContentModerationService) TestAPIKeys(ctx context.Context, input TestCo
 			s.markAPIKeyError(key, err.Error(), latency, httpStatus, cfg.Engine)
 		} else {
 			s.markAPIKeySuccess(key, latency, httpStatus, cfg.Engine)
-			if auditResult == nil {
+			if auditResult == nil || result.upstreamFiltered() {
 				auditResult = buildContentModerationTestAuditResult(result, cfg.Thresholds)
 			}
 		}
@@ -1296,7 +1296,9 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 				if e != nil {
 					return nil, e
 				}
-				s.reviewCache.store(sfKey, value)
+				if !value.upstreamFiltered() {
+					s.reviewCache.store(sfKey, value)
+				}
 				return value, nil
 			}
 			return s.callModeration(sharedCtx, cfg, moderationInput, trackPreBlock)
@@ -1359,6 +1361,28 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 		return allow
 	}
 
+	if review && result.upstreamFiltered() {
+		// Local policy applies only to this turn. No score, retained prompt,
+		// blocked hash, mail, penalty, or key failure for an upstream refusal.
+		block := allowBlock && !input.riskControlLogOnly && cfg.Mode == ContentModerationModePreBlock
+		d := &ContentModerationDecision{Allowed: !block, Blocked: block, Flagged: true, HighestCategory: reviewUpstreamFilterCategory, Action: ContentModerationActionAllow, CategoryScores: result.CategoryScores}
+		if block {
+			d.Action = ContentModerationActionBlock
+			d.StatusCode = cfg.BlockStatus
+			d.Message = cfg.BlockMessage
+		}
+		if trackPreBlock {
+			s.recordPreBlockSyncMetric(latency, d.Action)
+		}
+		log := s.buildLog(input, cfg, d.Action, true, d.HighestCategory, 0, d.CategoryScores, "", &latency, queueDelay, "")
+		log.EngineMeta = input.reviewSkips.annotate(result.EngineMeta)
+		if queueDelay == nil && cfg.Mode == ContentModerationModePreBlock {
+			s.enqueueRecord(input, cfg, log, "", false, false)
+		} else {
+			s.persistContentModerationLog(ctx, cfg, log, "", false, false)
+		}
+		return d
+	}
 	flagged, highestCategory, highestScore := evaluateModerationScores(result.CategoryScores, cfg.Thresholds)
 	if !review && !flagged && hashText != "" && !nonReusable && s != nil {
 		s.storeCleanInputCache(hashText, evalDigest)
@@ -2149,11 +2173,11 @@ func (s *ContentModerationService) isRiskControlEnabled(ctx context.Context) boo
 	return raw == "true"
 }
 
-func (s *ContentModerationService) validateConfig(ctx context.Context, cfg *ContentModerationConfig) error {
+func (s *ContentModerationService) validateConfig(ctx context.Context, cfg *ContentModerationConfig, flatEngine string) error {
 	if cfg == nil {
 		return infraerrors.BadRequest("INVALID_CONTENT_MODERATION_CONFIG", "内容审计配置不能为空")
 	}
-	cfg.normalize()
+	cfg.normalizeForEngine(flatEngine)
 	if !validModerationEngine(cfg.Engine) {
 		return infraerrors.BadRequest("INVALID_CONTENT_MODERATION_ENGINE", "内容审计引擎无效")
 	}
@@ -2682,7 +2706,13 @@ func cloneContentModerationConfig(cfg *ContentModerationConfig) *ContentModerati
 	return &clone
 }
 
+// Stored flat fields always belong to OpenAI. Effective/test profiles instead
+// normalize against the selected engine so its private thresholds survive.
 func (cfg *ContentModerationConfig) normalize() {
+	cfg.normalizeForEngine(ContentModerationEngineOpenAI)
+}
+
+func (cfg *ContentModerationConfig) normalizeForEngine(flatEngine string) {
 	cfg.Engine = moderationEngine(cfg.Engine)
 	if cfg.APIKey != "" {
 		cfg.APIKeys = normalizeModerationAPIKeys(append(cfg.APIKeys, cfg.APIKey))
@@ -2761,7 +2791,7 @@ func (cfg *ContentModerationConfig) normalize() {
 	}
 	cfg.GroupIDs = normalizeInt64IDs(cfg.GroupIDs)
 	cfg.ExcludedAccountIDs = normalizeExcludedAccountIDs(cfg.ExcludedAccountIDs)
-	cfg.Thresholds = mergeContentModerationThresholds(ContentModerationDefaultThresholds(), cfg.Thresholds)
+	cfg.Thresholds = mergeContentModerationThresholds(moderationEngineDefaults(flatEngine).Thresholds, cfg.Thresholds)
 	cfg.BlockedKeywords = normalizeBlockedKeywords(cfg.BlockedKeywords)
 	cfg.KeywordBlockingMode = normalizeKeywordBlockingMode(cfg.KeywordBlockingMode)
 	cfg.ModelFilter = normalizeContentModerationModelFilter(cfg.ModelFilter)
@@ -3237,9 +3267,13 @@ func buildContentModerationTestAuditResult(result *moderationAPIResult, threshol
 	for category, score := range result.CategoryScores {
 		scores[category] = score
 	}
-	thresholdSnapshot := mergeContentModerationThresholds(ContentModerationDefaultThresholds(), thresholds)
-	if result.EngineMeta != nil && result.EngineMeta.Engine == ContentModerationEngineOpenCodeGo {
-		thresholdSnapshot["prompt_injection"] = openCodeInjectionThreshold
+	engine := ContentModerationEngineOpenAI
+	if result.EngineMeta != nil {
+		engine = result.EngineMeta.Engine
+	}
+	thresholdSnapshot := mergeContentModerationThresholds(moderationEngineDefaults(engine).Thresholds, thresholds)
+	if result.upstreamFiltered() {
+		return &ContentModerationTestAuditResult{EngineMeta: result.EngineMeta, Flagged: true, HighestCategory: reviewUpstreamFilterCategory, CategoryScores: scores, Thresholds: thresholdSnapshot}
 	}
 	flagged, highestCategory, highestScore := evaluateModerationScores(scores, thresholdSnapshot)
 	compositeScore := highestScore
@@ -3300,6 +3334,14 @@ func evaluateModerationScores(scores map[string]float64, thresholds map[string]f
 			highestCategory = category
 		}
 	}
+	// Go-specific risks are opt-in: a missing threshold or absent label is
+	// not a zero score that can trigger a block.
+	for _, category := range reviewDomainKinds {
+		score, present := scores[category]
+		if threshold, ok := thresholds[category]; ok && present && score >= threshold {
+			flagged = true
+		}
+	}
 	if threshold, ok := thresholds["prompt_injection"]; ok && scores["prompt_injection"] >= threshold {
 		flagged = true
 	}
@@ -3311,7 +3353,10 @@ func mergeContentModerationThresholds(base map[string]float64, override map[stri
 	if out == nil {
 		out = map[string]float64{}
 	}
-	for _, category := range contentModerationCategoryOrder {
+	for category := range base {
+		if category == "prompt_injection" { // fixed, never admin-overridable
+			continue
+		}
 		if v, ok := override[category]; ok {
 			if v < 0 {
 				v = 0

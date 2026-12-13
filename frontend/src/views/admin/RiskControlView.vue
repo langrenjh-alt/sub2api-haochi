@@ -350,8 +350,8 @@
                       </span>
                     </td>
                     <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-700 dark:text-gray-300">
-                      <div>{{ row.highest_category || '-' }}</div>
-                      <div class="text-xs text-gray-400">{{ percent(row.highest_score) }}</div>
+                      <div>{{ categoryLabel(row.highest_category) || '-' }}</div>
+                      <div v-if="!row.engine_meta?.upstream_filtered" class="text-xs text-gray-400">{{ percent(row.highest_score) }}</div>
                       <div v-if="row.matched_keyword" class="mt-0.5 text-xs font-medium text-red-600 dark:text-red-300" :title="t('admin.riskControl.matchedKeyword') + ': ' + row.matched_keyword">
                         {{ t('admin.riskControl.matchedKeyword') }}: {{ row.matched_keyword }}
                       </div>
@@ -720,7 +720,11 @@
                     </div>
                   </div>
 
-                  <div v-if="moderationTestResult" class="mt-4 rounded-lg border border-gray-100 bg-white p-3 dark:border-dark-700 dark:bg-dark-800">
+                  <div v-if="moderationTestResult?.engine_meta?.upstream_filtered" data-test="go-filter-decision" class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+                    <strong>{{ t('admin.riskControl.goUpstreamFiltered') }}</strong>
+                    <p>{{ t('admin.riskControl.goFilteredHint') }}</p>
+                  </div>
+                  <div v-else-if="moderationTestResult" class="mt-4 rounded-lg border border-gray-100 bg-white p-3 dark:border-dark-700 dark:bg-dark-800">
                     <p v-if="moderationTestResult.engine_meta" class="mb-2 break-words text-xs text-gray-500">
                       {{ engineLabel(moderationTestResult.engine_meta.engine) }} · {{ moderationTestResult.engine_meta.model }} · {{ moderationTestResult.engine_meta.rules_version }}
                       <span v-if="moderationTestResult.engine_meta.skipped_images"> · {{ t('admin.riskControl.skippedImages', { count: moderationTestResult.engine_meta.skipped_images }) }}</span>
@@ -730,7 +734,7 @@
                       <div>
                         <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.auditTestResult') }}</p>
                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                          {{ t('admin.riskControl.auditTestHighest', { category: moderationTestResult.highest_category || '-', score: percent(moderationTestResult.highest_score) }) }}
+                          {{ t('admin.riskControl.auditTestHighest', { category: categoryLabel(moderationTestResult.highest_category) || '-', score: percent(moderationTestResult.highest_score) }) }}
                         </p>
                       </div>
                       <span class="inline-flex rounded-full px-2 py-1 text-xs font-medium" :class="moderationTestResult.flagged ? 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300'">
@@ -749,7 +753,7 @@
                     <div class="mt-3 max-h-52 space-y-2 overflow-y-auto pr-1">
                       <div v-for="score in moderationScoreRows" :key="score.category">
                         <div class="mb-1 flex items-center justify-between gap-3 text-xs">
-                          <span class="truncate text-gray-600 dark:text-gray-300">{{ score.category }}</span>
+                          <span class="truncate text-gray-600 dark:text-gray-300">{{ categoryLabel(score.category) }}</span>
                           <span class="font-mono text-gray-500 dark:text-gray-400">{{ percent(score.score) }} / {{ percent(score.threshold) }}</span>
                         </div>
                         <div class="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
@@ -1003,7 +1007,7 @@
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <label class="block truncate text-sm font-semibold text-gray-900 dark:text-white" :for="`risk-threshold-${row.category}`">
-                      {{ row.category }}
+                      {{ categoryLabel(row.category) }}
                     </label>
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                       {{ t('admin.riskControl.riskThresholdDefault', { value: formatThresholdPercent(row.defaultValue) }) }}
@@ -1185,7 +1189,7 @@
             <div class="rounded-lg border border-gray-100 bg-gray-50 p-4 dark:border-dark-700 dark:bg-dark-800/70">
               <p class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.table.highest') }}</p>
               <p class="mt-1 truncate text-sm font-semibold text-gray-900 dark:text-white">
-                {{ inputDetailRow.highest_category || '-' }} / {{ percent(inputDetailRow.highest_score) }}
+                {{ categoryLabel(inputDetailRow.highest_category) || '-' }}<span v-if="!inputDetailRow.engine_meta?.upstream_filtered"> / {{ percent(inputDetailRow.highest_score) }}</span>
               </p>
             </div>
             <div v-if="inputDetailRow.matched_keyword" class="rounded-lg border border-red-100 bg-red-50 p-4 dark:border-red-900/60 dark:bg-red-900/20">
@@ -1300,7 +1304,18 @@ const riskThresholdDefaults: Record<string, number> = {
   violence: 95,
   'violence/graphic': 95,
 }
-const riskThresholdCategories = Object.keys(riskThresholdDefaults)
+function defaultsForEngine(engine: ModerationEngine): Record<string, number> {
+  return engine === 'opencode_go'
+    ? { ...riskThresholdDefaults, cybersecurity: 95, biosecurity: 95 }
+    : riskThresholdDefaults
+}
+
+function categoryLabel(category: string): string {
+  if (category === 'upstream_filter') return t('admin.riskControl.goUpstreamFiltered')
+  if (category === 'cybersecurity') return t('admin.riskControl.goCybersecurity')
+  if (category === 'biosecurity') return t('admin.riskControl.goBiosecurity')
+  return category
+}
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -1406,7 +1421,7 @@ function engineDraftFromConfig(config: ContentModerationConfig | undefined, engi
     api_keys_mode: 'append', clear_api_key: false, pendingDeletes: [],
     timeout_ms: config?.timeout_ms ?? (engine === 'opencode_go' ? 12000 : 3000),
     retry_count: engine === 'opencode_go' ? 3 : config?.retry_count ?? 2,
-    thresholds: riskThresholdsFromConfig(config?.thresholds),
+    thresholds: riskThresholdsFromConfig(config?.thresholds, engine),
   }
 }
 
@@ -1416,7 +1431,7 @@ function engineDraftPayload(draft: EngineDraft): UpdateModerationEngineConfig {
   return {
     base_url: draft.base_url, model: draft.model, proxy_id: draft.proxy_id ?? 0,
     timeout_ms: draft.timeout_ms, retry_count: draft.retry_count,
-    thresholds: Object.fromEntries(riskThresholdCategories.map(k => [k, clampPercent(draft.thresholds[k]) / 100])),
+    thresholds: buildRiskThresholdPayload(draft.thresholds),
     clear_api_key: draft.clear_api_key, api_keys: keys.length ? keys : undefined,
     api_keys_mode: draft.api_keys_mode, delete_api_key_hashes: draft.pendingDeletes,
   }
@@ -1751,10 +1766,10 @@ const moderationScoreRows = computed<ModerationScoreRow[]>(() => {
 })
 
 const riskThresholdRows = computed<RiskThresholdRow[]>(() => (
-  riskThresholdCategories.map((category) => ({
+  Object.entries(defaultsForEngine(configForm.engine)).map(([category, defaultValue]) => ({
     category,
-    value: configForm.thresholds[category] ?? riskThresholdDefaults[category],
-    defaultValue: riskThresholdDefaults[category],
+    value: configForm.thresholds[category] ?? defaultValue,
+    defaultValue,
   }))
 ))
 
@@ -1929,7 +1944,7 @@ function applyConfig(config: ContentModerationConfig) {
   configForm.hit_retention_days = config.hit_retention_days || 180
   configForm.non_hit_retention_days = Math.min(Math.max(config.non_hit_retention_days || 3, 1), 3)
   configForm.pre_hash_check_enabled = config.pre_hash_check_enabled ?? false
-  configForm.thresholds = riskThresholdsFromConfig(config.thresholds)
+  configForm.thresholds = riskThresholdsFromConfig(config.thresholds, configForm.engine)
   configForm.blocked_keywords_text = Array.isArray(config.blocked_keywords) ? config.blocked_keywords.join('\n') : ''
   configForm.keyword_blocking_mode = normalizeKeywordBlockingMode(config.keyword_blocking_mode)
   const modelFilter = normalizeModelFilter(config.model_filter)
@@ -2504,9 +2519,9 @@ function buildModelFilterPayload(): ContentModerationModelFilter {
   }
 }
 
-function riskThresholdsFromConfig(thresholds: Record<string, number> | null | undefined): Record<string, number> {
-  const out: Record<string, number> = { ...riskThresholdDefaults }
-  for (const category of riskThresholdCategories) {
+function riskThresholdsFromConfig(thresholds: Record<string, number> | null | undefined, engine: ModerationEngine): Record<string, number> {
+  const out = { ...defaultsForEngine(engine) }
+  for (const category of Object.keys(out)) {
     const value = thresholds?.[category]
     if (Number.isFinite(value)) {
       out[category] = clampPercent(Number(value) * 100)
@@ -2515,16 +2530,16 @@ function riskThresholdsFromConfig(thresholds: Record<string, number> | null | un
   return out
 }
 
-function buildRiskThresholdPayload(): Record<string, number> {
+function buildRiskThresholdPayload(thresholds = configForm.thresholds): Record<string, number> {
   const payload: Record<string, number> = {}
-  for (const category of riskThresholdCategories) {
-    payload[category] = Number((clampPercent(configForm.thresholds[category]) / 100).toFixed(4))
+  for (const category of Object.keys(thresholds)) {
+    payload[category] = Number((clampPercent(thresholds[category]) / 100).toFixed(4))
   }
   return payload
 }
 
 function resetRiskThresholds() {
-  configForm.thresholds = { ...riskThresholdDefaults }
+  configForm.thresholds = { ...defaultsForEngine(configForm.engine) }
 }
 
 function clampPercent(value: unknown): number {

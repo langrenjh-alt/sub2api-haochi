@@ -8,6 +8,7 @@ export interface ModerationEngineMeta {
   rules_version: string
   skipped_images: number
   image_skip_reason?: string
+  upstream_filtered?: boolean
   injection_kind?: 'jailbreak' | 'prompt_extraction' | 'system_override'
 }
 export type KeywordBlockingMode = 'keyword_only' | 'keyword_and_api' | 'api_only'

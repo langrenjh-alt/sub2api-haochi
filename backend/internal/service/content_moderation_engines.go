@@ -38,12 +38,13 @@ type UpdateContentModerationEngineInput struct {
 }
 
 type ContentModerationEngineMeta struct {
-	Engine          string `json:"engine"`
-	Model           string `json:"model"`
-	RulesVersion    string `json:"rules_version"`
-	SkippedImages   int    `json:"skipped_images"`
-	ImageSkipReason string `json:"image_skip_reason,omitempty"`
-	InjectionKind   string `json:"injection_kind,omitempty"`
+	UpstreamFiltered bool   `json:"upstream_filtered,omitempty"`
+	Engine           string `json:"engine"`
+	Model            string `json:"model"`
+	RulesVersion     string `json:"rules_version"`
+	SkippedImages    int    `json:"skipped_images"`
+	ImageSkipReason  string `json:"image_skip_reason,omitempty"`
+	InjectionKind    string `json:"injection_kind,omitempty"`
 }
 
 func moderationEngine(engine string) string {
@@ -65,6 +66,9 @@ func moderationEngineDefaults(engine string) *ContentModerationEngineConfig {
 	if engine == ContentModerationEngineOpenCodeGo {
 		p.BaseURL, p.Model, p.TimeoutMS, p.RetryCount = openCodeReviewBase, openCodeReviewModel, 12000, openCodeReviewRetries
 		p.Thresholds["prompt_injection"] = openCodeInjectionThreshold
+		for _, name := range reviewDomainKinds {
+			p.Thresholds[name] = openCodeDomainThreshold
+		}
 	}
 	return p
 }
@@ -89,8 +93,7 @@ func (cfg *ContentModerationConfig) engineProfile(engine string) *ContentModerat
 		if p.TimeoutMS <= 0 {
 			p.TimeoutMS = 12000
 		}
-		p.Thresholds = mergeContentModerationThresholds(ContentModerationDefaultThresholds(), p.Thresholds)
-		p.Thresholds["prompt_injection"] = openCodeInjectionThreshold
+		p.Thresholds = mergeContentModerationThresholds(moderationEngineDefaults(engine).Thresholds, p.Thresholds)
 	default:
 		p = ContentModerationEngineConfig{BaseURL: cfg.BaseURL, Model: cfg.Model, ProxyID: cfg.ProxyID, APIKeys: cfg.apiKeys(), TimeoutMS: cfg.TimeoutMS, RetryCount: cfg.RetryCount, Thresholds: cfg.Thresholds}
 	}
@@ -175,7 +178,7 @@ func (s *ContentModerationService) updateEngineProfile(ctx context.Context, cfg 
 	check := cloneContentModerationConfig(cfg)
 	check.Engine = engine
 	check.applyEngineProfile(p)
-	if err := s.validateConfig(ctx, check); err != nil {
+	if err := s.validateConfig(ctx, check, engine); err != nil {
 		return err
 	}
 	p = &ContentModerationEngineConfig{BaseURL: check.BaseURL, Model: check.Model, ProxyID: check.ProxyID, APIKeys: check.APIKeys, TimeoutMS: check.TimeoutMS, RetryCount: check.RetryCount, Thresholds: check.Thresholds}
