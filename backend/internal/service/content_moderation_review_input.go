@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"image"
 	_ "image/jpeg"
 	"image/png"
@@ -84,7 +85,7 @@ func matchReviewText(text string, matcher *contentModerationKeywordMatcher) (str
 
 var (
 	errReviewMedia     = errors.New("图片无法验证：仅支持最多 4 张内嵌静态 JPEG、PNG 或 WebP，总计 8 MiB、800 万像素以内")
-	errReviewText      = errors.New("本次用户输入超出本地初筛上限（1 MiB）")
+	errReviewText      = fmt.Errorf("本次用户输入超出本地初筛上限（%d MiB）", maxReviewTextMiB)
 	errReviewDense     = errors.New("分散风险片段超出 120000 字符复核预算，请拆分本次输入")
 	errReviewExternal  = errors.New("图片或附件为外链或引用，未抓取；请提供内嵌静态图片")
 	errReviewFile      = errors.New("输入含非图片文件或文件引用，无法进行图片核验")
@@ -95,7 +96,11 @@ var (
 	errReviewAnimation = errors.New("暂不支持动画图片审核")
 )
 
-const maxReviewImages = 4
+const (
+	maxReviewImages    = 4
+	maxReviewTextMiB   = 5
+	maxReviewTextBytes = maxReviewTextMiB << 20
+)
 
 // Only the current user turn. Never scan backwards into history when the
 // client is continuing with an assistant item, tool output or developer role.
@@ -118,11 +123,15 @@ func collectReviewUserInput(protocol string, body []byte, skips *reviewImageSkip
 		if v.Type != gjson.String {
 			return
 		}
-		textBytes += len(v.Str) + 1
-		if textBytes > (1<<20)+1 {
+		// Count decoded UTF-8 text plus only the newlines inserted by Join.
+		if len(parts) > 0 {
+			textBytes++
+		}
+		if len(v.Str) > maxReviewTextBytes-textBytes {
 			problem = errReviewText
 			return
 		}
+		textBytes += len(v.Str)
 		parts = append(parts, v.Str)
 	}
 	addImage := func(url string) {

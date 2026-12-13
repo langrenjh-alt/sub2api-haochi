@@ -193,7 +193,7 @@ func TestOpenCodeReviewObserveExtractionBoundaries(t *testing.T) {
 		require.Equal(t, in.Text, first.Text)
 		require.Empty(t, first.Images)
 	}
-	_, err := collectReviewUserInput(ContentModerationProtocolOpenAIResponses, observedBody(t, strings.Repeat("x", (1<<20)+1), "file:///bad"), &reviewImageSkips{})
+	_, err := collectReviewUserInput(ContentModerationProtocolOpenAIResponses, observedBody(t, strings.Repeat("x", maxReviewTextBytes+1), "file:///bad"), &reviewImageSkips{})
 	require.ErrorIs(t, err, errReviewText)
 	_, err = collectReviewUserInput(ContentModerationProtocolOpenAIResponses, []byte(`{"input":[{"type":"input_image","file_id":"opaque"},{"type":"input_file","file_id":"another"}]}`), &reviewImageSkips{})
 	require.ErrorIs(t, err, errReviewFile)

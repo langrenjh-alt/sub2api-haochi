@@ -198,7 +198,8 @@ func (s *ContentModerationService) engineConfigViewWithContext(ctx context.Conte
 	view := s.configView(cfg.effectiveEngine(cfg.Engine))
 	view.ExcludedAccounts = excludedAccounts
 	view.OpenCodeRules = &ReviewScreenRules{
-		MaxReviewChars: maxOpenCodeReviewRunes, Version: openCodeReviewVersion,
+		MaxLocalTextBytes: maxReviewTextBytes,
+		MaxReviewChars:    maxOpenCodeReviewRunes, Version: openCodeReviewVersion,
 		Community: strings.Fields(reviewCommunityTerms), Additional: strings.Fields(reviewAdditionalTerms),
 		International: append([]string(nil), reviewLanguageTerms...), Locales: append([]string(nil), reviewLocales...),
 		EffectiveTerms: len(reviewTriggers.keywords),

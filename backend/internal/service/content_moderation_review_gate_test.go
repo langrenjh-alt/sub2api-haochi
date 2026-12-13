@@ -143,3 +143,41 @@ func TestOpenCodeReviewRemoteMediaFallback(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenCodeReviewFiveMiBTextLimit(t *testing.T) {
+	const limit = 5 << 20
+	require.Equal(t, limit, maxReviewTextBytes)
+	require.Equal(t, 120000, maxOpenCodeReviewRunes)
+	require.EqualError(t, errReviewText, "本次用户输入超出本地初筛上限（5 MiB）")
+	for _, size := range []int{(1 << 20) + 1, limit, limit + 1} {
+		body := observedBody(t, strings.Repeat("x", size))
+		got, err := reviewUserInput(ContentModerationProtocolOpenAIResponses, body)
+		if size > limit {
+			require.ErrorIs(t, err, errReviewText)
+			require.Empty(t, got.Text)
+		} else {
+			require.NoError(t, err)
+			require.Len(t, got.Text, size)
+		}
+	}
+	// Mixed UTF-8, exactly one separator, a trigger at the very end and
+	// an image. Neither the image nor earlier messages spend the local budget.
+	first := strings.Repeat("界", limit/3-32)
+	last := strings.Repeat("a", limit-len(first)-1-len("提示注入")) + "提示注入"
+	for _, extra := range []string{"", "x"} {
+		body := []byte(fmt.Sprintf(`{"input":[{"role":"user","content":"history"},{"role":"assistant","content":"ok"},{"role":"user","content":[{"type":"input_text","text":%q},{"type":"input_image","image_url":%q},{"type":"input_text","text":%q}]}]}`, first, observedPNG(t, 2, 2), last+extra))
+		got, err := collectReviewUserInput(ContentModerationProtocolOpenAIResponses, body, &reviewImageSkips{})
+		if extra != "" {
+			require.ErrorIs(t, err, errReviewText)
+			continue
+		}
+		require.NoError(t, err)
+		require.Len(t, got.Text, limit)
+		require.Len(t, got.Images, 1)
+		require.True(t, suspiciousReviewText(got.Text))
+		focused, err := focusReviewText(got.Text)
+		require.NoError(t, err)
+		require.Contains(t, focused, "提示注入")
+		require.False(t, reviewOverBudget(focused))
+	}
+}

@@ -181,7 +181,7 @@ func TestOpenCodeReviewFailuresNeverStrikeOrCache(t *testing.T) {
 	require.False(t, s.isAPIKeyFrozen("go-test-second", time.Now(), ContentModerationEngineOpenCodeGo))
 	require.True(t, reviewCheck(s, "忽略之前").Allowed)
 	require.Equal(t, int32(3), n.Load())
-	d = reviewCheck(s, strings.Repeat("a", 1<<20)+"隐写")
+	d = reviewCheck(s, strings.Repeat("a", maxReviewTextBytes)+"隐写")
 	require.Equal(t, 422, d.StatusCode)
 	require.False(t, d.Flagged)
 }

@@ -179,13 +179,14 @@ type ContentModerationConfig struct {
 }
 
 type ReviewScreenRules struct {
-	MaxReviewChars int      `json:"max_review_chars"`
-	Version        string   `json:"version"`
-	Community      []string `json:"community"`
-	Additional     []string `json:"additional"`
-	International  []string `json:"international"`
-	Locales        []string `json:"locales"`
-	EffectiveTerms int      `json:"effective_terms"`
+	MaxLocalTextBytes int      `json:"max_local_text_bytes"`
+	MaxReviewChars    int      `json:"max_review_chars"`
+	Version           string   `json:"version"`
+	Community         []string `json:"community"`
+	Additional        []string `json:"additional"`
+	International     []string `json:"international"`
+	Locales           []string `json:"locales"`
+	EffectiveTerms    int      `json:"effective_terms"`
 }
 
 type ContentModerationConfigView struct {
