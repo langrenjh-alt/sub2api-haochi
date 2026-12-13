@@ -1177,7 +1177,7 @@ export default {
       },
       fingerprint: {
         title: "Model fingerprint monitoring",
-        hint: "Checks OpenAI OAuth accounts with manual scheduling enabled. Scheduled checks continue when fingerprint or 429 monitoring pauses scheduling. Other disabled accounts are skipped; manual off takes precedence. Up to 16 monitor tasks per instance; one per account. Monitoring uses separate concurrency. Each attempt uses up to three requests, with at most three attempts per cycle; requests consume account quota. The bank groups gpt-6-astra and gpt-6.1-sol together. gpt-6.2-sol and gpt-6.2-astra have separate reference classes.",
+        hint: "Checks OpenAI OAuth accounts with manual scheduling enabled. Scheduled checks continue when fingerprint or 429 monitoring pauses scheduling. Other disabled accounts are skipped; manual off takes precedence. Up to 16 monitor tasks per instance; one per account. Monitoring uses separate concurrency. Each attempt uses up to three requests, with at most three attempts per cycle; requests consume account quota. The bank groups gpt-6-astra and gpt-6.1-sol together. gpt-6.2-sol, gpt-6.2-astra and gpt-6.3-astra each have a separate reference class.",
         interval: "Interval (minutes)",
         models: "Model IDs (one per line)",
         pause: "Pause account scheduling on mismatch",
