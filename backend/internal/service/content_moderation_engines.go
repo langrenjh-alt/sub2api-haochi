@@ -38,16 +38,21 @@ type UpdateContentModerationEngineInput struct {
 }
 
 type ContentModerationEngineMeta struct {
-	CyberStage       string   `json:"cyber_stage,omitempty"`
-	CyberScore       *float64 `json:"cyber_score,omitempty"`
-	CyberThreshold   float64  `json:"cyber_threshold,omitempty"`
-	UpstreamFiltered bool     `json:"upstream_filtered,omitempty"`
-	Engine           string   `json:"engine"`
-	Model            string   `json:"model"`
-	RulesVersion     string   `json:"rules_version"`
-	SkippedImages    int      `json:"skipped_images"`
-	ImageSkipReason  string   `json:"image_skip_reason,omitempty"`
-	InjectionKind    string   `json:"injection_kind,omitempty"`
+	CyberInputKind     string   `json:"cyber_input_kind,omitempty"`
+	CyberHasParent     bool     `json:"cyber_has_parent,omitempty"`
+	CyberHasResponseID bool     `json:"cyber_has_response_id,omitempty"`
+	CyberTextRunes     int      `json:"cyber_text_runes,omitempty"`
+	CyberExcerptMode   string   `json:"cyber_excerpt_mode,omitempty"`
+	CyberStage         string   `json:"cyber_stage,omitempty"`
+	CyberScore         *float64 `json:"cyber_score,omitempty"`
+	CyberThreshold     float64  `json:"cyber_threshold,omitempty"`
+	UpstreamFiltered   bool     `json:"upstream_filtered,omitempty"`
+	Engine             string   `json:"engine"`
+	Model              string   `json:"model"`
+	RulesVersion       string   `json:"rules_version"`
+	SkippedImages      int      `json:"skipped_images"`
+	ImageSkipReason    string   `json:"image_skip_reason,omitempty"`
+	InjectionKind      string   `json:"injection_kind,omitempty"`
 }
 
 func moderationEngine(engine string) string {

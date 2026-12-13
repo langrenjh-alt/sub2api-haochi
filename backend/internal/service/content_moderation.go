@@ -1104,7 +1104,7 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 
 	if content.IsEmpty() {
 		if review {
-			saveCyberAdmission(ctx, cfg, input, "", "no_user_text", allow)
+			saveCyberAdmission(ctx, cfg, input, continuationDigest(reviewBody), "no_user_text", allow)
 		}
 		slog.Debug("content_moderation.skip_empty_input",
 			"user_id", input.UserID,

@@ -25,7 +25,7 @@ const (
 	openCodeReviewBase         = "https://opencode.ai/inference/go/openai/v1"
 	openCodeReviewModel        = "deepseek-v4.1-flash"
 	openCodeReviewHyFlash      = "hy4-flash"
-	openCodeReviewVersion      = "go-screen-12"
+	openCodeReviewVersion      = "go-screen-13"
 	openCodeReviewUsageURL     = "https://opencode.ai/inference/go/v1/usage"
 )
 

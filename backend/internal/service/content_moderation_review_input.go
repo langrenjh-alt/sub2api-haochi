@@ -284,6 +284,9 @@ func collectReviewUserInput(protocol string, body []byte, skips *reviewImageSkip
 				current = nil
 				if role == "user" && (typ == "" || typ == "message") {
 					current = append(current, value.Get("content"))
+				} else if role == "user" && typ == "input_text" && !value.Get("content").Exists() {
+					// Explicit user input part, never a tool result or an assistant item.
+					current = append(current, value)
 				}
 			} else {
 				current = append(current, value)
@@ -474,6 +477,17 @@ func focusReviewText(text string) (string, error) {
 		}
 		// Preserve both ends for manual selection without a matched window.
 		return string(source[:span]) + "\n…\n" + string(source[len(source)-span:]), nil
+	}
+	// An explicit final task can clarify a quoted trigger (e.g. incident
+	// reporting). Only supplement an already selected risk window, within the
+	// existing budget; this marker alone never triggers a remote review.
+	const taskSpan = 512
+	if last < len(source) && used+taskSpan+3 <= maxOpenCodeReviewRunes {
+		start := max(last, len(source)-taskSpan)
+		tail := string(source[start:])
+		if loc := cyberTaskAnchor.FindStringIndex(tail); loc != nil {
+			_ = add(start+utf8.RuneCountInString(tail[:loc[0]]), len(source))
+		}
 	}
 	return out.String(), nil
 }
