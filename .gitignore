@@ -164,3 +164,11 @@ issues/
 .vite/
 # 本地闭源插件开发目录及构建产物不进入 Sub2API 仓库
 /plugins/
+
+# Local workspaces, Python bytecode, and auto-supply runtime secrets/state
+/.task-artifacts/
+__pycache__/
+*.py[cod]
+/tools/auto-supply/config*.json
+/tools/auto-supply/*.db*
+/tools/auto-supply/*.sqlite*

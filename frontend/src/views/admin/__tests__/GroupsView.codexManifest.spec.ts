@@ -23,6 +23,8 @@ const {
 vi.mock("@/api/admin", () => ({
   adminAPI: {
     groups: {
+      getSmartWS: vi.fn().mockResolvedValue({ enabled: false, revision: 0 }),
+      updateSmartWS: vi.fn(),
       list: listGroups,
       getAll: vi.fn(),
       getModelAllowlistCandidates,

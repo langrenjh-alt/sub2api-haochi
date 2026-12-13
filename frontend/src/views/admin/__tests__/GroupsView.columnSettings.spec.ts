@@ -53,6 +53,8 @@ const messages: Record<string, string> = {
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     groups: {
+      getSmartWS: vi.fn().mockResolvedValue({ enabled: false, revision: 0 }),
+      updateSmartWS: vi.fn(),
       list: listGroups,
       getAll: getAllGroups,
       getModelAllowlistCandidates,
@@ -299,6 +301,7 @@ describe('admin GroupsView column settings', () => {
       'account_count',
       'capacity',
       'usage',
+      'ip_rotation',
       'status',
       'actions',
     ])
@@ -323,6 +326,7 @@ describe('admin GroupsView column settings', () => {
       'rate_multiplier',
       'is_exclusive',
       'account_count',
+      'ip_rotation',
       'status',
       'actions',
     ])
@@ -342,6 +346,7 @@ describe('admin GroupsView column settings', () => {
       'is_exclusive',
       'account_count',
       'capacity',
+      'ip_rotation',
       'status',
       'actions',
     ])
@@ -365,6 +370,7 @@ describe('admin GroupsView column settings', () => {
       'is_exclusive',
       'account_count',
       'capacity',
+      'ip_rotation',
       'status',
       'actions',
     ])
@@ -389,6 +395,7 @@ describe('admin GroupsView column settings', () => {
       'account_count',
       'capacity',
       'usage',
+      'ip_rotation',
       'status',
       'actions',
     ])

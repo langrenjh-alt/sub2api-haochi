@@ -2905,6 +2905,13 @@
         </div>
 
         <!-- 分组利润控制（五个平台 token 请求） -->
+        <SmartWSControl
+          v-if="editingGroup && editForm.platform === 'openai'"
+          ref="editSmartWSRef"
+          :group-id="editingGroup.id"
+          :disabled="submitting"
+          @busy-change="editSmartWSBusy = $event"
+        />
         <IPRotationFields prefix="edit-ip-rotation" v-model="editForm.ip_rotation" />
         <FingerprintMonitorFields prefix="edit-fingerprint" v-model="editForm.fingerprint_monitor" />
         <RefundConcurrencyFields
@@ -3784,7 +3791,7 @@
           <button
             type="submit"
             form="edit-group-form"
-            :disabled="submitting"
+            :disabled="submitting || editSmartWSBusy"
             class="btn btn-primary"
             data-tour="group-form-submit"
           >
@@ -4345,6 +4352,7 @@ import TablePageLayout from "@/components/layout/TablePageLayout.vue";
 import DataTable from "@/components/common/DataTable.vue";
 import Pagination from "@/components/common/Pagination.vue";
 import Toggle from "@/components/common/Toggle.vue";
+import SmartWSControl from "@/components/admin/group/SmartWSControl.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import EmptyState from "@/components/common/EmptyState.vue";
@@ -4887,6 +4895,8 @@ let abortController: AbortController | null = null;
 
 const showCreateModal = ref(false);
 const showEditModal = ref(false);
+const editSmartWSRef = ref<InstanceType<typeof SmartWSControl> | null>(null);
+const editSmartWSBusy = ref(false);
 const showDeleteDialog = ref(false);
 const pendingLiveForm = ref<"create" | "edit" | null>(null);
 const showUnsupportedLiveConfirm = computed(
@@ -6336,6 +6346,7 @@ const closeEditModal = () => {
 };
 
 const handleUpdateGroup = async () => {
+  if (submitting.value || editSmartWSBusy.value) return;
   if (!editingGroup.value) return;
   if (!editForm.name.trim()) {
     appStore.showError(t("admin.groups.nameRequired"));
@@ -6518,7 +6529,16 @@ const handleUpdateGroup = async () => {
           i18n: editForm.i18n,
         }
       : payload;
-    await adminAPI.groups.update(editingGroup.value.id, requestData);
+    const savedGroupId = editingGroup.value.id;
+    await adminAPI.groups.update(savedGroupId, requestData);
+    if (editingGroup.value?.id !== savedGroupId) { loadGroups(); return; }
+    const smartWSSaved = await editSmartWSRef.value?.save?.();
+    if (editingGroup.value?.id !== savedGroupId) { loadGroups(); return; }
+    if (smartWSSaved === false) {
+      appStore.showError(t("admin.groups.smartWS.partialSave"));
+      loadGroups();
+      return;
+    }
     appStore.showSuccess(t("admin.groups.groupUpdated"));
     closeEditModal();
     loadGroups();

@@ -103,6 +103,12 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 	}
 	// Capacity shedding describes this request, not account health. Keep the
 	// account schedulable while the request-local retry budget handles recovery.
+	if account != nil && account.Platform == PlatformOpenAI && isOpenAIWrappedOAuthOverload(statusCode, responseBody) {
+		// Only this request was denied capacity; don't touch its credentials or
+		// add an account-level scheduler block. Ops retains the original wire status.
+		slog.Info("openai_wrapped_oauth_overload", "account_id", account.ID, "wire_status", statusCode, "effective_status", http.StatusServiceUnavailable)
+		return false
+	}
 	if account != nil && account.Platform == PlatformOpenAI && isOpenAIRequestScopedCapacityShed("", responseBody) {
 		return false
 	}

@@ -1187,6 +1187,23 @@ export default {
           request_error: "构建请求失败",
         },
       },
+      smartWS: {
+        "title": "SmartWS 优先",
+        "hint": "为本分组的 OpenAI OAuth 请求优先使用可复用的上游 WebSocket。账号和全局 WS 开关仍需开启；不会提高账号并发额度。",
+        "saveHint": "随窗口底部的“更新”按钮一并保存。默认关闭。",
+        "loading": "正在读取 SmartWS 状态…",
+        "saving": "正在保存 SmartWS 设置…",
+        "savedEnabled": "已保存：开启",
+        "savedDisabled": "已保存：关闭",
+        "unsaved": "有未保存的 SmartWS 修改",
+        "reload": "重新读取",
+        "reloadHint": "重新读取会丢弃尚未保存的 SmartWS 修改。",
+        "loadFailed": "读取失败，当前 SmartWS 状态未知",
+        "saveFailed": "SmartWS 保存失败，修改尚未确认",
+        "conflict": "设置已被其他管理员更新，已重新读取；请确认后再保存。",
+        "partialSave": "分组其他设置已保存，但 SmartWS 未完成保存。请查看 SmartWS 提示后重试。",
+        "invalidResponse": "SmartWS 返回数据无效，请重新读取状态。"
+      },
       refundConcurrency: {
         enable: '退款流并发统筹',
         hint: '开启后，新请求按账号 ID 从小到大填充，额度不足时跳过；已有缓存粘性和会话粘性保持原策略。关闭后恢复原调度策略。',

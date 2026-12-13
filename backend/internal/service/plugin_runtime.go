@@ -355,6 +355,8 @@ func (r *pluginRuntime) roundTrip(ctx context.Context, request *http.Request, pr
 }
 
 type PluginTransportError struct {
+	// Internal diagnostics only; no Unwrap, so sent requests never re-enter failover.
+	cause       error
 	Code        string
 	Message     string
 	RequestSent bool

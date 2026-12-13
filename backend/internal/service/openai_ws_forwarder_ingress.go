@@ -71,6 +71,8 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 	firstClientMessage []byte,
 	hooks *OpenAIWSIngressHooks,
 ) (returnErr error) {
+	ctx, smartWSAttempt := beginGroupSmartWSAttempt(ctx, c)
+	defer func() { returnErr = finishGroupSmartWSAttempt(smartWSAttempt, returnErr) }()
 	if s == nil {
 		return errors.New("service is nil")
 	}

@@ -330,6 +330,8 @@ func registerGroupRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	groups := admin.Group("/groups")
 	groups.Use(h.Admin.Group.ScopedAdminKeyGroupModels)
 	{
+		groups.GET("/:id/smart-ws", h.Admin.Setting.GetGroupSmartWS)
+		groups.PUT("/:id/smart-ws", h.Admin.Setting.UpdateGroupSmartWS)
 		groups.GET("", h.Admin.Group.List)
 		groups.GET("/all", h.Admin.Group.GetAll)
 		groups.GET("/usage-summary", h.Admin.Group.GetUsageSummary)

@@ -470,7 +470,25 @@ export async function getCapacitySummary(): Promise<
   return data
 }
 
+export interface GroupSmartWSPolicy {
+  enabled: boolean
+  revision: number
+  runtime?: Record<string, unknown>
+}
+
+export async function getSmartWS(id: number, options?: { signal?: AbortSignal }): Promise<GroupSmartWSPolicy> {
+  const { data } = await apiClient.get<GroupSmartWSPolicy>(`/admin/groups/${id}/smart-ws`, { signal: options?.signal })
+  return data
+}
+
+export async function updateSmartWS(id: number, policy: Pick<GroupSmartWSPolicy, 'enabled' | 'revision'>): Promise<GroupSmartWSPolicy> {
+  const { data } = await apiClient.put<GroupSmartWSPolicy>(`/admin/groups/${id}/smart-ws`, policy)
+  return data
+}
+
 export const groupsAPI = {
+  getSmartWS,
+  updateSmartWS,
   list,
   getAll,
   getByPlatform,

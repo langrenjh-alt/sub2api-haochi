@@ -20,3 +20,6 @@ backend/migrations/*.sql text eol=lf
 
 # Dockerfile
 Dockerfile text eol=lf
+
+# Preserve checksummed release patches on Windows as well as Unix.
+/deploy/**/DIFF_FILE.patch -text

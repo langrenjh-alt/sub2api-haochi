@@ -658,6 +658,7 @@ func provideCleanup(
 				return nil
 			}},
 			{"OpenAIWSPool", func() error {
+				service.CloseGroupSmartWSPool()
 				if openAIGateway != nil {
 					openAIGateway.CloseOpenAIWSPool()
 				}

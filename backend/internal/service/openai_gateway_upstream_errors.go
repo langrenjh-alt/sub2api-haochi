@@ -189,6 +189,26 @@ func isOpenAICapacityShedMessage(text string) bool {
 		strings.Contains(lower, "servers are currently overloaded")
 }
 
+// isOpenAIWrappedOAuthOverload recognizes an intermediary translating an
+// upstream concurrency 503 into an authentication envelope. Match the exact
+// structured signature, not arbitrary response text or explicit auth codes.
+func isOpenAIWrappedOAuthOverload(statusCode int, body []byte) bool {
+	if statusCode != http.StatusUnauthorized || !gjson.ValidBytes(body) {
+		return false
+	}
+	err := gjson.GetBytes(body, "error")
+	if !err.IsObject() || err.Get("type").String() != "authentication_error" ||
+		strings.TrimSpace(err.Get("code").String()) != "" ||
+		strings.TrimSpace(extractUpstreamErrorCode(body)) != "" ||
+		gjson.GetBytes(body, "detail").String() == "Unauthorized" {
+		return false
+	}
+	inner, ok := strings.CutPrefix(err.Get("message").String(), "authentication failed (status=503):")
+	inner = strings.TrimSpace(inner)
+	return ok && gjson.Valid(inner) &&
+		strings.EqualFold(strings.TrimSpace(gjson.Get(inner, "error").String()), "Too many concurrent requests")
+}
+
 func isOpenAIRequestScopedCapacityShed(upstreamMsg string, upstreamBody []byte) bool {
 	return isOpenAIUpstreamCapacityShedEvent(upstreamBody) ||
 		isOpenAICapacityShedMessage(upstreamMsg) ||
@@ -387,7 +407,11 @@ func newOpenAIUpstreamFailoverError(
 	upstreamMsg string,
 	retryableOnSameAccount bool,
 ) *UpstreamFailoverError {
-	requestScopedCapacity := isOpenAIRequestScopedCapacityShed(upstreamMsg, responseBody)
+	wrappedOverload := isOpenAIWrappedOAuthOverload(statusCode, responseBody)
+	if wrappedOverload {
+		statusCode = http.StatusServiceUnavailable
+	}
+	requestScopedCapacity := wrappedOverload || isOpenAIRequestScopedCapacityShed(upstreamMsg, responseBody)
 	failoverErr := &UpstreamFailoverError{
 		StatusCode:             statusCode,
 		ResponseBody:           responseBody,
@@ -533,7 +557,8 @@ func (e *UpstreamFailoverError) IsOpenAIRequestBodyTooLarge() bool {
 // IsOpenAICapacityShed reports whether typed client fields were derived from a
 // recognized provider overload rather than supplied by an unrelated failure.
 func (e *UpstreamFailoverError) IsOpenAICapacityShed() bool {
-	return e != nil && e.RequestScopedTransient && isOpenAIRequestScopedCapacityShed("", e.ResponseBody)
+	return e != nil && e.RequestScopedTransient && (isOpenAIRequestScopedCapacityShed("", e.ResponseBody) ||
+		(e.StatusCode == http.StatusServiceUnavailable && isOpenAIWrappedOAuthOverload(http.StatusUnauthorized, e.ResponseBody)))
 }
 
 func marshalOpenAIUpstreamJSON(v any) ([]byte, error) {

@@ -33,6 +33,8 @@ const authState = vi.hoisted(() => ({ isSimpleMode: false }))
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     groups: {
+      getSmartWS: vi.fn().mockResolvedValue({ enabled: false, revision: 0 }),
+      updateSmartWS: vi.fn(),
       list: listGroups,
       duplicate: duplicateGroup,
       getModelAllowlistCandidates,

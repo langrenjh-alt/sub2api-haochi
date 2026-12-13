@@ -1190,6 +1190,23 @@ export default {
           request_error: "Request construction failed",
         },
       },
+      smartWS: {
+        "title": "Prefer SmartWS",
+        "hint": "Prefer reusable upstream WebSockets for OpenAI OAuth requests in this group. Account and global WS settings must also allow it. Account concurrency limits are unchanged.",
+        "saveHint": "Save together with Update at the bottom of this dialog. Off by default.",
+        "loading": "Loading SmartWS status…",
+        "saving": "Saving SmartWS settings…",
+        "savedEnabled": "Saved: On",
+        "savedDisabled": "Saved: Off",
+        "unsaved": "Unsaved SmartWS changes",
+        "reload": "Reload status",
+        "reloadHint": "Reloading discards unsaved SmartWS changes.",
+        "loadFailed": "Load failed; the current SmartWS state is unknown",
+        "saveFailed": "SmartWS save failed; changes are not confirmed",
+        "conflict": "Another administrator changed this setting. The latest state was loaded; review it before saving.",
+        "partialSave": "Other group settings were saved, but SmartWS was not saved. Review the SmartWS message and retry.",
+        "invalidResponse": "Invalid SmartWS response. Reload its status."
+      },
       refundConcurrency: {
         enable: 'Refund-flow concurrency coordination',
         hint: 'Fill new requests by ascending account ID, skipping accounts without shared capacity. Existing cache/session affinity keeps its original policy. Disable to restore normal scheduling.',
