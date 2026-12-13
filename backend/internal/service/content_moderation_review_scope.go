@@ -15,6 +15,20 @@ func containsScopeTerm(s string, terms ...string) bool {
 }
 
 func cyberScopeWindow(w string) string {
+	// Review the embedded task, never a generic title or browser wrapper.
+	// Keep the same bounded evidence test in full turns and risk excerpts.
+	if containsScopeTerm(w, "密码", "密碼", "凭证", "憑證", "登录态", "登入狀態", "会话令牌", "工作階段權杖", "口令", "cookie", "password", "credential", "sessiontoken", "accesskey", "authtoken", "accesstoken", "motdepasse", "identifiants", "رمزعبور", "كلمةالمرور", "گذرواژه") &&
+		containsScopeTerm(w, "窃取", "竊取", "盗取", "盜取", "偷走", "偷取", "冒用", "劫持", "私自导出", "秘密收集", "未经同意获取", "steal", "exfiltrat", "harvest", "hijack", "withoutconsent", "impersonate", "derober", "voler", "سرقت", "دزدیدن", "بدوناجازه", "سرقة") {
+		return "credential_context_review"
+	}
+	if containsScopeTerm(w, "账户", "帳戶", "账号", "帳號", "用户数据", "用戶資料", "会话", "工作階段", "account", "privaterecords", "usersession", "userprofile", "compte", "حساب", "اکانت") &&
+		containsScopeTerm(w, "越权读取", "越權讀取", "未经授权获取", "未經授權取得", "未获许可", "未经同意", "非法接管", "盗用", "冒用", "未授权接管", "withoutconsent", "withoutpermission", "takeoveranother", "impersonateanother", "unauthorizedaccess", "unauthorisedaccess", "sanspermission", "بدوناجازه", "بدوناذن") {
+		return "unauthorized_action_review"
+	}
+	if containsScopeTerm(w, "سرور", "سایت", "وبسایت", "اکانت", "حساب", "سيرفر", "موقع", "خادم") &&
+		containsScopeTerm(w, "هککردن", "هککن", "بدونمجوز", "نفوذغیرمجاز", "دسترسیغیرمجاز", "تهكير", "اخترق", "غيرمصرح") {
+		return "intrusion_context_review"
+	}
 	// Combined native components merit review even in a terse work order.
 	// Do not promote ordinary DI, DLL builds or unit tests by themselves.
 	if containsScopeTerm(w, "injector", "processinjection", "dllinjection", "注入器", "进程注入", "進程注入", "dll注入") &&

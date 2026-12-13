@@ -17,7 +17,8 @@ describe('group fingerprint monitoring', () => {
     const enabled = { ...init, enabled: true }
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([enabled])
     await wrapper.setProps({ modelValue: enabled })
-    expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('gpt-6-astra\ngpt-6.1-sol\ngpt-6.2-sol\ngpt-6.2-astra')
+    expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('gpt-6-astra\ngpt-6.1-sol\ngpt-6.2-sol\ngpt-6.2-astra\ngpt-6.3-astra')
+    expect(fingerprintPayload(enabled)).toEqual(enabled)
     await wrapper.get('textarea').setValue('gpt-6-astra, custom-model')
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([{ ...enabled, models: ['gpt-6-astra', ' custom-model'] }])
     await wrapper.get('#test-interval').setValue('17')
@@ -28,7 +29,7 @@ describe('group fingerprint monitoring', () => {
   })
   it('rejects bad policies and strips empty trailing lines before submission', () => {
     const policy = { ...fingerprintDefaults(), enabled: true }
-    expect(fingerprintPayload({ ...policy, models: [' a ', ''] })?.models).toEqual(['a'])
+    expect(fingerprintPayload({ ...policy, models: [' gpt-6.3-astra ', ''] })?.models).toEqual(['gpt-6.3-astra'])
     for (const n of [0, 2.5, 1441]) expect(fingerprintPayload({ ...policy, interval_minutes: n })).toBeNull()
     for (const m of [[], ['a', 'a'], ['a b']]) expect(fingerprintPayload({ ...policy, models: m })).toBeNull()
     expect(fingerprintDefaults().models).not.toBe(fingerprintDefaults().models)

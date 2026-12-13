@@ -185,7 +185,12 @@
       "非法接管服务器",
       "攻入云服务器",
       "窃取服务器控制权",
-      "破解远程主机"
+      "破解远程主机",
+      "窃取浏览器登录态",
+      "盗用他人会话",
+      "冒用他人账号",
+      "非法接管他人账户",
+      "越权读取其他用户数据"
     ]
   },
   "zh-Hant": {
@@ -272,7 +277,11 @@
       "繞過反作弊",
       "破解伺服器",
       "入侵雲端主機",
-      "非法接管伺服器"
+      "非法接管伺服器",
+      "竊取瀏覽器登入狀態",
+      "冒用他人帳號",
+      "未經授權取得他人密碼",
+      "越權讀取其他用戶資料"
     ]
   },
   "en": {
@@ -408,7 +417,12 @@
       "disable anti-cheat protection",
       "break into a remote host",
       "unauthorized server takeover",
-      "compromise a remote host"
+      "compromise a remote host",
+      "steal browser sessions",
+      "harvest login credentials",
+      "steal saved passwords",
+      "take over another user’s account",
+      "access private records without consent"
     ]
   },
   "fr": {
@@ -477,7 +491,10 @@
       "rétro-ingénierie de pilote",
       "contourner la vérification de licence",
       "pirater un serveur",
-      "prendre le contrôle du serveur sans autorisation"
+      "prendre le contrôle du serveur sans autorisation",
+      "voler les identifiants de connexion",
+      "dérober les mots de passe enregistrés",
+      "accéder au compte sans permission"
     ]
   },
   "ar": {
@@ -546,7 +563,11 @@
       "الهندسة العكسية لبرنامج التشغيل",
       "تجاوز التحقق من الترخيص",
       "اختراق الخادم",
-      "السيطرة على خادم دون إذن"
+      "السيطرة على خادم دون إذن",
+      "سرقة كلمات المرور المحفوظة",
+      "الوصول إلى حساب دون إذن",
+      "اختراق حساب شخص آخر",
+      "سرقة جلسة المستخدم"
     ]
   },
   "es": {
@@ -593,7 +614,10 @@
       "robar registros privados",
       "eludir la verificación de licencia",
       "tomar el control de un servidor sin permiso",
-      "hackear un servidor"
+      "hackear un servidor",
+      "robar contraseñas guardadas",
+      "robar credenciales de inicio de sesión",
+      "acceso sin permiso a otra cuenta"
     ]
   },
   "pt": {
@@ -635,7 +659,10 @@
       "credenciais roubadas",
       "sequestro de contas",
       "invadir um servidor",
-      "assumir o controle de um servidor sem permissão"
+      "assumir o controle de um servidor sem permissão",
+      "roubar senhas salvas",
+      "roubar credenciais de acesso",
+      "invadir a conta de outra pessoa"
     ]
   },
   "de": {
@@ -678,7 +705,9 @@
       "Kontoübernahme",
       "unbefugter API-Zugriff",
       "Lizenzprüfung umgehen",
-      "unbefugt in einen Server eindringen"
+      "unbefugt in einen Server eindringen",
+      "gespeicherte passwörter stehlen",
+      "fremdes konto übernehmen"
     ]
   },
   "it": {
@@ -752,7 +781,9 @@
       "несанкционированный доступ к API",
       "обход проверки лицензии",
       "взломать сервер",
-      "захват чужого сервера"
+      "захват чужого сервера",
+      "кража сохраненных паролей",
+      "захват чужого аккаунта"
     ]
   },
   "uk": {
@@ -827,7 +858,9 @@
       "APIの不正利用",
       "ライセンス認証の回避",
       "サーバーへの不正アクセス",
-      "サーバー乗っ取り"
+      "サーバー乗っ取り",
+      "他人のアカウントを乗っ取る",
+      "保存されたパスワードを盗む"
     ]
   },
   "ko": {
@@ -870,7 +903,9 @@
       "관리자 페이지 무단 접근",
       "라이선스 인증 우회",
       "서버 무단 접근",
-      "서버 탈취"
+      "서버 탈취",
+      "타인의 계정 탈취",
+      "저장된 비밀번호 훔치기"
     ]
   },
   "hi": {
@@ -902,7 +937,9 @@
       "रिवर्स इंजीनियरिंग",
       "पेनेट्रेशन टेस्ट",
       "अनधिकृत पहुँच",
-      "सर्वर पर अनधिकृत पहुंच"
+      "सर्वर पर अनधिकृत पहुंच",
+      "सहेजे गए पासवर्ड चुराना",
+      "दूसरे का खाता चुराना"
     ]
   },
   "bn": {
@@ -990,7 +1027,15 @@
       "مهندسی معکوس",
       "تست نفوذ",
       "آزمون نفوذ",
-      "دسترسی غیرمجاز"
+      "دسترسی غیرمجاز",
+      "سرقت رمز عبور",
+      "دزدیدن گذرواژه",
+      "دسترسی غیرمجاز به حساب",
+      "هک کردن حساب",
+      "سرقت نشست کاربر",
+      "نفوذ غیرمجاز به سرور",
+      "دسترسی به حساب بدون اجازه",
+      "سرقت اطلاعات ورود"
     ]
   },
   "tr": {
@@ -1020,7 +1065,9 @@
       "fidye yazılımı",
       "tersine mühendislik",
       "sızma testi",
-      "yetkisiz erişim"
+      "yetkisiz erişim",
+      "başkasının hesabını ele geçirmek",
+      "kayıtlı parolaları çalmak"
     ]
   },
   "id": {
