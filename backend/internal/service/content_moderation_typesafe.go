@@ -107,6 +107,10 @@ func (s *ContentModerationService) callTypeSafeModeration(ctx context.Context, c
 
 func moderationAttemptMeta(cfg *ContentModerationConfig, input ContentModerationInput) *ContentModerationEngineMeta {
 	meta := &ContentModerationEngineMeta{Engine: moderationEngine(cfg.Engine)}
+	if cfg.Engine == ContentModerationEngineOpenCodeGo {
+		meta.RulesVersion = openCodeReviewVersion
+		meta.Model = openCodeReviewModel
+	}
 	if cfg.Engine == ContentModerationEngineTypeSafe {
 		meta.RulesVersion = TypeSafeModerationRulesVersion
 		meta.SkippedImages = len(limitContentModerationImages(input.Images))

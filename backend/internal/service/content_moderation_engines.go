@@ -8,8 +8,9 @@ import (
 )
 
 const (
-	ContentModerationEngineOpenAI   = "openai"
-	ContentModerationEngineTypeSafe = "typesafe"
+	ContentModerationEngineOpenAI     = "openai"
+	ContentModerationEngineTypeSafe   = "typesafe"
+	ContentModerationEngineOpenCodeGo = "opencode_go"
 )
 
 type ContentModerationEngineConfig struct {
@@ -51,13 +52,17 @@ func moderationEngine(engine string) string {
 }
 
 func validModerationEngine(engine string) bool {
-	return engine == ContentModerationEngineOpenAI || engine == ContentModerationEngineTypeSafe
+	return engine == ContentModerationEngineOpenAI || engine == ContentModerationEngineTypeSafe || engine == ContentModerationEngineOpenCodeGo
 }
 
 func moderationEngineDefaults(engine string) *ContentModerationEngineConfig {
 	p := &ContentModerationEngineConfig{BaseURL: defaultContentModerationBaseURL, Model: defaultContentModerationModel, TimeoutMS: 3000, RetryCount: 2, Thresholds: ContentModerationDefaultThresholds()}
 	if engine == ContentModerationEngineTypeSafe {
 		p.BaseURL, p.Model = "https://api.typesafe.ai", "jev-latest"
+	}
+	if engine == ContentModerationEngineOpenCodeGo {
+		p.BaseURL, p.Model, p.TimeoutMS, p.RetryCount = openCodeReviewBase, openCodeReviewModel, 12000, 0
+		p.Thresholds["prompt_injection"] = openCodeInjectionThreshold
 	}
 	return p
 }
@@ -69,6 +74,17 @@ func (cfg *ContentModerationConfig) engineProfile(engine string) *ContentModerat
 			return moderationEngineDefaults(engine)
 		}
 		p = *cfg.TypeSafe
+	} else if engine == ContentModerationEngineOpenCodeGo {
+		if cfg.OpenCodeGo == nil {
+			return moderationEngineDefaults(engine)
+		}
+		p = *cfg.OpenCodeGo
+		p.BaseURL, p.Model, p.RetryCount = openCodeReviewBase, openCodeReviewModel, 0
+		if p.TimeoutMS <= 0 {
+			p.TimeoutMS = 12000
+		}
+		p.Thresholds = mergeContentModerationThresholds(ContentModerationDefaultThresholds(), p.Thresholds)
+		p.Thresholds["prompt_injection"] = openCodeInjectionThreshold
 	} else {
 		p = ContentModerationEngineConfig{BaseURL: cfg.BaseURL, Model: cfg.Model, ProxyID: cfg.ProxyID, APIKeys: cfg.apiKeys(), TimeoutMS: cfg.TimeoutMS, RetryCount: cfg.RetryCount, Thresholds: cfg.Thresholds}
 	}
@@ -143,6 +159,9 @@ func (s *ContentModerationService) updateEngineProfile(ctx context.Context, cfg 
 			p.APIKeys = normalizeModerationAPIKeys(append(p.APIKeys, *input.APIKey))
 		}
 	}
+	if engine == ContentModerationEngineOpenCodeGo {
+		p.BaseURL, p.Model, p.RetryCount = openCodeReviewBase, openCodeReviewModel, 0
+	}
 	check := cloneContentModerationConfig(cfg)
 	check.Engine = engine
 	check.applyEngineProfile(p)
@@ -152,6 +171,8 @@ func (s *ContentModerationService) updateEngineProfile(ctx context.Context, cfg 
 	p = &ContentModerationEngineConfig{BaseURL: check.BaseURL, Model: check.Model, ProxyID: check.ProxyID, APIKeys: check.APIKeys, TimeoutMS: check.TimeoutMS, RetryCount: check.RetryCount, Thresholds: check.Thresholds}
 	if engine == ContentModerationEngineTypeSafe {
 		cfg.TypeSafe = p
+	} else if engine == ContentModerationEngineOpenCodeGo {
+		cfg.OpenCodeGo = p
 	} else {
 		cfg.applyEngineProfile(p)
 	}
@@ -166,7 +187,7 @@ func (s *ContentModerationService) engineConfigViewWithContext(ctx context.Conte
 	view := s.configView(cfg.effectiveEngine(cfg.Engine))
 	view.ExcludedAccounts = excludedAccounts
 	view.EngineConfigs = map[string]*ContentModerationConfigView{}
-	for _, engine := range []string{ContentModerationEngineOpenAI, ContentModerationEngineTypeSafe} {
+	for _, engine := range []string{ContentModerationEngineOpenAI, ContentModerationEngineTypeSafe, ContentModerationEngineOpenCodeGo} {
 		subView := s.configView(cfg.effectiveEngine(engine))
 		subView.ExcludedAccounts = excludedAccounts
 		view.EngineConfigs[engine] = subView
@@ -177,6 +198,9 @@ func (s *ContentModerationService) engineConfigViewWithContext(ctx context.Conte
 func scopedModerationKeyHash(key string, engine ...string) string {
 	if len(engine) > 0 && engine[0] == ContentModerationEngineTypeSafe {
 		return moderationAPIKeyHash("typesafe\x00" + key)
+	}
+	if len(engine) > 0 && engine[0] == ContentModerationEngineOpenCodeGo {
+		return moderationAPIKeyHash("opencode_go\x00" + key)
 	}
 	return moderationAPIKeyHash(key)
 }

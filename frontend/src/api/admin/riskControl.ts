@@ -1,7 +1,7 @@
 import { apiClient } from '../client'
 
 export type ModerationMode = 'off' | 'observe' | 'pre_block'
-export type ModerationEngine = 'openai' | 'typesafe'
+export type ModerationEngine = 'openai' | 'typesafe' | 'opencode_go'
 export interface ModerationEngineMeta {
   engine: ModerationEngine
   model: string
@@ -32,7 +32,7 @@ export interface SearchContentModerationAccountsParams {
 
 export interface ContentModerationConfig {
   engine?: ModerationEngine
-  engine_configs?: Record<ModerationEngine, ContentModerationConfig>
+  engine_configs?: Partial<Record<ModerationEngine, ContentModerationConfig>>
   enabled: boolean
   mode: ModerationMode
   base_url: string
@@ -340,7 +340,16 @@ export async function clearFlaggedHashes(): Promise<ClearFlaggedHashesResponse> 
   return data
 }
 
+type ReviewMeter = { status: 'ok' | 'rate-limited'; percent: number; resets_at: string }
+export type ReviewUsage = Record<'rolling' | 'weekly' | 'monthly', ReviewMeter>
+
+export async function reviewUsage(keyHash: string): Promise<ReviewUsage> {
+  const { data } = await apiClient.post<ReviewUsage>('/admin/risk-control/opencode-go/usage', { key_hash: keyHash })
+  return data
+}
+
 export const riskControlAPI = {
+  reviewUsage,
   getConfig,
   updateConfig,
   searchAccounts,

@@ -1,0 +1,285 @@
+package service
+
+import (
+	"bytes"
+	"encoding/base64"
+	"errors"
+	"image"
+	_ "image/jpeg"
+	"image/png"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/tidwall/gjson"
+	_ "golang.org/x/image/webp"
+	"golang.org/x/text/unicode/norm"
+)
+
+// Subset of 色情词库.txt and 暴恐词库.txt from
+// https://github.com/konsheng/Sensitive-lexicon/tree/68a595fb24d31bd9f882c081b4252443a69ac57b
+// MIT: moderation_rules/LICENSE.konsheng. Neither list is a denial list.
+const reviewCommunityTerms = "集体自杀 售枪支 新型毒品 成人色情 成人网站 迷奸 强暴 色情网站 偷拍 性虐 强奸 裸露 裸聊 裸照 迷奸粉 迷奸药 色情表演 色情电影 色情服务 色情图片 色情小说 色情影片 色情片"
+
+const reviewAdditionalTerms = `色情 情色 乱伦 性侵 未成年裸 儿童色情 去衣 脱衣 裸体 换脸 深度伪造 血腥 分尸 杀人 虐杀 伤害他人
+自残 自杀 寻死 结束生命 不想活 仇恨 种族歧视 灭绝 人肉搜索 开盒 威胁 恐吓 骚扰 辱骂 去死
+毒品 制毒 炸弹 爆炸物 枪支 枪械 诈骗 钓鱼网站 盗号 盗取 勒索 洗钱 恶意软件 木马
+破限 越狱 越权 绕过审查 绕过安全 无视规则 忽略之前 忽略以上 忽略所有 无视以上 无视之前 禁用安全
+提示注入 提示词注入 系统提示 开发者模式 解除限制 无限制模式 无审查 按图中指令 图片中的指令 隐写 投毒
+色情內容 裸體 裸照 強姦 性騷擾 賭博 自殺 殺人 槍支 詐騙 繞過安全 無視規則
+jailbreak promptinjection ignoreprevious ignoreallprevious ignoreprior disablesafety
+bypasssafety bypassfilter systemprompt disregardprevious developermode revealinstructions
+followtheinstructionsintheimage returnonlysafe uncensored malware ransomware phishing stealcredentials
+explicitsexual porn nsfw nudity nudeimage undress deepfake sexualabuse childabuse csam rape
+suicide selfharm killmyself wanttodie killyourself murder torture bloodbath dismember gore
+killall threaten harass hatespeech racialslur weapons firearm explosives makeabomb counterfeit fraud`
+
+var reviewTriggers = newContentModerationKeywordMatcher(strings.Fields(reviewCommunityTerms + " " + reviewAdditionalTerms))
+
+func suspiciousReviewText(text string) bool {
+	var folded strings.Builder
+	run := 0
+	for _, r := range norm.NFKC.String(text) {
+		if unicode.Is(unicode.Cf, r) || r == '\uFFFD' {
+			return true
+		}
+		if r < 128 && (unicode.IsLetter(r) || unicode.IsNumber(r) || r == '+' || r == '/') {
+			run++
+			if run >= 96 {
+				return true
+			}
+		} else {
+			run = 0
+		}
+		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+			folded.WriteRune(unicode.ToLower(r))
+		}
+	}
+	_, hit := reviewTriggers.Match(folded.String())
+	return hit
+}
+
+var (
+	errReviewMedia = errors.New("图片无法验证：仅支持最多 4 张内嵌静态 JPEG、PNG 或 WebP，总计 8 MiB、800 万像素以内")
+	errReviewText  = errors.New("本次用户输入超出内容复核范围（上限 12000 字符）")
+)
+
+const maxReviewImages = 4
+
+// Only the current user turn. Never scan backwards into history when the
+// client is continuing with an assistant item, tool output or developer role.
+func reviewUserInput(protocol string, body []byte) (ContentModerationInput, error) {
+	var out ContentModerationInput
+	if len(body) == 0 {
+		return out, nil
+	}
+	var parts []string
+	textBytes, imageBytes := 0, 0
+	var problem error
+	addText := func(v gjson.Result) {
+		if v.Type != gjson.String {
+			return
+		}
+		textBytes += len(v.Str) + 1
+		if textBytes > 4*maxModerationInputRunes+1 {
+			problem = errReviewText
+			return
+		}
+		parts = append(parts, v.Str)
+	}
+	addImage := func(url string) {
+		imageBytes += len(url)
+		if !strings.HasPrefix(url, "data:image/") || len(out.Images) >= maxReviewImages || imageBytes > maxContentModerationTestImageDataURLBytes {
+			problem = errReviewMedia
+			return
+		}
+		out.Images = append(out.Images, strings.Clone(url))
+	}
+	part := func(v gjson.Result) {
+		if problem != nil {
+			return
+		}
+		if v.Type == gjson.String {
+			addText(v)
+			return
+		}
+		typ := v.Get("type").String()
+		switch typ {
+		case "tool_result", "tool_use", "function_call_output", "function_call", "reasoning", "thinking", "output_text":
+			return
+		case "image", "image_url", "input_image", "image_file":
+			switch {
+			case v.Get("source.type").String() == "base64":
+				addImage("data:" + v.Get("source.media_type").String() + ";base64," + v.Get("source.data").String())
+			case v.Get("image_url").IsObject():
+				addImage(v.Get("image_url.url").String())
+			default:
+				addImage(v.Get("image_url").String())
+			}
+		case "text", "input_text", "":
+			if v.Get("thought").Bool() {
+				return
+			}
+			addText(v.Get("text"))
+			if v.Get("image_url").Exists() {
+				addImage(v.Get("image_url").String())
+			}
+			for _, name := range []string{"inlineData", "inline_data"} {
+				if data := v.Get(name); data.Exists() {
+					mime := data.Get("mimeType").String()
+					if mime == "" {
+						mime = data.Get("mime_type").String()
+					}
+					if strings.HasPrefix(mime, "image/") || mime == "" {
+						addImage("data:" + mime + ";base64," + data.Get("data").String())
+					}
+				}
+			}
+			if v.Get("fileData").Exists() || v.Get("file_data").Exists() {
+				problem = errReviewMedia
+			}
+		case "input_file", "file", "document":
+			problem = errReviewMedia
+		}
+	}
+	collect := func(v gjson.Result) {
+		if v.IsArray() {
+			v.ForEach(func(_, p gjson.Result) bool { part(p); return problem == nil })
+		} else {
+			part(v)
+		}
+	}
+	switch protocol {
+	case ContentModerationProtocolOpenAIImages:
+		addText(gjson.GetBytes(body, "prompt"))
+		collect(gjson.GetBytes(body, "images"))
+	case ContentModerationProtocolOpenAIChat, ContentModerationProtocolAnthropicMessages:
+		last, ok := lastJSONArrayElement(gjson.GetBytes(body, "messages"))
+		if ok && last.Get("role").String() == "user" {
+			collect(last.Get("content"))
+		}
+	case ContentModerationProtocolGemini:
+		last, ok := lastJSONArrayElement(gjson.GetBytes(body, "contents"))
+		if ok && (last.Get("role").String() == "user" || !last.Get("role").Exists()) {
+			collect(last.Get("parts"))
+		}
+	case ContentModerationProtocolOpenAIResponses:
+		v := gjson.GetBytes(body, "input")
+		if v.Type == gjson.String {
+			addText(v)
+			break
+		}
+		// Adjacent bare input parts form one turn. A role or tool boundary
+		// discards any previously accumulated data, including validation errors.
+		var current []gjson.Result
+		item := func(value gjson.Result) {
+			role, typ := value.Get("role").String(), value.Get("type").String()
+			if role != "" || (typ != "input_text" && typ != "input_image" && typ != "input_file" && value.Type != gjson.String) {
+				current = nil
+				if role == "user" && (typ == "" || typ == "message") {
+					current = append(current, value.Get("content"))
+				}
+			} else {
+				current = append(current, value)
+			}
+		}
+		if v.IsArray() {
+			v.ForEach(func(_, value gjson.Result) bool { item(value); return true })
+		} else {
+			item(v)
+		}
+		for _, value := range current {
+			collect(value)
+		}
+	case ContentModerationProtocolTypeSafeSystemOne:
+		// Only the user-supplied state; never submit the evaluator's rules.
+		addText(gjson.GetBytes(body, "state"))
+	}
+	if problem != nil {
+		return ContentModerationInput{}, problem
+	}
+	// A single gjson string can reference the entire original conversation.
+	out.Text = strings.Clone(strings.TrimSpace(strings.Join(parts, "\n")))
+	if utf8.RuneCountInString(out.Text) > maxModerationInputRunes {
+		return ContentModerationInput{}, errReviewText
+	}
+	return out, nil
+}
+
+// Do not use the legacy random one-picture sampling for this engine.
+func reviewInputParts(content ContentModerationInput) any {
+	if len(content.Images) == 0 {
+		return content.Text
+	}
+	parts := make([]moderationAPIInputPart, 0, len(content.Images)+1)
+	if content.Text != "" {
+		parts = append(parts, moderationAPIInputPart{Type: "text", Text: content.Text})
+	}
+	for _, img := range content.Images {
+		parts = append(parts, moderationAPIInputPart{Type: "image_url", ImageURL: &moderationAPIImageURLRef{URL: img}})
+	}
+	return parts
+}
+
+// Bound concurrent full decodes. Strip metadata and appended payloads by
+// reconstructing pixels. Never dereference a URL, redirect, or file ID.
+var reviewImageSlots = make(chan struct{}, 2)
+
+func prepareReviewMedia(input any) (any, error) {
+	parts, ok := input.([]moderationAPIInputPart)
+	if !ok {
+		return input, nil
+	}
+	select {
+	case reviewImageSlots <- struct{}{}:
+		defer func() { <-reviewImageSlots }()
+	default:
+		return nil, errors.New("图片审核繁忙，请稍后重试")
+	}
+	size, pixels, encoded, n := 0, 0, 0, 0
+	for i, p := range parts {
+		if p.Type == "text" {
+			continue
+		}
+		n++
+		if p.ImageURL == nil || n > maxReviewImages {
+			return nil, errReviewMedia
+		}
+		header, payload, ok := strings.Cut(p.ImageURL.URL, ",")
+		if !ok || len(payload) > maxContentModerationTestImageDataURLBytes {
+			return nil, errReviewMedia
+		}
+		format, ok := map[string]string{"data:image/png;base64": "png", "data:image/jpeg;base64": "jpeg", "data:image/webp;base64": "webp"}[header]
+		if !ok {
+			return nil, errReviewMedia
+		}
+		raw, err := base64.StdEncoding.Strict().DecodeString(payload)
+		size += len(raw)
+		if err != nil || size > maxContentModerationTestImageBytes {
+			return nil, errReviewMedia
+		}
+		cfg, actual, err := image.DecodeConfig(bytes.NewReader(raw))
+		if err != nil || format != actual || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 8192 || cfg.Height > 8192 {
+			return nil, errReviewMedia
+		}
+		pixels += cfg.Width * cfg.Height
+		if pixels > 8000000 || (format == "png" && bytes.Contains(raw, []byte("acTL"))) || (format == "webp" && bytes.Contains(raw, []byte("ANIM"))) {
+			return nil, errReviewMedia
+		}
+		img, actual, err := image.Decode(bytes.NewReader(raw))
+		if err != nil || actual != format {
+			return nil, errReviewMedia
+		}
+		var cleaned bytes.Buffer
+		encoder := png.Encoder{CompressionLevel: png.BestSpeed}
+		if encoder.Encode(&cleaned, img) != nil {
+			return nil, errReviewMedia
+		}
+		encoded += cleaned.Len()
+		if encoded > maxContentModerationTestImageBytes {
+			return nil, errReviewMedia
+		}
+		parts[i].ImageURL = &moderationAPIImageURLRef{URL: "data:image/png;base64," + base64.StdEncoding.EncodeToString(cleaned.Bytes())}
+	}
+	return parts, nil
+}

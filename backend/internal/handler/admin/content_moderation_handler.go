@@ -300,3 +300,21 @@ func parseContentModerationDate(raw string) (time.Time, bool, error) {
 	t, err := time.Parse("2006-01-02", raw)
 	return t, err == nil, err
 }
+
+// OpenCodeGoUsage accepts a masked-list identifier, never a URL or a raw key.
+func (h *ContentModerationHandler) OpenCodeGoUsage(c *gin.Context) {
+	var req struct {
+		Hash string `json:"key_hash" binding:"required"`
+	}
+	if c.ShouldBindJSON(&req) != nil {
+		response.BadRequest(c, "key_hash required")
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	usage, err := h.service.ReviewUsage(c.Request.Context(), req.Hash)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, usage)
+}

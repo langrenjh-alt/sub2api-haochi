@@ -8,6 +8,7 @@ import type { ContentModerationAPIKeyStatus, ContentModerationConfig, ContentMod
 
 const {
   getConfig,
+  reviewUsage,
   updateConfig,
   searchAccounts,
   getStatus,
@@ -19,6 +20,7 @@ const {
   showSuccess,
 } = vi.hoisted(() => ({
   getConfig: vi.fn(),
+  reviewUsage: vi.fn(),
   updateConfig: vi.fn(),
   searchAccounts: vi.fn(),
   getStatus: vi.fn(),
@@ -34,6 +36,7 @@ vi.mock('@/api/admin', () => ({
   adminAPI: {
     riskControl: {
       getConfig,
+      reviewUsage,
       updateConfig,
       searchAccounts,
       getStatus,
@@ -284,6 +287,38 @@ describe('admin RiskControlView', () => {
     expect(badge!.classes()).not.toContain('bg-amber-100')
   })
 
+  it('queries all three Go limits only by the selected stored hash', async () => {
+    const keys = ['first', 'second'].map((key_hash, index) => ({
+      index, key_hash, configured: true, masked: '****' + index, status: 'ok',
+    }))
+    const go = { ...baseConfig(), engine: 'opencode_go', api_key_count: 2, api_key_configured: true, api_key_statuses: keys }
+    getConfig.mockResolvedValue({ ...baseConfig(), engine_configs: { opencode_go: go } })
+    const meter = { status: 'ok', percent: 20, resets_at: '2026-12-14T01:00:00Z' }
+    reviewUsage.mockResolvedValueOnce({ rolling: meter, weekly: { ...meter, percent: 44 }, monthly: { ...meter, percent: 100, status: 'rate-limited' } })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
+    wrapper.findComponent('[data-test="audit-engine-select"]').vm.$emit('update:modelValue', 'opencode_go')
+    await flushPromises()
+    const model = wrapper.get('[data-test="audit-model"]').element as HTMLInputElement
+    expect(model.value).toBe('deepseek-v4.1-flash')
+    expect(model.readOnly).toBe(true)
+    expect(reviewUsage).not.toHaveBeenCalled()
+    const buttons = wrapper.findAll('[data-test="go-usage"]')
+    expect(buttons).toHaveLength(2)
+    await buttons[1].trigger('click')
+    await flushPromises()
+    expect(reviewUsage).toHaveBeenCalledWith('second')
+    expect(wrapper.findAll('progress').map(el => el.attributes('value'))).toEqual(['80', '56', '0'])
+    reviewUsage.mockRejectedValueOnce(new Error('invalid'))
+    await buttons[1].trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('admin.riskControl.goFailure')
+    expect(wrapper.findAll('progress')).toHaveLength(0)
+    expect(updateConfig).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('shows an empty key panel for an unconfigured draft engine', async () => {
     getStatus.mockResolvedValue({ ...runtimeStatus(), api_key_statuses: [{ masked: '********oa01', configured: true, status: 'ok' }] })
     const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
@@ -321,6 +356,7 @@ describe('admin RiskControlView', () => {
     await flushPromises()
     expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({ engine: 'openai', engine_configs: {
       openai: expect.objectContaining({ base_url: 'https://openai-edited.example', thresholds: expect.objectContaining({ sexual: 0.73 }) }),
+      opencode_go: expect.objectContaining({ model: 'deepseek-v4.1-flash', retry_count: 0 }),
       typesafe: expect.objectContaining({ base_url: 'https://typesafe-edited.example', thresholds: expect.objectContaining({ sexual: 0.91 }) }),
     } }))
     expect(showError).not.toHaveBeenCalled()

@@ -139,12 +139,13 @@ func ContentModerationCategories() []string {
 }
 
 type ContentModerationConfig struct {
-	Engine   string                         `json:"engine,omitempty"`
-	TypeSafe *ContentModerationEngineConfig `json:"typesafe,omitempty"`
-	Enabled  bool                           `json:"enabled"`
-	Mode     string                         `json:"mode"`
-	BaseURL  string                         `json:"base_url"`
-	Model    string                         `json:"model"`
+	Engine     string                         `json:"engine,omitempty"`
+	TypeSafe   *ContentModerationEngineConfig `json:"typesafe,omitempty"`
+	OpenCodeGo *ContentModerationEngineConfig `json:"opencode_go,omitempty"`
+	Enabled    bool                           `json:"enabled"`
+	Mode       string                         `json:"mode"`
+	BaseURL    string                         `json:"base_url"`
+	Model      string                         `json:"model"`
 	// ProxyID 指定审计请求使用的代理服务器（IP管理-代理服务器），nil 表示直连。
 	ProxyID              *int64                       `json:"proxy_id,omitempty"`
 	APIKey               string                       `json:"api_key,omitempty"`
@@ -550,6 +551,8 @@ type ContentModerationService struct {
 	cleanCache               atomic.Pointer[moderationCleanCache]
 	cleanCacheTTL            time.Duration
 	inflightSync             singleflight.Group
+	reviewCache              openCodeReviewCache
+	reviewQueuedBytes        atomic.Int64
 	// stopCh is closed by Stop; workers tracks the goroutines started by
 	// NewContentModerationService so Stop can wait for them to exit.
 	stopCh   chan struct{}
@@ -569,6 +572,7 @@ type contentModerationRuntimeSnapshot struct {
 }
 
 type contentModerationTask struct {
+	reviewBytes      int64
 	input            ContentModerationCheckInput
 	content          ContentModerationInput
 	inputHash        string
@@ -853,6 +857,12 @@ func (s *ContentModerationService) TestAPIKeys(ctx context.Context, input TestCo
 	if err != nil {
 		return nil, err
 	}
+	if engine == ContentModerationEngineOpenCodeGo {
+		testInput, err = prepareReviewMedia(testInput)
+		if err != nil {
+			return nil, infraerrors.BadRequest("INVALID_REVIEW_IMAGE", err.Error())
+		}
+	}
 	auditOnly := contentModerationTestHasAuditInput(input.Prompt, input.Images)
 	if configured && auditOnly {
 		key, ok := s.nextUsableAPIKey(cfg)
@@ -988,12 +998,22 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 	needImages := cfg.Mode != ContentModerationModePreBlock ||
 		cfg.KeywordBlockingMode != ContentModerationKeywordModeKeywordOnly ||
 		cfg.PreHashCheckEnabled
-	content, keywordText := extractContentModerationInputFast(
-		input.Protocol,
-		input.Body,
-		keywordEnabled,
-		needImages,
-	)
+	review := cfg.Engine == ContentModerationEngineOpenCodeGo
+	var content ContentModerationInput
+	var keywordText string
+	if review {
+		content, err = reviewUserInput(input.Protocol, input.Body)
+		input.Body = nil
+		if err != nil {
+			if cfg.Mode == ContentModerationModePreBlock {
+				s.recordPreBlockSyncMetric(0, ContentModerationActionError)
+			}
+			return s.reviewUnavailable(input, cfg, err), nil
+		}
+		keywordText = normalizeContentModerationText(content.Text)
+	} else {
+		content, keywordText = extractContentModerationInputFast(input.Protocol, input.Body, keywordEnabled, needImages)
+	}
 
 	if cfg.Mode == ContentModerationModePreBlock {
 		if keywordEnabled && keywordText != "" {
@@ -1050,9 +1070,14 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 			"body_bytes", len(input.Body))
 		return allow, nil
 	}
-	content.Normalize()
-	hashText := content.Hash()
-	if cfg.PreHashCheckEnabled && s.hashCache != nil {
+	var hashText string
+	if review {
+		hashText = reviewHash(content, input.Protocol)
+	} else {
+		content.Normalize()
+		hashText = content.Hash()
+	}
+	if cfg.PreHashCheckEnabled && s.hashCache != nil && (!review || cfg.Mode == ContentModerationModePreBlock) {
 		matched, err := s.hashCache.HasFlaggedInputHash(ctx, hashText)
 		if err != nil {
 			slog.Warn("content_moderation.hash_check_failed", "user_id", input.UserID, "endpoint", input.Endpoint, "error", err)
@@ -1103,6 +1128,19 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 			"sample_rate", cfg.SampleRate)
 		return allow, nil
 	}
+	if review && len(content.Images) == 0 && input.Protocol != ContentModerationProtocolOpenAIImages {
+		digest := runtimeSnapshot.evalDigest
+		cached := s.lookupCleanInputCache(hashText, digest)
+		if cached || !suspiciousReviewText(content.Text) {
+			if !cached {
+				s.storeCleanInputCache(hashText, digest)
+			}
+			if cfg.Mode == ContentModerationModePreBlock {
+				s.recordPreBlockSyncMetric(0, ContentModerationActionAllow)
+			}
+			return allow, nil
+		}
+	}
 	hasAPIKeys := false
 	if runtimeSnapshot.compiled != nil {
 		hasAPIKeys = len(runtimeSnapshot.compiled.apiKeys) > 0
@@ -1112,6 +1150,9 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 	if !hasAPIKeys {
 		if cfg.Mode == ContentModerationModePreBlock {
 			s.recordPreBlockSyncMetric(0, ContentModerationActionError)
+		}
+		if review {
+			return s.reviewUnavailable(input, cfg, errors.New("no OpenCode Go key configured")), nil
 		}
 		slog.Warn("content_moderation.skip_no_audit_api_keys",
 			"user_id", input.UserID,
@@ -1154,8 +1195,9 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 	}
 	// 外链图片内容可变；超过上限的多图每次只随机抽检一张，同一 hash 的放行结论不代表全部图片。
 	// 两种情况都不得复用放行缓存或合并在途请求。
-	nonReusable := hasMutableExternalModerationImage(content.Images) ||
-		len(content.Images) > maxContentModerationInputImages
+	review := cfg.Engine == ContentModerationEngineOpenCodeGo
+	nonReusable := !review && (hasMutableExternalModerationImage(content.Images) ||
+		len(content.Images) > maxContentModerationInputImages)
 	useCleanFastPath := s != nil && allowBlock && queueDelay == nil && cfg != nil && !cfg.RecordNonHits && hashText != "" && !nonReusable
 	if useCleanFastPath && s.lookupCleanInputCache(hashText, evalDigest) {
 		if trackPreBlock {
@@ -1169,11 +1211,31 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 		result *moderationAPIResult
 		err    error
 	)
-	moderationInput := content.ModerationInput()
-	if s != nil && queueDelay == nil && hashText != "" && !nonReusable {
+	var moderationInput any
+	if review {
+		moderationInput = reviewInputParts(content)
+	} else {
+		moderationInput = content.ModerationInput()
+	}
+	if s != nil && (queueDelay == nil || review) && hashText != "" && !nonReusable {
 		sfKey := hex.EncodeToString(evalDigest[:16]) + ":" + hashText
 		ch := s.inflightSync.DoChan(sfKey, func() (any, error) {
 			sharedCtx := context.WithoutCancel(ctx)
+			if review {
+				if hit := s.reviewCache.load(sfKey, cfg); hit != nil {
+					return hit, nil
+				}
+				normalized, e := prepareReviewMedia(moderationInput)
+				if e != nil {
+					return nil, e
+				}
+				value, e := s.callModeration(sharedCtx, cfg, normalized, trackPreBlock)
+				if e != nil {
+					return nil, e
+				}
+				s.reviewCache.store(sfKey, value)
+				return value, nil
+			}
 			return s.callModeration(sharedCtx, cfg, moderationInput, trackPreBlock)
 		})
 		select {
@@ -1208,6 +1270,9 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 		if queueDelay != nil {
 			s.asyncErrors.Add(1)
 		}
+		if review {
+			return s.reviewUnavailable(input, cfg, err)
+		}
 		if cfg.RecordNonHits {
 			log := s.buildLog(input, cfg, ContentModerationActionError, false, "", 0, nil, content.ExcerptText(), &latency, queueDelay, err.Error())
 			log.EngineMeta = moderationAttemptMeta(cfg, content)
@@ -1217,7 +1282,7 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 	}
 
 	flagged, highestCategory, highestScore := evaluateModerationScores(result.CategoryScores, cfg.Thresholds)
-	if !flagged && hashText != "" && !nonReusable && s != nil {
+	if !review && !flagged && hashText != "" && !nonReusable && s != nil {
 		s.storeCleanInputCache(hashText, evalDigest)
 	}
 	action := ContentModerationActionAllow
@@ -1439,15 +1504,32 @@ func (s *ContentModerationService) enqueueAsync(input ContentModerationCheckInpu
 		return
 	}
 	task := contentModerationTask{
+		config:     cfg,
 		input:      input,
 		content:    content,
 		inputHash:  hashText,
 		enqueuedAt: time.Now(),
 	}
+	// The normal queue is count-bounded for text. Apply an additional
+	// byte budget so bursts of images cannot retain gigabytes in observe mode.
+	if cfg.Engine == ContentModerationEngineOpenCodeGo {
+		task.reviewBytes = int64(len(content.Text))
+		for _, image := range content.Images {
+			task.reviewBytes += int64(len(image))
+		}
+		if s.reviewQueuedBytes.Add(task.reviewBytes) > 128<<20 {
+			s.reviewQueuedBytes.Add(-task.reviewBytes)
+			s.asyncDropped.Add(1)
+			return
+		}
+	}
 	accepted, queueSize := s.enqueueTask(cfg, task)
 	if accepted {
 		s.asyncEnqueued.Add(1)
 		return
+	}
+	if task.reviewBytes > 0 {
+		s.reviewQueuedBytes.Add(-task.reviewBytes)
 	}
 	slog.Warn("content_moderation.async_queue_full", "user_id", input.UserID, "endpoint", input.Endpoint, "queue_size", queueSize)
 	s.asyncDropped.Add(1)
@@ -1489,6 +1571,9 @@ func (s *ContentModerationService) worker(id int) {
 		}
 		cfg := runtimeSnapshot.config
 		task, ok := s.dequeueAsyncTask(ctx, time.Second)
+		if task.reviewBytes > 0 {
+			s.reviewQueuedBytes.Add(-task.reviewBytes)
+		}
 		if !ok {
 			cancel()
 			continue
@@ -1511,6 +1596,10 @@ func (s *ContentModerationService) worker(id int) {
 				}
 				s.persistContentModerationLog(ctx, taskCfg, task.log, task.inputHash, task.recordHash, task.applySideEffects)
 				s.asyncProcessed.Add(1)
+				return
+			}
+			// Never send a queued turn to an engine different from the one that extracted it.
+			if task.config != nil && moderationEngine(task.config.Engine) != cfg.Engine {
 				return
 			}
 			if runtimeSnapshot.isAccountExcluded(task.input.AccountID) {
@@ -2058,6 +2147,9 @@ func (s *ContentModerationService) callModerationOnceWithInput(ctx context.Conte
 	if cfg.Engine == ContentModerationEngineTypeSafe {
 		return s.callTypeSafeModeration(ctx, cfg, apiKey, input, httpStatus)
 	}
+	if cfg.Engine == ContentModerationEngineOpenCodeGo {
+		return s.callOpenCodeReview(ctx, cfg, apiKey, input, httpStatus)
+	}
 	base := strings.TrimRight(cfg.BaseURL, "/")
 	endpoint, err := url.JoinPath(base, "/v1/moderations")
 	if err != nil {
@@ -2470,6 +2562,9 @@ func cloneContentModerationConfig(cfg *ContentModerationConfig) *ContentModerati
 		return nil
 	}
 	clone := *cfg
+	if cfg.OpenCodeGo != nil {
+		clone.OpenCodeGo = cfg.engineProfile(ContentModerationEngineOpenCodeGo)
+	}
 	if cfg.TypeSafe != nil {
 		clone.TypeSafe = cfg.engineProfile(ContentModerationEngineTypeSafe)
 	}
@@ -3029,6 +3124,9 @@ func buildContentModerationTestAuditResult(result *moderationAPIResult, threshol
 		scores[category] = score
 	}
 	thresholdSnapshot := mergeContentModerationThresholds(ContentModerationDefaultThresholds(), thresholds)
+	if result.EngineMeta != nil && result.EngineMeta.Engine == ContentModerationEngineOpenCodeGo {
+		thresholdSnapshot["prompt_injection"] = openCodeInjectionThreshold
+	}
 	flagged, highestCategory, highestScore := evaluateModerationScores(scores, thresholdSnapshot)
 	compositeScore := highestScore
 	return &ContentModerationTestAuditResult{
@@ -3087,6 +3185,9 @@ func evaluateModerationScores(scores map[string]float64, thresholds map[string]f
 			highestScore = score
 			highestCategory = category
 		}
+	}
+	if threshold, ok := thresholds["prompt_injection"]; ok && scores["prompt_injection"] >= threshold {
+		flagged = true
 	}
 	return flagged, highestCategory, highestScore
 }

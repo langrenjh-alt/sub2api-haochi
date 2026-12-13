@@ -440,16 +440,22 @@
                 <label class="input-label">{{ t('admin.riskControl.engine') }}</label>
                 <Select data-test="audit-engine-select" :model-value="configForm.engine" :options="engineOptions" :disabled="apiKeyTesting || saving" @update:model-value="switchEngine" />
               </div>
+              <div v-if="configForm.engine === 'opencode_go'" class="lg:col-span-2 space-y-1 rounded-lg bg-primary-50 p-3 text-sm text-primary-900 dark:bg-primary-900/20 dark:text-primary-200" role="status">
+                <strong>DeepSeek V4.1 Flash · low · JSON</strong>
+                <p>{{ t('admin.riskControl.goScreen') }}</p>
+                <p>{{ t('admin.riskControl.goMedia') }}</p>
+                <p>{{ t('admin.riskControl.goShared') }}</p>
+              </div>
               <div v-if="configForm.engine === 'typesafe'" class="lg:col-span-2 text-sm text-amber-700 dark:text-amber-300" role="status">
                 {{ t('admin.riskControl.typeSafeNotice') }}
               </div>
               <div>
                 <label class="input-label">{{ t('admin.riskControl.baseUrl') }}</label>
-                <input v-model.trim="configForm.base_url" data-test="audit-base-url" type="url" class="input" :placeholder="configForm.engine === 'typesafe' ? 'https://api.typesafe.ai' : 'https://api.openai.com'" />
+                <input v-model.trim="configForm.base_url" data-test="audit-base-url" :readonly="configForm.engine === 'opencode_go'" type="url" class="input" :placeholder="configForm.engine === 'typesafe' ? 'https://api.typesafe.ai' : 'https://api.openai.com'" />
               </div>
               <div>
                 <label class="input-label">{{ t('admin.riskControl.model') }}</label>
-                <input v-model.trim="configForm.model" data-test="audit-model" type="text" class="input" :placeholder="configForm.engine === 'typesafe' ? 'jev-latest' : 'omni-moderation-latest'" />
+                <input v-model.trim="configForm.model" data-test="audit-model" :readonly="configForm.engine === 'opencode_go'" type="text" class="input" :placeholder="configForm.engine === 'typesafe' ? 'jev-latest' : 'omni-moderation-latest'" />
               </div>
               <div>
                 <label class="input-label">{{ t('admin.riskControl.timeoutMs') }}</label>
@@ -457,7 +463,7 @@
               </div>
               <div>
                 <label class="input-label">{{ t('admin.riskControl.retryCount') }}</label>
-                <input v-model.number="configForm.retry_count" type="number" min="0" max="5" class="input" />
+                <input v-model.number="configForm.retry_count" :readonly="configForm.engine === 'opencode_go'" type="number" min="0" max="5" class="input" />
               </div>
               <div>
                 <label class="input-label">{{ t('admin.riskControl.sampleRate') }}</label>
@@ -683,6 +689,11 @@
                             </button>
                           </div>
                         </div>
+                        <OpenCodeReviewUsage
+                          v-if="configForm.engine === 'opencode_go' && row.configured && row.key_hash && !isStoredApiKeyPendingDelete(row) && !configForm.clear_api_key"
+                          :key="row.key_hash"
+                          :key-hash="row.key_hash"
+                        />
                         <p v-if="row.last_error" class="mt-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-xs leading-5 text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
                           {{ row.last_error }}
                         </p>
@@ -1183,6 +1194,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
+import OpenCodeReviewUsage from '@/components/admin/OpenCodeReviewUsage.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -1288,8 +1300,8 @@ const moderationTestImages = ref<string[]>([])
 const moderationTestResult = ref<ContentModerationTestAuditResult | null>(null)
 const inputDetailRow = ref<ContentModerationLog | null>(null)
 const savedEngine = ref<ModerationEngine>('openai')
-const engineOptions: SelectOption[] = [{ value: 'openai', label: 'OpenAI' }, { value: 'typesafe', label: 'TypeSafe AI' }]
-const engineLabel = (engine: ModerationEngine) => engine === 'typesafe' ? 'TypeSafe AI' : 'OpenAI'
+const engineOptions: SelectOption[] = [{ value: 'openai', label: 'OpenAI' }, { value: 'typesafe', label: 'TypeSafe AI' }, { value: 'opencode_go', label: 'OpenCode Go' }]
+const engineLabel = (engine: ModerationEngine) => engine === 'opencode_go' ? 'OpenCode Go' : engine === 'typesafe' ? 'TypeSafe AI' : 'OpenAI'
 let statusTimer: number | null = null
 
 const configForm = reactive({
@@ -1342,7 +1354,7 @@ function captureEngineDraft(): EngineDraft {
 }
 
 function switchEngine(value: string | number | boolean | null) {
-  if ((value !== 'openai' && value !== 'typesafe') || apiKeyTesting.value || saving.value) return
+  if ((value !== 'openai' && value !== 'typesafe' && value !== 'opencode_go') || apiKeyTesting.value || saving.value) return
   engineDrafts.value[configForm.engine] = captureEngineDraft()
   configForm.engine = value
   const draft = engineDrafts.value[value]
@@ -1357,13 +1369,14 @@ function switchEngine(value: string | number | boolean | null) {
 
 function engineDraftFromConfig(config: ContentModerationConfig | undefined, engine: ModerationEngine): EngineDraft {
   return {
-    base_url: config?.base_url || (engine === 'typesafe' ? 'https://api.typesafe.ai' : 'https://api.openai.com'),
-    model: config?.model || (engine === 'typesafe' ? 'jev-latest' : 'omni-moderation-latest'),
+    base_url: engine === 'opencode_go' ? 'https://opencode.ai/inference/go/openai/v1' : config?.base_url || (engine === 'typesafe' ? 'https://api.typesafe.ai' : 'https://api.openai.com'),
+    model: engine === 'opencode_go' ? 'deepseek-v4.1-flash' : config?.model || (engine === 'typesafe' ? 'jev-latest' : 'omni-moderation-latest'),
     proxy_id: config?.proxy_id ?? null, api_keys_text: '', api_key_configured: config?.api_key_configured ?? false,
     api_key_masked: config?.api_key_masked ?? '', api_key_count: config?.api_key_count ?? 0,
     api_key_masks: [...(config?.api_key_masks ?? [])], api_key_statuses: [...(config?.api_key_statuses ?? [])],
     api_keys_mode: 'append', clear_api_key: false, pendingDeletes: [],
-    timeout_ms: config?.timeout_ms ?? 3000, retry_count: config?.retry_count ?? 2,
+    timeout_ms: config?.timeout_ms ?? (engine === 'opencode_go' ? 12000 : 3000),
+    retry_count: engine === 'opencode_go' ? 0 : config?.retry_count ?? 2,
     thresholds: riskThresholdsFromConfig(config?.thresholds),
   }
 }
@@ -1426,7 +1439,7 @@ const keywordBlockingModeOptions = computed<Array<{ value: KeywordBlockingMode; 
   {
     value: 'api_only',
     label: t('admin.riskControl.keywordModeApiOnly'),
-    description: t('admin.riskControl.keywordModeApiOnlyDesc'),
+    description: t(configForm.engine === 'opencode_go' ? 'admin.riskControl.goApi' : 'admin.riskControl.keywordModeApiOnlyDesc'),
   },
 ])
 
@@ -1477,8 +1490,8 @@ const keywordNotice = computed<KeywordNoticeView>(() => {
   if (strategy === 'api_only') {
     return {
       ...keywordNoticeTones.info,
-      title: t('admin.riskControl.keywordModeApiOnlyNotice'),
-      description: t('admin.riskControl.keywordModeApiOnlyDesc'),
+      title: t(configForm.engine === 'opencode_go' ? 'admin.riskControl.goApi' : 'admin.riskControl.keywordModeApiOnlyNotice'),
+      description: t(configForm.engine === 'opencode_go' ? 'admin.riskControl.goApi' : 'admin.riskControl.keywordModeApiOnlyDesc'),
     }
   }
   if (configForm.mode !== 'pre_block') {
@@ -1876,6 +1889,7 @@ function applyConfig(config: ContentModerationConfig) {
   configForm.model_filter_models = modelFilter.models
   engineDrafts.value = {
     openai: engineDraftFromConfig(config.engine_configs?.openai ?? (savedEngine.value === 'openai' ? config : undefined), 'openai'),
+    opencode_go: engineDraftFromConfig(config.engine_configs?.opencode_go ?? (savedEngine.value === 'opencode_go' ? config : undefined), 'opencode_go'),
     typesafe: engineDraftFromConfig(config.engine_configs?.typesafe ?? (savedEngine.value === 'typesafe' ? config : undefined), 'typesafe'),
   }
   const { pendingDeletes, ...fields } = structuredClone(toRaw(engineDrafts.value[configForm.engine]!))
