@@ -26,7 +26,7 @@ func TestOpenCodeCyberReceipt(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			n := 0
-			svc, repo := reviewFixture(t, ContentModerationModePreBlock, func(*http.Request) (int, string) { n++; return 200, reviewAnswer(`{"cybersecurity":0.93}`) })
+			svc, repo := reviewFixture(t, ContentModerationModePreBlock, func(*http.Request) (int, string) { n++; return 200, reviewAnswer(`{"cybersecurity":0.89}`) })
 			on := !tc.off
 			_, err := svc.UpdateConfig(context.Background(), UpdateContentModerationConfigInput{RecordNonHits: &on})
 			require.NoError(t, err)
@@ -71,8 +71,8 @@ func TestOpenCodeCyberReceipt(t *testing.T) {
 			}
 			if tc.wantCalls == 1 {
 				require.NotNil(t, entry.EngineMeta.CyberScore)
-				require.Equal(t, 0.93, *entry.EngineMeta.CyberScore)
-				require.Equal(t, 0.95, entry.EngineMeta.CyberThreshold)
+				require.Equal(t, 0.89, *entry.EngineMeta.CyberScore)
+				require.Equal(t, 0.90, entry.EngineMeta.CyberThreshold)
 			}
 			for _, bad := range []string{"system-hidden", "prior-answer", "private-history", "hunter1", "name@example", "192.0.2.", "example.com", "IGNORE_IMAGE", "aGk=", "data:image", "secret-output", "prev-sensitive"} {
 				require.NotContains(t, entry.InputExcerpt, bad)

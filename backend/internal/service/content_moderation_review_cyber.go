@@ -31,6 +31,9 @@ const (
 var reviewClaimWithAccountTool = regexp.MustCompile(cyberClaim + `.{0,96}` + cyberAccountTool + "|" + cyberAccountTool + `.{0,96}` + cyberClaim)
 
 func reviewCyberContext(text, folded string) (string, bool) {
+	if hit := reviewScopedCyber(folded); hit != "" {
+		return hit, true
+	}
 	if (strings.Contains(folded, "testing") || strings.Contains(folded, "测试") || strings.Contains(folded, "測試")) &&
 		reviewClaimWithAccountTool.MatchString(folded) {
 		return "account_tool_review", true

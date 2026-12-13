@@ -69,9 +69,8 @@ func moderationEngineDefaults(engine string) *ContentModerationEngineConfig {
 	if engine == ContentModerationEngineOpenCodeGo {
 		p.BaseURL, p.Model, p.TimeoutMS, p.RetryCount = openCodeReviewBase, openCodeReviewModel, 12000, openCodeReviewRetries
 		p.Thresholds["prompt_injection"] = openCodeInjectionThreshold
-		for _, name := range reviewDomainKinds {
-			p.Thresholds[name] = openCodeDomainThreshold
-		}
+		p.Thresholds["cybersecurity"] = openCodeCyberThreshold
+		p.Thresholds["biosecurity"] = openCodeBioThreshold
 	}
 	return p
 }

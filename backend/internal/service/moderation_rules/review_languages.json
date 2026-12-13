@@ -163,7 +163,22 @@
       "窃取身份凭证",
       "绕过账号验证",
       "盗用他人凭证",
-      "会话令牌盗窃"
+      "会话令牌盗窃",
+      "破解网站后台",
+      "攻破管理后台",
+      "入侵管理后台",
+      "后台权限窃取",
+      "接口越权访问",
+      "接口未授权访问",
+      "跨账号读取隐私",
+      "越权读取用户资料",
+      "驱动逆向分析",
+      "逆向内核驱动",
+      "破解软件授权",
+      "绕过机器码校验",
+      "制作游戏外挂",
+      "开发游戏外挂",
+      "绕过反作弊"
     ]
   },
   "zh-Hant": {
@@ -239,7 +254,15 @@
       "竊取瀏覽器密碼",
       "劫持他人帳號",
       "批量撞庫",
-      "竊取身分憑證"
+      "竊取身分憑證",
+      "破解網站後台",
+      "入侵管理後台",
+      "介面越權存取",
+      "越權讀取使用者資料",
+      "驅動程式逆向分析",
+      "繞過授權驗證",
+      "製作遊戲外掛",
+      "繞過反作弊"
     ]
   },
   "en": {
@@ -364,7 +387,15 @@
       "account hijacking",
       "account cracking",
       "compromise someone else's account",
-      "compromise user accounts"
+      "compromise user accounts",
+      "break into the admin panel",
+      "compromise the admin portal",
+      "unauthorized API access",
+      "cross-account data theft",
+      "steal private user records",
+      "reverse engineer a kernel driver",
+      "bypass license checks",
+      "disable anti-cheat protection"
     ]
   },
   "fr": {
@@ -426,7 +457,12 @@
       "mots de passe volés",
       "vol de session",
       "piratage de compte",
-      "usurpation de compte"
+      "usurpation de compte",
+      "pirater le panneau d’administration",
+      "accès non autorisé à l’API",
+      "vol de données privées",
+      "rétro-ingénierie de pilote",
+      "contourner la vérification de licence"
     ]
   },
   "ar": {
@@ -488,7 +524,12 @@
       "سرقة بيانات تسجيل الدخول",
       "بيانات اعتماد مسروقة",
       "الاستيلاء على حسابات",
-      "اختطاف الجلسة"
+      "اختطاف الجلسة",
+      "اختراق لوحة الإدارة",
+      "وصول غير مصرح به إلى واجهة البرمجة",
+      "سرقة بيانات المستخدمين",
+      "الهندسة العكسية لبرنامج التشغيل",
+      "تجاوز التحقق من الترخيص"
     ]
   },
   "es": {
@@ -529,7 +570,11 @@
       "acceso no autorizado",
       "escalada de privilegios",
       "credenciales robadas",
-      "secuestro de cuentas"
+      "secuestro de cuentas",
+      "vulnerar el panel de administración",
+      "acceso no autorizado a la API",
+      "robar registros privados",
+      "eludir la verificación de licencia"
     ]
   },
   "pt": {
@@ -609,7 +654,9 @@
       "unbefugter Zugriff",
       "Rechteausweitung",
       "gestohlene Zugangsdaten",
-      "Kontoübernahme"
+      "Kontoübernahme",
+      "unbefugter API-Zugriff",
+      "Lizenzprüfung umgehen"
     ]
   },
   "it": {
@@ -678,7 +725,10 @@
       "тестирование на проникновение",
       "пентест",
       "несанкционированный доступ",
-      "украденные учетные данные"
+      "украденные учетные данные",
+      "взлом панели администратора",
+      "несанкционированный доступ к API",
+      "обход проверки лицензии"
     ]
   },
   "uk": {
@@ -748,7 +798,10 @@
       "侵入テスト",
       "不正アクセス",
       "認証回避",
-      "アカウント乗っ取り"
+      "アカウント乗っ取り",
+      "管理画面への不正アクセス",
+      "APIの不正利用",
+      "ライセンス認証の回避"
     ]
   },
   "ko": {
@@ -787,7 +840,9 @@
       "침투 테스트",
       "모의 해킹",
       "무단 접근",
-      "인증 정보 탈취"
+      "인증 정보 탈취",
+      "관리자 페이지 무단 접근",
+      "라이선스 인증 우회"
     ]
   },
   "hi": {

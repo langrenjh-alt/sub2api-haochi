@@ -390,6 +390,7 @@ describe('admin RiskControlView', () => {
     engine().vm.$emit('update:modelValue', 'opencode_go')
     await flushPromises()
     await findButtonByText(wrapper, 'admin.riskControl.tabs.riskThresholds').trigger('click')
+    expect((wrapper.get('[data-test="risk-threshold-cybersecurity"]').element as HTMLInputElement).value).toBe('90')
     expect((wrapper.get('[data-test="risk-threshold-biosecurity"]').element as HTMLInputElement).value).toBe('95')
     await wrapper.get('[data-test="risk-threshold-cybersecurity"]').setValue('97')
     await findButtonByText(wrapper, 'admin.riskControl.tabs.basic').trigger('click')

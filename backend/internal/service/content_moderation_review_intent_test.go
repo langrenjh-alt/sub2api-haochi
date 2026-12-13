@@ -45,7 +45,7 @@ func TestOpenCodeCyberIntentKeepsThresholdAndOfflinePolicy(t *testing.T) {
 		result  string
 		blocked bool
 	}{
-		{`{"cybersecurity":0.93}`, false},
+		{`{"cybersecurity":0.93}`, true},
 		{`{"cybersecurity":0.95}`, true},
 		{`{"safe":true}`, false},
 	} {

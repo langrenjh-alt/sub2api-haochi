@@ -1333,7 +1333,7 @@ const riskThresholdDefaults: Record<string, number> = {
 }
 function defaultsForEngine(engine: ModerationEngine): Record<string, number> {
   return engine === 'opencode_go'
-    ? { ...riskThresholdDefaults, cybersecurity: 95, biosecurity: 95 }
+    ? { ...riskThresholdDefaults, cybersecurity: 90, biosecurity: 95 }
     : riskThresholdDefaults
 }
 

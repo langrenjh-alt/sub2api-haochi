@@ -29,7 +29,7 @@ func TestOpenCodeReviewDomains(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			scores := map[string]float64{name: 0.95}
 			goDefaults := moderationEngineDefaults(ContentModerationEngineOpenCodeGo).Thresholds
-			require.Equal(t, .95, goDefaults[name])
+			require.Equal(t, map[string]float64{"cybersecurity": .90, "biosecurity": .95}[name], goDefaults[name])
 			flagged, highest, _ := evaluateModerationScores(scores, goDefaults)
 			require.True(t, flagged)
 			require.Equal(t, name, highest)
