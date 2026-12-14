@@ -11,18 +11,18 @@ import (
 // tiny input systematically hides repeated full-document misses.
 func eastResponsesFixture(size int, sampling bool) []byte {
 	var body bytes.Buffer
-	body.WriteString(`{"input":[`)
+	_, _ = body.WriteString(`{"input":[`)
 	for i := 0; i < size; i += 64 << 10 {
 		if i > 0 {
-			body.WriteByte(',')
+			_ = body.WriteByte(',')
 		}
-		fmt.Fprintf(&body, `{"role":"user","content":[{"type":"input_text","text":"%s"}]}`, strings.Repeat("a", min(64<<10, size-i)))
+		_, _ = fmt.Fprintf(&body, `{"role":"user","content":[{"type":"input_text","text":"%s"}]}`, strings.Repeat("a", min(64<<10, size-i)))
 	}
-	body.WriteString(`],"model":"gpt-6.3-astra","stream":true,"reasoning":{"effort":"high","context":"all_turns"},"parallel_tool_calls":false,"tools":[{"type":"function","name":"find"}]`)
+	_, _ = body.WriteString(`],"model":"gpt-6.3-astra","stream":true,"reasoning":{"effort":"high","context":"all_turns"},"parallel_tool_calls":false,"tools":[{"type":"function","name":"find"}]`)
 	if sampling {
-		body.WriteString(`,"temperature":0.7,"top_p":1,"logprobs":true,"top_logprobs":3,"include":["message.output_text.logprobs","reasoning.encrypted_content","message.output_text.logprobs"]`)
+		_, _ = body.WriteString(`,"temperature":0.7,"top_p":1,"logprobs":true,"top_logprobs":3,"include":["message.output_text.logprobs","reasoning.encrypted_content","message.output_text.logprobs"]`)
 	}
-	body.WriteByte('}')
+	_ = body.WriteByte('}')
 	return body.Bytes()
 }
 
@@ -35,7 +35,10 @@ func BenchmarkEastTTFT(b *testing.B) {
 		if err != nil {
 			b.Fatal(err)
 		}
-		items := req["input"].([]any)
+		items, ok := req["input"].([]any)
+		if !ok {
+			b.Fatal("expected fixture input array")
+		}
 		for _, op := range []string{"Clean", "Sampling", "Decode", "Lite", "Guard", "Compact", "Combined"} {
 			b.Run(fmt.Sprintf("%s/%dKiB", op, size>>10), func(b *testing.B) {
 				b.ReportAllocs()
@@ -73,7 +76,11 @@ func BenchmarkEastTTFT(b *testing.B) {
 						if e != nil {
 							b.Fatal(e)
 						}
-						if inputContainsText(decoded["input"].([]any), openAICompatClaudeCodeTodoGuardMarker) {
+						history, ok := decoded["input"].([]any)
+						if !ok {
+							b.Fatal("expected normalized input array")
+						}
+						if inputContainsText(history, openAICompatClaudeCodeTodoGuardMarker) {
 							b.Fatal("unexpected marker")
 						}
 					}
