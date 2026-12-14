@@ -151,7 +151,8 @@ func ensureOpenAIOAuthWebSearchToolForHistoryBody(body []byte, responsesLite boo
 	if len(body) == 0 || !bytes.Contains(body, []byte(openAIWebSearchCallItemType)) {
 		return body, false, nil
 	}
-	input := gjson.GetBytes(body, "input")
+	root := parseRawJSONView(body)
+	input := root.Get("input")
 	if !input.IsArray() {
 		return body, false, nil
 	}
@@ -181,7 +182,7 @@ func ensureOpenAIOAuthWebSearchToolForHistoryBody(body []byte, responsesLite boo
 	if !hasWebSearchCall {
 		return body, false, nil
 	}
-	tools := gjson.GetBytes(body, "tools")
+	tools := root.Get("tools")
 	if gjsonToolsContainWebSearch(tools) {
 		return body, false, nil
 	}

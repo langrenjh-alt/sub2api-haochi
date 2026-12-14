@@ -33,6 +33,10 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	if shouldForwardOpenAIResponsesViaRawChatCompletions(account) {
 		SetActualOpenAIUpstreamEndpoint(c, "/v1/chat/completions")
 	}
+	// A proof of a no-op belongs to this immutable slice and this attempt
+	// only. Never reuse an edited body across accounts or after a rewrite.
+	var cleanGPT63 []byte
+	var cleanRequestedModel string
 	if account.IsOpenAI() {
 		requested := gjson.GetBytes(body, "model").String()
 		compact := isOpenAIResponsesCompactPath(c) && !shouldForwardOpenAIResponsesViaRawChatCompletions(account)
@@ -51,6 +55,9 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 				writeOpenAIResponsesFallbackError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 			}
 			return nil, err
+		}
+		if len(body) >= openAILargeBodyMin && len(normalized) == len(body) && &normalized[0] == &body[0] && openai.GPT63ModelID(model) != "" {
+			cleanGPT63, cleanRequestedModel = body, requested
 		}
 		body = normalized
 	}
@@ -123,12 +130,21 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		body = sanitizedToolBody
 	}
 	if account.IsOpenAIOAuthLike() {
-		reasoningBody, reasoningChanged, reasoningErr := normalizeOpenAIResponsesReasoningMode(body, account.GetMappedModel(gjson.GetBytes(body, "model").String()))
-		if reasoningErr != nil {
-			return nil, fmt.Errorf("normalize OpenAI Responses reasoning.mode: %w", reasoningErr)
+		sameCleanInput := len(cleanGPT63) > 0 && len(body) == len(cleanGPT63) && &body[0] == &cleanGPT63[0]
+		requested := cleanRequestedModel
+		if !sameCleanInput {
+			requested = gjson.GetBytes(body, "model").String()
 		}
-		if reasoningChanged {
-			body = reasoningBody
+		mapped := account.GetMappedModel(requested)
+		// The earlier compact/fallback resolution may differ from this mapping.
+		if !sameCleanInput || openai.GPT63ModelID(mapped) == "" {
+			reasoningBody, reasoningChanged, reasoningErr := normalizeOpenAIResponsesReasoningMode(body, mapped)
+			if reasoningErr != nil {
+				return nil, fmt.Errorf("normalize OpenAI Responses reasoning.mode: %w", reasoningErr)
+			}
+			if reasoningChanged {
+				body = reasoningBody
+			}
 		}
 	}
 	responsesLite := account.IsOpenAI() && isOpenAIResponsesLiteHeader(c.GetHeader(responsesLiteHeader))

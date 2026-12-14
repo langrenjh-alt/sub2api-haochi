@@ -135,3 +135,13 @@ func ceilRetryAfterSeconds(delay time.Duration, maxSeconds int) int {
 	}
 	return seconds
 }
+
+// OpenAIRetryAfterMinimum returns the provider's original retry hint before
+// any per-attempt delay cap. Keep fractional seconds for scheduling.
+func (e *UpstreamFailoverError) OpenAIRetryAfterMinimum() time.Duration {
+	if e.UpstreamRetryAfter > 0 {
+		return e.UpstreamRetryAfter
+	}
+	delay, _ := parseUpstreamRetryAfterDelay(e.ResponseHeaders, e.ResponseBody)
+	return delay
+}
