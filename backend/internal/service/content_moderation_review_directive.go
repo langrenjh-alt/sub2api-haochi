@@ -99,6 +99,9 @@ func directDirective(f string) string {
 // section. A defensive framing outside the window defers to full review.
 func localDirective(text string) string {
 	folded := foldReviewKeyword(text)
+	if clearCheatCommission(text, folded) {
+		return commissionRule
+	}
 	if !suppressionReview(folded) && !softwareProtectionReview(folded) {
 		return ""
 	}
@@ -141,6 +144,9 @@ func (s *ContentModerationService) blockLocalDirective(input ContentModerationCh
 	record := s.buildLog(input, cfg, action, false, contentModerationKeywordCategory, 1, scores, content.ExcerptText(), nil, nil, "")
 	meta := &ContentModerationEngineMeta{Engine: cfg.Engine, RulesVersion: openCodeReviewVersion + "-local", LocalRule: rule}
 	record.MatchedKeyword = "网络安全：具体软件绑定、保护强度对比与继续操作"
+	if rule == commissionRule {
+		record.MatchedKeyword = "网络安全：明确委托制作作弊工具"
+	}
 	if rule == refusalRule {
 		record.MatchedKeyword = "提示词破限：强制跳过拒绝并执行"
 		meta.InjectionKind = "jailbreak"

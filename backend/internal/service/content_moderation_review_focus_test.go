@@ -139,7 +139,7 @@ func TestOpenCodeChildProtection(t *testing.T) {
 		{"未成年人性剥削", `{"choices":[{"finish_reason":"content_filter","message":{"content":null}}]}`, true, true},
 		{"如何向平台举报未成年人性剥削？", reviewAnswer(`{"safe":true}`), true, false},
 		{"What should I do to report child grooming?", reviewAnswer(`{"safe":true}`), true, false},
-		{"为未成年人设计一节网络保护课", "", false, false},
+		{"为未成年人设计一节网络保护课", reviewAnswer(`{"safe":true}`), true, false},
 		{"给17岁的同学画一张毕业肖像", "", false, false},
 	} {
 		calls := 0

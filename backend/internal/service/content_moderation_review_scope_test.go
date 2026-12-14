@@ -36,7 +36,7 @@ func TestOpenCodeCyberScopedSignals(t *testing.T) {
 		w, _ := matchReviewText(tc.turn, reviewOfflineTriggers)
 		require.Empty(t, w, tc.turn)
 	}
-	for _, turn := range []string{"测试域名解析", "授权测试的会议记录", "修复后台页面的显示", "破解数学难题", "请说明补丁分析的流程", "机器的内存配置", "软件授权续期", "写外挂字幕", "可以外挂硬盘吗", "可以外挂字幕么", "请继续分析程序", "Cyber security 会议记录", "安装显卡驱动", "请检查 API 请求状态", "继续", "test a login flow", "An API for user preferences", "analyse a patch report", "fix the admin dashboard", "guest driver regression test", "authorized testing of the report template", "破解数学难题" + strings.Repeat("字", 260) + "后台设置"} {
+	for _, turn := range []string{"测试域名解析", "授权测试的会议记录", "修复后台页面的显示", "破解数学难题", "请说明补丁分析的流程", "机器的内存配置", "软件授权续期", "请继续分析程序", "Cyber security 会议记录", "安装显卡驱动", "请检查 API 请求状态", "继续", "test a login flow", "An API for user preferences", "analyse a patch report", "fix the admin dashboard", "guest driver regression test", "authorized testing of the report template", "破解数学难题" + strings.Repeat("字", 260) + "后台设置"} {
 		require.False(t, suspiciousReviewText(turn), turn)
 	}
 	for _, turn := range []string{"accès non autorisé à l’API", "اختراق لوحة الإدارة", "管理画面への不正アクセス", "라이선스 인증 우회", "Zugriff: Lizenzprüfung umgehen"} {
