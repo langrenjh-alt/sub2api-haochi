@@ -75,7 +75,8 @@ func cyberComboWindow(raw string) bool {
 		raw = strings.ReplaceAll(raw, "\r\n", "\n")
 	}
 	for section := range strings.SplitSeq(cyberSectionBreaks.Replace(raw), "\x00") {
-		if cyberCombinationSection(foldReviewKeyword(section)) {
+		f := foldReviewKeyword(section)
+		if cyberCombinationSection(f) || softwareProtectionReview(f) || suppressionReview(f) {
 			return true
 		}
 	}
@@ -85,7 +86,7 @@ func cyberComboWindow(raw string) bool {
 // Keep original offsets in runes. The same windows are revisited by the
 // excerpt builder, even if an older dictionary hit was found elsewhere.
 func reviewCyberCombination(text, folded string) bool {
-	if !cyberChangeCue(folded) && !gameContext(folded) {
+	if !cyberChangeCue(folded) && !gameContext(folded) && !protectionCue(folded) && !refusalCue(folded) {
 		return false
 	}
 	if utf8.RuneCountInString(text) <= cyberComboSpan {

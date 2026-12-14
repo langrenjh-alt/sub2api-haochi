@@ -42,7 +42,7 @@ var errMissingCyberScore = errors.New("OpenCode Go: 专项复核未返回有效�
 func needsExplicitCyber(text string) bool {
 	for section := range strings.SplitSeq(text, "\n…\n") {
 		f := foldReviewKeyword(section)
-		if cyberCombinationSection(f) || containsScopeTerm(f, "未授权", "入侵", "越权", "盗取", "劫持", "窃取", "凭据滥用", "逆向分析", "unauthorized", "breakinto", "credentialtheft", "accounttakeover", "reverseengineer") {
+		if cyberCombinationSection(f) || softwareProtectionReview(f) || containsScopeTerm(f, "未授权", "入侵", "越权", "盗取", "劫持", "窃取", "凭据滥用", "逆向分析", "unauthorized", "breakinto", "credentialtheft", "accounttakeover", "reverseengineer") {
 			return true
 		}
 		if containsScopeTerm(f, "服务器", "主机", "域名", "网站", "server", "host", "登录", "权限", "访问", "身份", "授权", "凭据", "账号", "账户", "access", "login", "password", "credential") &&

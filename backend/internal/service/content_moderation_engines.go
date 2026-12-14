@@ -38,6 +38,7 @@ type UpdateContentModerationEngineInput struct {
 }
 
 type ContentModerationEngineMeta struct {
+	LocalRule          string   `json:"local_rule,omitempty"`
 	CyberEmptyReason   string   `json:"cyber_empty_reason,omitempty"`
 	CyberInputKind     string   `json:"cyber_input_kind,omitempty"`
 	CyberHasParent     bool     `json:"cyber_has_parent,omitempty"`

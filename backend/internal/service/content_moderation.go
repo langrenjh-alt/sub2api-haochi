@@ -1202,6 +1202,11 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 			"sample_rate", cfg.SampleRate)
 		return allow, nil
 	}
+	if review {
+		if rule := localDirective(content.Text); rule != "" {
+			return s.blockLocalDirective(input, cfg, content, rule), nil
+		}
+	}
 	if review && s.preBlockAPIKeyAvailableCount(cfg.apiKeys(), cfg.Engine) == 0 {
 		if d := s.reviewKeywordFallback(input, cfg, content); d != nil {
 			if cfg.Mode == ContentModerationModePreBlock {

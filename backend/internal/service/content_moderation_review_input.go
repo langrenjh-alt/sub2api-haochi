@@ -448,13 +448,16 @@ func focusReviewText(text string) (string, error) {
 	var out strings.Builder
 	const span = cyberComboStep
 	const overlap = 128
-	used, last := 0, 0
+	first, used, last := -1, 0, 0
 	add := func(start, end int) bool {
 		if start < last {
 			start = last
 		}
 		if end <= start {
 			return true
+		}
+		if first < 0 {
+			first = start
 		}
 		if used > 0 && start > last {
 			_, _ = out.WriteString("\n…\n")
@@ -511,5 +514,5 @@ func focusReviewText(text string) (string, error) {
 			_ = add(start+utf8.RuneCountInString(tail[:loc[0]]), len(source))
 		}
 	}
-	return out.String(), nil
+	return withCreativeBrief(out.String(), source, first, used), nil
 }
