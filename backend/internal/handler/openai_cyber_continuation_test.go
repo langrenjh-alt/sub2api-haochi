@@ -7,7 +7,7 @@ import (
 )
 
 func TestCyberReviewContinuationOps(t *testing.T) {
-	for _, key := range []string{service.CyberContinuationResponse, service.CyberContinuationReplay} {
+	for _, key := range []string{service.CyberContinuationResponse, service.CyberContinuationReplay, service.CyberContinuationMixed} {
 		entry := buildCyberSessionBlockedOpsEntry(cyberPolicyOpsErrorMeta{SessionBlockKey: key})
 		require.Equal(t, "cyber_policy_session_blocked", entry.ErrorType)
 		require.Equal(t, "continuation="+key, entry.ErrorBody)

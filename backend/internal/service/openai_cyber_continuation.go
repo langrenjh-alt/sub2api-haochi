@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -16,9 +18,10 @@ import (
 // the API key alone is evidence. Never taint a *request's* parent on refusal:
 // a second child of that same healthy parent can be unrelated.
 type continuationShape struct {
-	kind   string
-	parent string
-	replay bool
+	kind           string
+	parent         string
+	replay         bool
+	stable, detail string
 }
 
 var strongToolCallID = regexp.MustCompile(`^(?:call|fc)_[a-zA-Z0-9_-]{12,256}$`)
@@ -81,14 +84,20 @@ func singleContinuationFields(obj gjson.Result) bool {
 }
 
 // Inspect structure only. Tool values and prior turns are not classifier input.
-// On a mixed transcript ending in a tool result allow only exact replay, not
-// parent matching. The digest covers the entire original wire body.
+// A mixed transcript still needs an exact tool replay or a verified direct
+// parent refusal. The ordinary digest covers the full original wire body.
 func responseContinuation(body []byte) continuationShape {
 	other := continuationShape{kind: "other"}
-	if len(body) == 0 || len(body) > maxReviewTextBytes || !gjson.ValidBytes(body) {
+	if len(body) > maxReviewTextBytes {
+		other.detail = "body_over_cap"
 		return other
 	}
+	if len(body) == 0 || !gjson.ValidBytes(body) {
+		return other
+	}
+	other.detail = "ambiguous_envelope"
 	root := gjson.ParseBytes(body)
+	wrapped := false
 	if !singleContinuationFields(root) {
 		return other
 	}
@@ -99,15 +108,18 @@ func responseContinuation(body []byte) continuationShape {
 		if root.Get("type").String() != "response.create" || root.Get("input").Exists() || root.Get("previous_response_id").Exists() || !singleContinuationFields(nested) {
 			return other
 		}
+		wrapped = true
 		root = nested
 	}
 	parent := root.Get("previous_response_id")
 	sh := continuationShape{kind: "other", parent: strictResponseID(parent)}
 	if parent.Exists() && sh.parent == "" {
+		other.detail = "invalid_parent"
 		return other
 	}
 	input := root.Get("input")
 	if input.Exists() && !input.IsArray() {
+		sh.detail = "scalar_input"
 		return sh
 	}
 	var count, tools int
@@ -147,10 +159,27 @@ func responseContinuation(body []byte) continuationShape {
 		sh.kind = "tool_output"
 		if count != tools {
 			sh.kind = "tool_with_context"
+			// No weaker fingerprint for nested envelopes carrying extra data.
+			if !wrapped {
+				sh.stable = mixedToolDigest(root)
+			}
 		}
 		sh.replay = true
 	case image:
 		sh.kind = "image_only"
+	default:
+		sh.detail = "unrecognized_tail"
+		if count > 0 {
+			last, _ := lastJSONArrayElement(input)
+			switch last.Get("type").String() {
+			case "function_call_output", "custom_tool_call_output", "computer_call_output":
+				sh.detail = "unbound_output"
+			case "reasoning", "function_call", "computer_call", "custom_tool_call":
+				sh.detail = "non_user_item"
+			case "message", "":
+				sh.detail = "message_boundary"
+			}
+		}
 	}
 	return sh
 }
@@ -176,7 +205,7 @@ func (a *cyberAdmission) continuationKey(kind, id string) string {
 func (a *cyberAdmission) continuationKeys(sh continuationShape, deniedID string, lookup bool) []string {
 	var keys []string
 	if lookup {
-		if sh.parent != "" && (sh.kind == "previous_only" || sh.kind == "tool_output") {
+		if sh.parent != "" && (sh.kind == "previous_only" || sh.kind == "tool_output" || sh.kind == "tool_with_context") {
 			keys = append(keys, a.continuationKey("response", sh.parent))
 		}
 	} else if deniedID != "" && deniedID != sh.parent {
@@ -184,6 +213,9 @@ func (a *cyberAdmission) continuationKeys(sh continuationShape, deniedID string,
 	}
 	if sh.replay && a.stage == "no_user_text" && a.digest != "" {
 		keys = append(keys, a.continuationKey("tool", a.digest))
+		if sh.stable != "" {
+			keys = append(keys, a.continuationKey("mixed", sh.stable))
+		}
 	}
 	return keys
 }
@@ -192,6 +224,7 @@ func (a *cyberAdmission) continuationKeys(sh continuationShape, deniedID string,
 const (
 	CyberContinuationResponse = "refused_response"
 	CyberContinuationReplay   = "tool_replay"
+	CyberContinuationMixed    = "mixed_tool_replay"
 )
 
 func (s *OpenAIGatewayService) FindBlockedCyberContinuation(ctx context.Context, trace *CyberReviewTrace, key *APIKey, body []byte) string {
@@ -202,7 +235,8 @@ func (s *OpenAIGatewayService) FindBlockedCyberContinuation(ctx context.Context,
 	if !a.matchesKey(key) || a.stage != "no_user_text" || len(body) > maxReviewTextBytes || a.digest != continuationDigest(body) {
 		return ""
 	}
-	keys := a.continuationKeys(responseContinuation(body), "", true)
+	sh := responseContinuation(body)
+	keys := a.continuationKeys(sh, "", true)
 	if len(keys) == 0 {
 		return ""
 	}
@@ -224,8 +258,50 @@ func (s *OpenAIGatewayService) FindBlockedCyberContinuation(ctx context.Context,
 			if candidate == a.continuationKey("tool", a.digest) {
 				return CyberContinuationReplay
 			}
+			if sh.stable != "" && candidate == a.continuationKey("mixed", sh.stable) {
+				return CyberContinuationMixed
+			}
 			return CyberContinuationResponse
 		}
 	}
 	return ""
+}
+
+// Keep only a digest, never parsed tool contents. Only delivery fields may
+// vary across retries. All semantic fields (including the entire raw input,
+// history, tool result, model and instructions) must still be identical.
+// Duplicate/oversized top-level keys opt out, not into a looser comparison.
+func mixedToolDigest(root gjson.Result) string {
+	fields := make(map[string]string)
+	seen := make(map[string]bool)
+	valid := true
+	root.ForEach(func(k, v gjson.Result) bool {
+		name := k.String()
+		if len(seen) >= 96 || len(name) > 128 || seen[name] {
+			valid = false
+			return false
+		}
+		seen[name] = true
+		switch name {
+		case "stream", "stream_options", "event_id", "client_request_id", "request_id", "trace_id":
+			return true
+		}
+		fields[name] = v.Raw
+		return true
+	})
+	if !valid || fields["input"] == "" {
+		return ""
+	}
+	names := make([]string, 0, len(fields))
+	for name := range fields {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	h := sha256.New()
+	for _, name := range names {
+		raw := fields[name]
+		fmt.Fprintf(h, "%d:%s:%d:", len(name), name, len(raw))
+		io.WriteString(h, raw)
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }

@@ -56,7 +56,7 @@ type CyberReviewEvidence struct {
 	admission              *cyberAdmission
 	excerpt                string
 	account                int64
-	mode, kind             string
+	mode, kind, detail     string
 	hasParent, hasResponse bool
 	runes                  int
 }
@@ -99,8 +99,9 @@ func (t *CyberReviewTrace) TakeCyberRefusal(body []byte, accountID int64, key *A
 	kind := sh.kind
 	if text != "" {
 		kind = "text"
+		sh.detail = ""
 	}
-	return &CyberReviewEvidence{admission: a, account: accountID, excerpt: excerpt, mode: mode, kind: kind,
+	return &CyberReviewEvidence{admission: a, account: accountID, excerpt: excerpt, mode: mode, kind: kind, detail: sh.detail,
 		hasParent: sh.parent != "", hasResponse: denied != "", runes: utf8.RuneCountInString(text)}, keys
 }
 
@@ -243,7 +244,7 @@ func applyCyberEvidence(r *contentModerationRuntimeSnapshot, in CyberPolicyRecor
 	l.InputExcerpt = e.excerpt
 	l.EngineMeta = &ContentModerationEngineMeta{
 		Engine: ContentModerationEngineOpenCodeGo, Model: a.model, RulesVersion: openCodeReviewVersion,
-		CyberInputKind: e.kind, CyberHasParent: e.hasParent, CyberHasResponseID: e.hasResponse, CyberTextRunes: e.runes, CyberExcerptMode: e.mode,
+		CyberInputKind: e.kind, CyberEmptyReason: e.detail, CyberHasParent: e.hasParent, CyberHasResponseID: e.hasResponse, CyberTextRunes: e.runes, CyberExcerptMode: e.mode,
 		CyberStage: a.stage, CyberScore: a.score, CyberThreshold: a.threshold,
 	}
 }

@@ -71,6 +71,16 @@ func suspiciousReviewText(text string) bool {
 
 func screenReviewText(text string) (string, bool) {
 	folded := foldReviewKeyword(text)
+	if word, ok := screenSingleReviewWindow(text, folded); ok {
+		return word, true
+	}
+	if reviewCyberCombination(text, folded) {
+		return "protected_boundary_review", true
+	}
+	return "", false
+}
+
+func screenSingleReviewWindow(text, folded string) (string, bool) {
 	if word, ok := reviewTriggers.Match(folded); ok {
 		return word, true
 	}
@@ -432,7 +442,7 @@ func focusReviewText(text string) (string, error) {
 	}
 	source := []rune(text)
 	var out strings.Builder
-	const span = 512
+	const span = cyberComboStep
 	const overlap = 128
 	used, last := 0, 0
 	add := func(start, end int) bool {
@@ -462,8 +472,16 @@ func focusReviewText(text string) (string, error) {
 		if end > len(source) {
 			end = len(source)
 		}
-		word, _ := screenReviewText(string(source[start:end]))
-		if word != "" {
+		window := string(source[start:end])
+		word, _ := screenSingleReviewWindow(window, foldReviewKeyword(window))
+		// Preserve both halves of a distributed combination, including when a
+		// different keyword would have made the ordinary excerpt non-empty.
+		comboEnd := min(i+cyberComboSpan, len(source))
+		combined := cyberComboWindow(string(source[i:comboEnd]))
+		if combined {
+			end = comboEnd
+		}
+		if word != "" || combined {
 			if !add(start, end) {
 				return "", errReviewDense
 			}
