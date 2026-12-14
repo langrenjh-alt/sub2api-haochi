@@ -5062,7 +5062,7 @@ func buildCyberSessionBlockedOpsEntry(meta cyberPolicyOpsErrorMeta) *service.Ops
 		CreatedAt:         meta.CreatedAt,
 		// AccountID 有意不设：请求在账号选择前即被拒绝。
 	}
-	if meta.SessionBlockKey == service.CyberContinuationResponse || meta.SessionBlockKey == service.CyberContinuationReplay || meta.SessionBlockKey == service.CyberContinuationMixed {
+	if meta.SessionBlockKey == service.CyberContinuationResponse || meta.SessionBlockKey == service.CyberContinuationReplay || meta.SessionBlockKey == service.CyberContinuationMixed || meta.SessionBlockKey == service.CyberContinuationChain {
 		entry.ErrorBody = "continuation=" + meta.SessionBlockKey
 	} else if meta.SessionBlockKey != "" {
 		entry.ErrorBody = "session_block_key=" + meta.SessionBlockKey

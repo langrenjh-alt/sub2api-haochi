@@ -47,6 +47,7 @@ type ContentModerationEngineMeta struct {
 	CyberStage         string   `json:"cyber_stage,omitempty"`
 	CyberScore         *float64 `json:"cyber_score,omitempty"`
 	CyberThreshold     float64  `json:"cyber_threshold,omitempty"`
+	CyberScoreRequired bool     `json:"cyber_score_required,omitempty"`
 	UpstreamFiltered   bool     `json:"upstream_filtered,omitempty"`
 	Engine             string   `json:"engine"`
 	Model              string   `json:"model"`

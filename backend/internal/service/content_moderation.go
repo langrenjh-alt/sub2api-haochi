@@ -338,6 +338,7 @@ type ContentModerationModelFilter struct {
 }
 
 type ContentModerationCheckInput struct {
+	reviewLong         bool             // Measured on this turn, before excerpt selection.
 	reviewSkips        reviewImageSkips // Populated only after a local OpenCode Go text hit.
 	riskControlLogOnly bool             // Captured at admission and retained by asynchronous tasks.
 	RequestID          string
@@ -915,7 +916,9 @@ func (s *ContentModerationService) TestAPIKeys(ctx context.Context, input TestCo
 		latency := int(time.Since(start).Milliseconds())
 		keyHash := scopedModerationKeyHash(key, cfg.Engine)
 		if err != nil {
-			s.markAPIKeyError(key, err.Error(), latency, httpStatus, cfg.Engine)
+			if !errors.Is(err, errMissingCyberScore) {
+				s.markAPIKeyError(key, err.Error(), latency, httpStatus, cfg.Engine)
+			}
 		} else {
 			s.markAPIKeySuccess(key, latency, httpStatus, cfg.Engine)
 			if keyAudits != nil || auditResult == nil || result.upstreamFiltered() {
@@ -930,6 +933,9 @@ func (s *ContentModerationService) TestAPIKeys(ctx context.Context, input TestCo
 		}
 		status := s.apiKeyStatusForHash(idx, keyHash, maskSecretTail(key), configured)
 		status.LastTested = true
+		if errors.Is(err, errMissingCyberScore) {
+			status.LastError = err.Error()
+		}
 		items = append(items, status)
 	}
 	return &TestContentModerationAPIKeysResult{Items: items, AuditResult: auditResult, KeyAudits: keyAudits, ImageCount: imageCount}, nil
@@ -1210,6 +1216,7 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 		s.recordSkippedImages(input, cfg)
 		return allow, nil
 	}
+	input.reviewLong = review && longReviewText(content.Text)
 	// Mixed inputs are focused after sanitization, so cache keys still
 	// reflect the complete text and only the images actually reviewed.
 	if review && len(content.Images) == 0 {
@@ -1309,6 +1316,9 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 	var moderationInput any
 	if review {
 		moderationInput = reviewInputParts(content)
+		if input.reviewLong && needsExplicitCyber(content.Text) {
+			moderationInput = scoredCyberInput{moderationInput}
+		}
 	} else {
 		moderationInput = content.ModerationInput()
 	}
@@ -1372,6 +1382,9 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 			s.asyncErrors.Add(1)
 		}
 		if review {
+			if errors.Is(err, errMissingCyberScore) {
+				return s.reviewUnavailable(input, cfg, err)
+			}
 			if s.preBlockAPIKeyAvailableCount(cfg.apiKeys(), cfg.Engine) == 0 {
 				if d := s.reviewKeywordFallback(input, cfg, content); d != nil {
 					return d
@@ -2275,7 +2288,7 @@ func (s *ContentModerationService) callModeration(ctx context.Context, cfg *Cont
 		if trackLoad {
 			s.finishModerationAPIKeyCall(key, latency, false, cfg.Engine)
 		}
-		if errors.Is(err, errReviewImageRejected) {
+		if errors.Is(err, errReviewImageRejected) || errors.Is(err, errMissingCyberScore) {
 			return nil, err
 		}
 		s.markAPIKeyError(key, err.Error(), latency, httpStatus, cfg.Engine)

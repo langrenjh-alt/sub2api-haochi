@@ -434,10 +434,14 @@ func reviewOverBudget(text string) bool {
 // Scan the whole latest turn first; keep local keyword checks and hashing on
 // the original. Merge overlapping risk windows, preserving the tail. Large
 // unrelated code and history are never sent just to fill the budget.
-func focusReviewText(text string) (string, error) {
+func longReviewText(text string) bool {
 	// Begin selecting excerpts here. This is not the remote review limit.
 	const focusAfterRunes = 12000
-	if len(text) <= focusAfterRunes || utf8.RuneCountInString(text) <= focusAfterRunes {
+	return len(text) > focusAfterRunes && utf8.RuneCountInString(text) > focusAfterRunes
+}
+
+func focusReviewText(text string) (string, error) {
+	if !longReviewText(text) {
 		return text, nil
 	}
 	source := []rune(text)

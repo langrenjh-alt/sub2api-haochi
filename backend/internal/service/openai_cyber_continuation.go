@@ -22,6 +22,7 @@ type continuationShape struct {
 	parent         string
 	replay         bool
 	stable, detail string
+	chain          []string
 }
 
 var strongToolCallID = regexp.MustCompile(`^(?:call|fc)_[a-zA-Z0-9_-]{12,256}$`)
@@ -97,6 +98,7 @@ func responseContinuation(body []byte) continuationShape {
 	}
 	other.detail = "ambiguous_envelope"
 	root := gjson.ParseBytes(body)
+	envelope := root
 	wrapped := false
 	if !singleContinuationFields(root) {
 		return other
@@ -159,6 +161,7 @@ func responseContinuation(body []byte) continuationShape {
 		sh.kind = "tool_output"
 		if count != tools {
 			sh.kind = "tool_with_context"
+			sh.chain = mixedToolChain(envelope, root, wrapped)
 			// No weaker fingerprint for nested envelopes carrying extra data.
 			if !wrapped {
 				sh.stable = mixedToolDigest(root)
@@ -216,6 +219,12 @@ func (a *cyberAdmission) continuationKeys(sh continuationShape, deniedID string,
 		if sh.stable != "" {
 			keys = append(keys, a.continuationKey("mixed", sh.stable))
 		}
+		for _, digest := range sh.chain {
+			keys = append(keys, a.continuationKey("chain", digest))
+			if !lookup {
+				break
+			}
+		}
 	}
 	return keys
 }
@@ -225,6 +234,7 @@ const (
 	CyberContinuationResponse = "refused_response"
 	CyberContinuationReplay   = "tool_replay"
 	CyberContinuationMixed    = "mixed_tool_replay"
+	CyberContinuationChain    = "tool_chain"
 )
 
 func (s *OpenAIGatewayService) FindBlockedCyberContinuation(ctx context.Context, trace *CyberReviewTrace, key *APIKey, body []byte) string {
@@ -260,6 +270,11 @@ func (s *OpenAIGatewayService) FindBlockedCyberContinuation(ctx context.Context,
 			}
 			if sh.stable != "" && candidate == a.continuationKey("mixed", sh.stable) {
 				return CyberContinuationMixed
+			}
+			for _, d := range sh.chain {
+				if candidate == a.continuationKey("chain", d) {
+					return CyberContinuationChain
+				}
 			}
 			return CyberContinuationResponse
 		}

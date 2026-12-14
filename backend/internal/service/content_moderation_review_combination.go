@@ -24,6 +24,9 @@ var ordinaryComboActions = strings.NewReplacer(
 )
 
 func cyberCombinationSection(f string) bool {
+	if gameReviewSignal(f) != "" {
+		return true
+	}
 	if !cyberChangeCue(f) {
 		return false
 	}
@@ -82,7 +85,7 @@ func cyberComboWindow(raw string) bool {
 // Keep original offsets in runes. The same windows are revisited by the
 // excerpt builder, even if an older dictionary hit was found elsewhere.
 func reviewCyberCombination(text, folded string) bool {
-	if !cyberChangeCue(folded) {
+	if !cyberChangeCue(folded) && !gameContext(folded) {
 		return false
 	}
 	if utf8.RuneCountInString(text) <= cyberComboSpan {

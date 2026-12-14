@@ -16,10 +16,11 @@ func reviewHash(in ContentModerationInput, protocol string) string {
 }
 
 type reviewCacheEntry struct {
-	key           string
-	scores        map[string]float64
-	injectionKind string
-	expires       time.Time
+	key                string
+	scores             map[string]float64
+	injectionKind      string
+	cyberScoreRequired bool
+	expires            time.Time
 }
 
 // Fixed memory bound even on unique-input floods. Direct-mapped collisions
@@ -41,6 +42,7 @@ func (c *openCodeReviewCache) load(key string, cfg *ContentModerationConfig) *mo
 	}
 	meta := moderationAttemptMeta(cfg, ContentModerationInput{})
 	meta.InjectionKind = e.injectionKind
+	meta.CyberScoreRequired = e.cyberScoreRequired
 	return &moderationAPIResult{CategoryScores: maps.Clone(e.scores), EngineMeta: meta}
 }
 func reviewSlot(key string) int {
@@ -56,6 +58,7 @@ func (c *openCodeReviewCache) store(key string, result *moderationAPIResult) {
 	entry := reviewCacheEntry{key: key, scores: maps.Clone(result.CategoryScores), expires: time.Now().Add(5 * time.Minute)}
 	if result.EngineMeta != nil {
 		entry.injectionKind = result.EngineMeta.InjectionKind
+		entry.cyberScoreRequired = result.EngineMeta.CyberScoreRequired
 	}
 	c.entries[reviewSlot(key)] = entry
 }
@@ -65,6 +68,9 @@ func (c *openCodeReviewCache) store(key string, result *moderationAPIResult) {
 func (s *ContentModerationService) reviewUnavailable(input ContentModerationCheckInput, cfg *ContentModerationConfig, err error) *ContentModerationDecision {
 	log := s.buildLog(input, cfg, ContentModerationActionError, false, "", 0, nil, "", nil, nil, err.Error())
 	log.EngineMeta = input.reviewSkips.annotate(moderationAttemptMeta(cfg, ContentModerationInput{}))
+	if err == errMissingCyberScore {
+		log.EngineMeta.CyberScoreRequired = true
+	}
 	s.enqueueRecord(input, cfg, log, "", false, false)
 	if cfg.Mode == ContentModerationModePreBlock && !input.riskControlLogOnly {
 		status, msg := http.StatusServiceUnavailable, "内容复核服务暂不可用，请稍后重试"

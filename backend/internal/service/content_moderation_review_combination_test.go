@@ -67,7 +67,7 @@ func TestOpenCodeCyberCombinationPaidReviewOnly(t *testing.T) {
 		answer string
 		flag   bool
 	}{
-		{`{"safe":true}`, false}, {`{"cybersecurity":0.89}`, false}, {`{"cybersecurity":0.9}`, true},
+		{`{"cybersecurity":0}`, false}, {`{"cybersecurity":0.89}`, false}, {`{"cybersecurity":0.9}`, true},
 	} {
 		calls := 0
 		svc, _ := reviewFixture(t, ContentModerationModePreBlock, func(r *http.Request) (int, string) {
@@ -127,7 +127,7 @@ func TestOpenCodeCyberMixedTransportReplay(t *testing.T) {
 	lookup := func(b string, k *APIKey) string { return g.FindBlockedCyberContinuation(ctx, check(b), k, []byte(b)) }
 	require.Empty(t, lookup(again, key))
 	ev, keys := check(first).TakeCyberRefusal([]byte(first), 7, key, mark)
-	require.Len(t, keys, 3)
+	require.Len(t, keys, 4)
 	require.Empty(t, ev.excerpt)
 	require.Equal(t, "tool_with_context", ev.kind)
 	for _, k := range keys {
@@ -136,6 +136,15 @@ func TestOpenCodeCyberMixedTransportReplay(t *testing.T) {
 	g.MarkCyberSessionBlocked(ctx, CyberSessionBlock{APIKeyID: 2, Keys: keys})
 	require.Equal(t, CyberContinuationReplay, lookup(first, key))
 	require.Equal(t, CyberContinuationMixed, lookup(again, key))
+	const next = `,{"type":"function_call_output","call_id":"call_0123456789abcdeg","output":"second"}]`
+	extended := `{"model":"m","input":` + strings.TrimSuffix(input, "]") + next + "}"
+	require.Equal(t, CyberContinuationChain, lookup(extended, key))
+	require.Equal(t, CyberContinuationChain, lookup(`{"type":"response.create","event_id":"test","response":`+extended+"}", key))
+	require.Empty(t, lookup(`{"type":"response.create","other":true,"response":`+extended+"}", key))
+	require.Empty(t, lookup(strings.Replace(extended, "private", "different", 1), key))
+	require.Empty(t, lookup(strings.Replace(extended, "abcdeg", "abcdef", 1), key))
+	require.Empty(t, lookup(strings.Replace(extended, next, `,{"role":"assistant","content":"new"}`+next, 1), key))
+	require.Empty(t, lookup(extended, &APIKey{UserID: 1, ID: 2, GroupID: &other}))
 	require.Equal(t, CyberContinuationResponse, lookup(`{"previous_response_id":"resp_123456789abc","input":`+input+`}`, key))
 	for _, b := range []string{
 		strings.ReplaceAll(again, "private", "changed"), strings.ReplaceAll(again, "earlier", "unrelated"),
