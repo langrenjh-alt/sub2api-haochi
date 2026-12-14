@@ -1,12 +1,18 @@
 import { apiClient } from '../client'
 
 export type ModerationMode = 'off' | 'observe' | 'pre_block'
-export type ModerationEngine = 'openai' | 'typesafe'
+export type ModerationEngine = 'openai' | 'typesafe' | 'opencode_go'
 export interface ModerationEngineMeta {
   engine: ModerationEngine
   model: string
   rules_version: string
   skipped_images: number
+  image_skip_reason?: string
+  upstream_filtered?: boolean
+  cyber_stage?: 'local_clear' | 'review_pass' | 'review_unavailable' | 'no_key' | 'not_sampled' | 'no_user_text'
+  cyber_score?: number
+  cyber_threshold?: number
+  injection_kind?: 'jailbreak' | 'prompt_extraction' | 'system_override'
 }
 export type KeywordBlockingMode = 'keyword_only' | 'keyword_and_api' | 'api_only'
 export type ContentModerationModelFilterType = 'all' | 'include' | 'exclude'
@@ -31,8 +37,16 @@ export interface SearchContentModerationAccountsParams {
 }
 
 export interface ContentModerationConfig {
+  opencode_go_rules?: {
+    version: string
+    community: string[]
+    additional: string[]
+    international?: string[]
+    locales?: string[]
+    effective_terms?: number
+  }
   engine?: ModerationEngine
-  engine_configs?: Record<ModerationEngine, ContentModerationConfig>
+  engine_configs?: Partial<Record<ModerationEngine, ContentModerationConfig>>
   enabled: boolean
   mode: ModerationMode
   base_url: string
@@ -103,10 +117,13 @@ export interface TestContentModerationAPIKeysPayload {
 export interface TestContentModerationAPIKeysResponse {
   items: ContentModerationAPIKeyStatus[]
   audit_result?: ContentModerationTestAuditResult
+  key_audits?: (ContentModerationTestAuditResult | null)[]
   image_count: number
 }
 
 export interface ContentModerationTestAuditResult {
+  filter_reason?: 'content_filter' | 'refusal'
+  reference_scores?: Record<string, number>
   engine_meta?: ModerationEngineMeta
   flagged: boolean
   highest_category: string
@@ -340,7 +357,16 @@ export async function clearFlaggedHashes(): Promise<ClearFlaggedHashesResponse> 
   return data
 }
 
+type ReviewMeter = { status: 'ok' | 'rate-limited'; percent: number; resets_at: string }
+export type ReviewUsage = Record<'rolling' | 'weekly' | 'monthly', ReviewMeter>
+
+export async function reviewUsage(keyHash: string): Promise<ReviewUsage> {
+  const { data } = await apiClient.post<ReviewUsage>('/admin/risk-control/opencode-go/usage', { key_hash: keyHash })
+  return data
+}
+
 export const riskControlAPI = {
+  reviewUsage,
   getConfig,
   updateConfig,
   searchAccounts,

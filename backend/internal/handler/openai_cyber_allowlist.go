@@ -14,5 +14,17 @@ func (h *OpenAIGatewayHandler) findBlockedCyberSessionForAPIKey(c *gin.Context, 
 	if apiKey == nil || h.cyberPolicyLogOnly(c, apiKey) {
 		return ""
 	}
+	if key := h.findBlockedContinuation(c, apiKey, body); key != "" {
+		return key
+	}
 	return findBlockedCyberSessionKey(c.Request.Context(), h.gatewayService, apiKey.ID, c, body)
+}
+
+func cyberTraceForTurn(c *gin.Context) *service.CyberReviewTrace {
+	raw, _ := c.Get(cyberReviewTraceKey)
+	trace, _ := raw.(*service.CyberReviewTrace)
+	return trace
+}
+func (h *OpenAIGatewayHandler) findBlockedContinuation(c *gin.Context, key *service.APIKey, body []byte) string {
+	return h.gatewayService.FindBlockedCyberContinuation(c.Request.Context(), cyberTraceForTurn(c), key, body)
 }

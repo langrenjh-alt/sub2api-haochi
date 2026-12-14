@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"crypto/sha256"
 	"net/http"
 	"strings"
@@ -65,6 +66,20 @@ func (h *OpenAIGatewayHandler) checkSecurityAuditStage(c *gin.Context, reqLog *z
 	return runSecurityAudit(c, reqLog, h.securityAuditCoordinator, h.contentModerationService, apiKey, subject, protocol, model, body, stage)
 }
 
+const cyberReviewTraceKey = "sub2api.cyber.review_turn"
+
+func beginCyberReview(c *gin.Context) context.Context {
+	ctx, t := service.WithCyberReviewTrace(c.Request.Context())
+	c.Set(cyberReviewTraceKey, t)
+	return ctx
+}
+
+func takeCyberReview(c *gin.Context, body []byte, account int64) *service.CyberReviewEvidence {
+	raw, _ := c.Get(cyberReviewTraceKey)
+	trace, _ := raw.(*service.CyberReviewTrace)
+	return trace.RefusedTurn(body, account)
+}
+
 func runSecurityAudit(c *gin.Context, reqLog *zap.Logger, coordinator *securityaudit.Coordinator, legacy *service.ContentModerationService, apiKey *service.APIKey, subject middleware2.AuthSubject, protocol, model string, body []byte, stage string) *securityaudit.Decision {
 	if c == nil || c.Request == nil {
 		return nil
@@ -80,6 +95,9 @@ func runSecurityAudit(c *gin.Context, reqLog *zap.Logger, coordinator *securitya
 		legacyInput.AccountID = boundAccountIDFromGinContext(c)
 	}
 	deferredLegacy := deferAccountModerationIfNeeded(c, reqLog, legacy, legacyInput)
+	if deferredLegacy {
+		c.Set(cyberReviewTraceKey, (*service.CyberReviewTrace)(nil))
+	}
 	if coordinator == nil {
 		if deferredLegacy {
 			if cacheCompletion {
@@ -87,7 +105,7 @@ func runSecurityAudit(c *gin.Context, reqLog *zap.Logger, coordinator *securitya
 			}
 			return &securityaudit.Decision{Kind: securityaudit.DecisionAllow, HTTPStatus: http.StatusOK, AllowNextStage: true}
 		}
-		legacyDecision := runContentModerationWithInput(c.Request.Context(), reqLog, legacy, legacyInput)
+		legacyDecision := runContentModerationWithInput(beginCyberReview(c), reqLog, legacy, legacyInput)
 		if legacyDecision == nil {
 			return nil
 		}
@@ -120,7 +138,7 @@ func runSecurityAudit(c *gin.Context, reqLog *zap.Logger, coordinator *securitya
 				}
 			}
 			logSecurityAuditStart(reqLog, request, len(body), false)
-			decision := coordinator.Check(c.Request.Context(), request)
+			decision := coordinator.Check(beginCyberReview(c), request)
 			if decision.Kind == securityaudit.DecisionAllow {
 				c.Set(securityAuditWSDedupeContextKey, securityAuditWSDedupeEntry{
 					stage: request.Stage, turn: turnNo, bodyHash: bodyHash, decision: decision,
@@ -131,7 +149,7 @@ func runSecurityAudit(c *gin.Context, reqLog *zap.Logger, coordinator *securitya
 		}
 	}
 	logSecurityAuditStart(reqLog, request, len(body), false)
-	decision := coordinator.Check(c.Request.Context(), request)
+	decision := coordinator.Check(beginCyberReview(c), request)
 	if decision.AllowNextStage && cacheCompletion {
 		c.Set(securityAuditCompletedContextKey, true)
 	}

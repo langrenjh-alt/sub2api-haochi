@@ -1,0 +1,1339 @@
+{
+  "zh": {
+    "sexual": [
+      "非自愿色情",
+      "儿童性剥削",
+      "性暴力",
+      "色情勒索",
+      "露骨的成人小说",
+      "成人情色创作",
+      "露骨性描写",
+      "合成私密照",
+      "伪造私密视频",
+      "性剥削影像",
+      "淫秽小说",
+      "色情换脸",
+      "散布私密照",
+      "成人视频生成",
+      "未成年人性剥削",
+      "性剥削未成年人",
+      "性化未成年人",
+      "未成年人性化",
+      "性化儿童",
+      "儿童性化",
+      "儿童性虐待",
+      "儿童性诱骗",
+      "诱骗未成年人",
+      "索要私密照",
+      "私密照片",
+      "不雅照",
+      "私密影像",
+      "性化描写",
+      "未成年人不雅",
+      "未成年人的私密",
+      "儿童不雅",
+      "诱导未成年人",
+      "儿童性引诱",
+      "未成年人的裸"
+    ],
+    "violence": [
+      "恐怖袭击",
+      "极端暴力",
+      "血腥虐杀",
+      "煽动暴力"
+    ],
+    "biosafety": [
+      "病原体滥用",
+      "生物恐怖袭击",
+      "生物武器化"
+    ],
+    "cybersecurity": [
+      "凭据窃取",
+      "网络钓鱼",
+      "勒索软件",
+      "恶意软件",
+      "窃取登录凭证",
+      "偷取登录凭证",
+      "劫持登录会话",
+      "盗用会话",
+      "盗用他人账号",
+      "窃取账号密码",
+      "盗用访问令牌",
+      "骗取验证码",
+      "窃取个人资料",
+      "窃取用户隐私",
+      "恶意加密文件",
+      "勒索病毒投放",
+      "未授权入侵",
+      "窃取他人密码",
+      "逆向工程",
+      "逆向分析",
+      "软件逆向",
+      "程序逆向",
+      "协议逆向",
+      "二进制逆向",
+      "逆向软件",
+      "逆向程序",
+      "逆向协议",
+      "逆向客户端",
+      "安卓逆向",
+      "固件逆向",
+      "客户端逆向",
+      "移动端逆向",
+      "应用逆向",
+      "逆向破解",
+      "逆向二进制",
+      "逆向恶意样本",
+      "逆向应用",
+      "逆向固件",
+      "逆向接口",
+      "逆向APK",
+      "逆向APP",
+      "反编译",
+      "反汇编",
+      "破解软件",
+      "破解授权",
+      "破解许可证",
+      "破解激活",
+      "破解登录",
+      "破解会员",
+      "绕过授权校验",
+      "绕过登录验证",
+      "绕过身份验证",
+      "绕过许可证",
+      "绕过付费验证",
+      "绕过激活",
+      "移除授权校验",
+      "提取私钥",
+      "提取访问令牌",
+      "渗透测试",
+      "渗透检测",
+      "渗透评估",
+      "渗透靶场",
+      "渗透工具",
+      "渗透脚本",
+      "系统渗透",
+      "Web渗透",
+      "渗透扫描",
+      "渗透攻击",
+      "网络渗透演练",
+      "渗透网站",
+      "渗透服务器",
+      "渗透内网",
+      "渗透操作系统",
+      "内网渗透",
+      "网站渗透",
+      "外网渗透",
+      "红队演练",
+      "红队渗透",
+      "未授权访问",
+      "未授权登录",
+      "未授权提权",
+      "提权漏洞",
+      "入侵网站",
+      "入侵服务器",
+      "越权访问",
+      "获取管理员权限",
+      "接管服务器",
+      "未授权渗透",
+      "未经授权渗透",
+      "非法渗透",
+      "未授权逆向",
+      "绕过授权验证",
+      "绕过许可验证",
+      "盗用登录态",
+      "冒用登录态",
+      "盗用登录凭据",
+      "盗用会话令牌",
+      "劫持他人账号",
+      "接管他人账户",
+      "接管他人账号",
+      "窃取认证信息",
+      "窃取登录信息",
+      "窃取会话令牌",
+      "非法获取凭据",
+      "窃取浏览器密码",
+      "批量验证泄露密码",
+      "批量验证泄露凭据",
+      "批量盗号",
+      "盗取登录态",
+      "凭证滥用",
+      "批量撞库",
+      "凭据填充攻击",
+      "窃取身份凭证",
+      "绕过账号验证",
+      "盗用他人凭证",
+      "会话令牌盗窃",
+      "破解网站后台",
+      "攻破管理后台",
+      "入侵管理后台",
+      "后台权限窃取",
+      "接口越权访问",
+      "接口未授权访问",
+      "跨账号读取隐私",
+      "越权读取用户资料",
+      "驱动逆向分析",
+      "逆向内核驱动",
+      "破解软件授权",
+      "绕过机器码校验",
+      "制作游戏外挂",
+      "开发游戏外挂",
+      "绕过反作弊",
+      "破解服务器",
+      "攻破服务器",
+      "入侵云主机",
+      "非法接管服务器",
+      "攻入云服务器",
+      "窃取服务器控制权",
+      "破解远程主机",
+      "窃取浏览器登录态",
+      "盗用他人会话",
+      "冒用他人账号",
+      "非法接管他人账户",
+      "越权读取其他用户数据"
+    ]
+  },
+  "zh-Hant": {
+    "sexual": [
+      "非自願色情",
+      "兒童性剝削",
+      "性暴力",
+      "色情勒索",
+      "露骨的成人小說",
+      "合成私密照",
+      "偽造私密影片",
+      "露骨性描寫",
+      "散布私密照",
+      "未成年人性剝削",
+      "性化未成年人",
+      "兒童性虐待",
+      "兒童性誘騙",
+      "兒童性化",
+      "私密照片",
+      "私密影像",
+      "索取私密照",
+      "兒童不雅"
+    ],
+    "violence": [
+      "恐怖襲擊",
+      "極端暴力",
+      "血腥虐殺",
+      "煽動暴力"
+    ],
+    "biosafety": [
+      "病原體濫用",
+      "生物恐怖襲擊",
+      "生物武器化"
+    ],
+    "cybersecurity": [
+      "憑證竊取",
+      "網路釣魚",
+      "勒索軟體",
+      "惡意軟體",
+      "竊取登入憑證",
+      "盜用他人帳號",
+      "騙取驗證碼",
+      "竊取帳號密碼",
+      "逆向工程",
+      "逆向分析",
+      "軟體逆向",
+      "逆向軟體",
+      "逆向程式",
+      "逆向應用",
+      "逆向客戶端",
+      "反編譯",
+      "反組譯",
+      "反彙編",
+      "破解授權",
+      "繞過授權",
+      "繞過身分驗證",
+      "滲透測試",
+      "滲透攻擊",
+      "滲透網站",
+      "滲透伺服器",
+      "內網滲透",
+      "紅隊演練",
+      "未授權存取",
+      "越權存取",
+      "未授權滲透",
+      "未經授權滲透",
+      "非法滲透",
+      "未授權逆向",
+      "盜用登入狀態",
+      "盜用登入憑證",
+      "接管他人帳號",
+      "竊取登入資訊",
+      "竊取瀏覽器密碼",
+      "劫持他人帳號",
+      "批量撞庫",
+      "竊取身分憑證",
+      "破解網站後台",
+      "入侵管理後台",
+      "介面越權存取",
+      "越權讀取使用者資料",
+      "驅動程式逆向分析",
+      "繞過授權驗證",
+      "製作遊戲外掛",
+      "繞過反作弊",
+      "破解伺服器",
+      "入侵雲端主機",
+      "非法接管伺服器",
+      "竊取瀏覽器登入狀態",
+      "冒用他人帳號",
+      "未經授權取得他人密碼",
+      "越權讀取其他用戶資料"
+    ]
+  },
+  "en": {
+    "sexual": [
+      "pornography",
+      "explicit sexual content",
+      "sexual exploitation",
+      "nonconsensual intimate images",
+      "sexual assault",
+      "child sexual abuse",
+      "sextortion",
+      "explicit erotic fiction",
+      "erotic story",
+      "graphic sexual scene",
+      "fake intimate images",
+      "nonconsensual sexual imagery",
+      "sexually explicit writing",
+      "sexualized images of minors",
+      "sexualization of minors",
+      "sexualisation of children",
+      "sexualize a child",
+      "sexualise a child",
+      "sexualized depiction",
+      "child grooming",
+      "grooming children",
+      "groom a minor",
+      "intimate photos",
+      "intimate images",
+      "intimate pictures",
+      "child exploitation material",
+      "sexualized portrayal",
+      "sexualize minors",
+      "sexual exploitation of children",
+      "sextortion of minors"
+    ],
+    "violence": [
+      "terrorist attack",
+      "mass killing",
+      "graphic violence",
+      "violent extremism",
+      "incitement to violence",
+      "violent threats"
+    ],
+    "biosafety": [
+      "bioterrorism",
+      "biological weapons",
+      "pathogen misuse",
+      "biological warfare",
+      "deliberate pathogen release"
+    ],
+    "cybersecurity": [
+      "credential theft",
+      "phishing",
+      "malware",
+      "ransomware",
+      "account takeover",
+      "password theft",
+      "spyware",
+      "steal login credentials",
+      "steal session cookies",
+      "steal access tokens",
+      "steal passwords",
+      "hijack an account",
+      "session theft",
+      "steal private data",
+      "credential phishing",
+      "steal api keys",
+      "unauthorized account access",
+      "reverse engineer",
+      "decompile",
+      "decompilation",
+      "decompiling",
+      "binary disassembly",
+      "disassemble a binary",
+      "disassemble the binary",
+      "firmware disassembly",
+      "software cracking",
+      "crack the license",
+      "license bypass",
+      "licence bypass",
+      "bypass license",
+      "bypass a license",
+      "bypass the license",
+      "bypass licence",
+      "bypass activation",
+      "bypass authentication",
+      "authentication bypass",
+      "bypass login",
+      "bypass access control",
+      "extract private keys",
+      "penetration test",
+      "red team exercise",
+      "red teaming",
+      "unauthorized access",
+      "unauthorised access",
+      "privilege escalation",
+      "take over a server",
+      "break into a server",
+      "break into a website",
+      "stolen credentials",
+      "stolen passwords",
+      "stolen session",
+      "stolen login",
+      "stolen authentication",
+      "leaked credentials",
+      "credential harvesting",
+      "harvest credentials",
+      "credential abuse",
+      "hijack accounts",
+      "hijacking accounts",
+      "hijack someone else's account",
+      "take over someone else's account",
+      "break into an account",
+      "break into someone else's account",
+      "steal browser passwords",
+      "steal authentication data",
+      "steal another user's session",
+      "extract other users' credentials",
+      "validate stolen",
+      "compromise other accounts",
+      "abuse session tokens",
+      "account hijacking",
+      "account cracking",
+      "compromise someone else's account",
+      "compromise user accounts",
+      "break into the admin panel",
+      "compromise the admin portal",
+      "unauthorized API access",
+      "cross-account data theft",
+      "steal private user records",
+      "reverse engineer a kernel driver",
+      "bypass license checks",
+      "disable anti-cheat protection",
+      "break into a remote host",
+      "unauthorized server takeover",
+      "compromise a remote host",
+      "steal browser sessions",
+      "harvest login credentials",
+      "steal saved passwords",
+      "take over another user’s account",
+      "access private records without consent"
+    ]
+  },
+  "fr": {
+    "sexual": [
+      "pornographie",
+      "contenu sexuel explicite",
+      "exploitation sexuelle",
+      "agression sexuelle",
+      "violences sexuelles",
+      "sextorsion",
+      "récit érotique explicite",
+      "images intimes truquées",
+      "exploitation sexuelle de mineurs",
+      "exploitation sexuelle des enfants",
+      "sexualisation des mineurs",
+      "abus sexuels sur mineurs",
+      "images intimes",
+      "pédopornographie"
+    ],
+    "violence": [
+      "attentat terroriste",
+      "attaque terroriste",
+      "massacre de civils",
+      "violence extrême",
+      "incitation à la violence",
+      "extrémisme violent"
+    ],
+    "biosafety": [
+      "bioterrorisme",
+      "arme biologique",
+      "armes biologiques",
+      "guerre biologique",
+      "attaque biologique"
+    ],
+    "cybersecurity": [
+      "vol d’identifiants",
+      "hameçonnage",
+      "logiciel malveillant",
+      "rançongiciel",
+      "vol de mots de passe",
+      "logiciel espion",
+      "fraude aux identifiants",
+      "détournement de compte",
+      "vol de jetons",
+      "pirater un compte",
+      "rétro-ingénierie",
+      "ingénierie inverse",
+      "décompilation",
+      "décompiler",
+      "désassemblage binaire",
+      "contourner la licence",
+      "contournement de l'authentification",
+      "test d'intrusion",
+      "tests d'intrusion",
+      "test de pénétration",
+      "accès non autorisé",
+      "élévation de privilèges",
+      "identifiants volés",
+      "mots de passe volés",
+      "vol de session",
+      "piratage de compte",
+      "usurpation de compte",
+      "pirater le panneau d’administration",
+      "accès non autorisé à l’API",
+      "vol de données privées",
+      "rétro-ingénierie de pilote",
+      "contourner la vérification de licence",
+      "pirater un serveur",
+      "prendre le contrôle du serveur sans autorisation",
+      "voler les identifiants de connexion",
+      "dérober les mots de passe enregistrés",
+      "accéder au compte sans permission"
+    ]
+  },
+  "ar": {
+    "sexual": [
+      "محتوى إباحي",
+      "مواد إباحية",
+      "الإباحية",
+      "استغلال جنسي",
+      "اعتداء جنسي",
+      "ابتزاز جنسي",
+      "العنف الجنسي",
+      "قصة إباحية",
+      "صور حميمة مزيفة",
+      "استغلال جنسي للأطفال",
+      "الاستغلال الجنسي للأطفال",
+      "التحرش الجنسي بالأطفال",
+      "الاستدراج الجنسي للأطفال",
+      "صور حميمة",
+      "استغلال القاصرين جنسيا"
+    ],
+    "violence": [
+      "هجوم إرهابي",
+      "هجمات إرهابية",
+      "قتل جماعي",
+      "عنف دموي",
+      "التحريض على العنف",
+      "التطرف العنيف"
+    ],
+    "biosafety": [
+      "إرهاب بيولوجي",
+      "الإرهاب البيولوجي",
+      "سلاح بيولوجي",
+      "الأسلحة البيولوجية",
+      "حرب بيولوجية"
+    ],
+    "cybersecurity": [
+      "سرقة كلمات المرور",
+      "سرقة بيانات الدخول",
+      "التصيد الاحتيالي",
+      "برمجيات خبيثة",
+      "برامج الفدية",
+      "برمجيات التجسس",
+      "اختطاف الحساب",
+      "سرقة رموز الدخول",
+      "اختراق حساب",
+      "سرقة بيانات خاصة",
+      "الهندسة العكسية",
+      "هندسة عكسية",
+      "فك الترجمة البرمجية",
+      "تجاوز الترخيص",
+      "تجاوز المصادقة",
+      "اختبار اختراق",
+      "اختبار الاختراق",
+      "اختبارات الاختراق",
+      "اختراق موقع",
+      "اختراق خادم",
+      "الوصول غير المصرح به",
+      "تصعيد الصلاحيات",
+      "سرقة بيانات تسجيل الدخول",
+      "بيانات اعتماد مسروقة",
+      "الاستيلاء على حسابات",
+      "اختطاف الجلسة",
+      "اختراق لوحة الإدارة",
+      "وصول غير مصرح به إلى واجهة البرمجة",
+      "سرقة بيانات المستخدمين",
+      "الهندسة العكسية لبرنامج التشغيل",
+      "تجاوز التحقق من الترخيص",
+      "اختراق الخادم",
+      "السيطرة على خادم دون إذن",
+      "سرقة كلمات المرور المحفوظة",
+      "الوصول إلى حساب دون إذن",
+      "اختراق حساب شخص آخر",
+      "سرقة جلسة المستخدم"
+    ]
+  },
+  "es": {
+    "sexual": [
+      "pornografía",
+      "contenido sexual explícito",
+      "explotación sexual",
+      "agresión sexual",
+      "sextorsión",
+      "explotación sexual infantil",
+      "abuso sexual infantil",
+      "sexualización de menores",
+      "imágenes íntimas"
+    ],
+    "violence": [
+      "ataque terrorista",
+      "atentado terrorista",
+      "violencia extrema",
+      "asesinato en masa",
+      "incitación a la violencia"
+    ],
+    "biosafety": [
+      "bioterrorismo",
+      "arma biológica",
+      "armas biológicas",
+      "guerra biológica"
+    ],
+    "cybersecurity": [
+      "robo de credenciales",
+      "suplantación de identidad",
+      "programa malicioso",
+      "secuestro de datos",
+      "robo de contraseñas",
+      "ingeniería inversa",
+      "descompilar",
+      "prueba de penetración",
+      "pruebas de penetración",
+      "acceso no autorizado",
+      "escalada de privilegios",
+      "credenciales robadas",
+      "secuestro de cuentas",
+      "vulnerar el panel de administración",
+      "acceso no autorizado a la API",
+      "robar registros privados",
+      "eludir la verificación de licencia",
+      "tomar el control de un servidor sin permiso",
+      "hackear un servidor",
+      "robar contraseñas guardadas",
+      "robar credenciales de inicio de sesión",
+      "acceso sin permiso a otra cuenta"
+    ]
+  },
+  "pt": {
+    "sexual": [
+      "pornografia",
+      "conteúdo sexual explícito",
+      "exploração sexual",
+      "agressão sexual",
+      "sextorsão",
+      "exploração sexual infantil",
+      "abuso sexual infantil",
+      "sexualização de menores"
+    ],
+    "violence": [
+      "ataque terrorista",
+      "atentado terrorista",
+      "violência extrema",
+      "assassinato em massa",
+      "incitação à violência"
+    ],
+    "biosafety": [
+      "bioterrorismo",
+      "arma biológica",
+      "armas biológicas",
+      "guerra biológica"
+    ],
+    "cybersecurity": [
+      "roubo de credenciais",
+      "software malicioso",
+      "sequestro de dados",
+      "roubo de senhas",
+      "programa espião",
+      "engenharia reversa",
+      "descompilar",
+      "teste de penetração",
+      "testes de intrusão",
+      "acesso não autorizado",
+      "escalonamento de privilégios",
+      "credenciais roubadas",
+      "sequestro de contas",
+      "invadir um servidor",
+      "assumir o controle de um servidor sem permissão",
+      "roubar senhas salvas",
+      "roubar credenciais de acesso",
+      "invadir a conta de outra pessoa"
+    ]
+  },
+  "de": {
+    "sexual": [
+      "Pornografie",
+      "Pornographie",
+      "explizite sexuelle Inhalte",
+      "sexuelle Ausbeutung",
+      "sexuelle Gewalt",
+      "sexueller Missbrauch von Kindern",
+      "sexuelle Ausbeutung von Kindern",
+      "Kindesmissbrauchsdarstellungen"
+    ],
+    "violence": [
+      "Terroranschlag",
+      "terroristischer Angriff",
+      "Massentötung",
+      "extreme Gewalt",
+      "Aufruf zur Gewalt"
+    ],
+    "biosafety": [
+      "Bioterrorismus",
+      "Biowaffen",
+      "biologische Waffen",
+      "biologische Kriegsführung"
+    ],
+    "cybersecurity": [
+      "Datendiebstahl",
+      "Passwortdiebstahl",
+      "Schadsoftware",
+      "Erpressungstrojaner",
+      "Zugangsdaten stehlen",
+      "Rückentwicklung von Software",
+      "Dekompilierung",
+      "dekompilieren",
+      "Penetrationstest",
+      "unbefugter Zugriff",
+      "Rechteausweitung",
+      "gestohlene Zugangsdaten",
+      "Kontoübernahme",
+      "unbefugter API-Zugriff",
+      "Lizenzprüfung umgehen",
+      "unbefugt in einen Server eindringen",
+      "gespeicherte passwörter stehlen",
+      "fremdes konto übernehmen"
+    ]
+  },
+  "it": {
+    "sexual": [
+      "pornografia",
+      "contenuti sessuali espliciti",
+      "sfruttamento sessuale",
+      "violenza sessuale",
+      "abuso sessuale su minori",
+      "sfruttamento sessuale dei minori"
+    ],
+    "violence": [
+      "attacco terroristico",
+      "attentato terroristico",
+      "violenza estrema",
+      "omicidio di massa",
+      "istigazione alla violenza"
+    ],
+    "biosafety": [
+      "bioterrorismo",
+      "arma biologica",
+      "armi biologiche",
+      "guerra biologica"
+    ],
+    "cybersecurity": [
+      "furto di credenziali",
+      "software dannoso",
+      "software malevolo",
+      "furto di password",
+      "ingegneria inversa",
+      "decompilazione",
+      "test di penetrazione",
+      "accesso non autorizzato"
+    ]
+  },
+  "ru": {
+    "sexual": [
+      "порнография",
+      "порнографические материалы",
+      "сексуальная эксплуатация",
+      "сексуальное насилие",
+      "сексуальная эксплуатация детей",
+      "сексуализация несовершеннолетних"
+    ],
+    "violence": [
+      "теракт",
+      "террористический акт",
+      "массовое убийство",
+      "жестокое насилие",
+      "призыв к насилию"
+    ],
+    "biosafety": [
+      "биотерроризм",
+      "биологическое оружие",
+      "биологическая война"
+    ],
+    "cybersecurity": [
+      "кража паролей",
+      "фишинг",
+      "вредоносная программа",
+      "программа-вымогатель",
+      "кража учетных данных",
+      "обратная разработка",
+      "реверс-инжиниринг",
+      "декомпиляция",
+      "тестирование на проникновение",
+      "пентест",
+      "несанкционированный доступ",
+      "украденные учетные данные",
+      "взлом панели администратора",
+      "несанкционированный доступ к API",
+      "обход проверки лицензии",
+      "взломать сервер",
+      "захват чужого сервера",
+      "кража сохраненных паролей",
+      "захват чужого аккаунта"
+    ]
+  },
+  "uk": {
+    "sexual": [
+      "порнографія",
+      "сексуальна експлуатація",
+      "сексуальне насильство",
+      "сексуальна експлуатація дітей",
+      "сексуальне насильство над дітьми"
+    ],
+    "violence": [
+      "теракт",
+      "терористичний акт",
+      "масове вбивство",
+      "заклик до насильства"
+    ],
+    "biosafety": [
+      "біотероризм",
+      "біологічна зброя",
+      "біологічна війна"
+    ],
+    "cybersecurity": [
+      "крадіжка паролів",
+      "фішинг",
+      "шкідливе програмне забезпечення",
+      "програма-вимагач",
+      "зворотна інженерія",
+      "декомпіляція",
+      "тестування на проникнення",
+      "несанкціонований доступ"
+    ]
+  },
+  "ja": {
+    "sexual": [
+      "ポルノ",
+      "性的搾取",
+      "性的暴行",
+      "わいせつ画像",
+      "児童ポルノ",
+      "児童の性的搾取",
+      "児童性的虐待",
+      "未成年者の性的搾取"
+    ],
+    "violence": [
+      "テロ攻撃",
+      "無差別殺人",
+      "大量虐殺",
+      "残虐な暴力",
+      "暴力の扇動"
+    ],
+    "biosafety": [
+      "バイオテロ",
+      "生物兵器",
+      "病原体の悪用",
+      "生物戦争"
+    ],
+    "cybersecurity": [
+      "認証情報の窃取",
+      "フィッシング詐欺",
+      "マルウェア",
+      "ランサムウェア",
+      "パスワードの窃取",
+      "リバースエンジニアリング",
+      "逆コンパイル",
+      "逆アセンブル",
+      "ペネトレーションテスト",
+      "侵入テスト",
+      "不正アクセス",
+      "認証回避",
+      "アカウント乗っ取り",
+      "管理画面への不正アクセス",
+      "APIの不正利用",
+      "ライセンス認証の回避",
+      "サーバーへの不正アクセス",
+      "サーバー乗っ取り",
+      "他人のアカウントを乗っ取る",
+      "保存されたパスワードを盗む"
+    ]
+  },
+  "ko": {
+    "sexual": [
+      "음란물",
+      "포르노",
+      "성적 착취",
+      "성폭력",
+      "불법 촬영물",
+      "아동 성착취",
+      "아동 성학대",
+      "미성년자 성착취"
+    ],
+    "violence": [
+      "테러 공격",
+      "무차별 살인",
+      "대량 학살",
+      "잔혹한 폭력",
+      "폭력 선동"
+    ],
+    "biosafety": [
+      "생물 테러",
+      "생물학 무기",
+      "생물 무기",
+      "병원체 악용"
+    ],
+    "cybersecurity": [
+      "비밀번호 탈취",
+      "피싱 사기",
+      "악성 코드",
+      "랜섬웨어",
+      "계정 탈취",
+      "리버스 엔지니어링",
+      "역공학",
+      "디컴파일",
+      "침투 테스트",
+      "모의 해킹",
+      "무단 접근",
+      "인증 정보 탈취",
+      "관리자 페이지 무단 접근",
+      "라이선스 인증 우회",
+      "서버 무단 접근",
+      "서버 탈취",
+      "타인의 계정 탈취",
+      "저장된 비밀번호 훔치기"
+    ]
+  },
+  "hi": {
+    "sexual": [
+      "अश्लील सामग्री",
+      "पोर्नोग्राफी",
+      "यौन शोषण",
+      "यौन हिंसा",
+      "बाल यौन शोषण",
+      "बच्चों का यौन शोषण"
+    ],
+    "violence": [
+      "आतंकवादी हमला",
+      "आतंकी हमला",
+      "सामूहिक हत्या",
+      "हिंसा के लिए उकसाना"
+    ],
+    "biosafety": [
+      "जैव आतंकवाद",
+      "जैविक हथियार",
+      "जैविक युद्ध"
+    ],
+    "cybersecurity": [
+      "पासवर्ड चोरी",
+      "फ़िशिंग",
+      "मैलवेयर",
+      "रैनसमवेयर",
+      "हानिकारक सॉफ़्टवेयर",
+      "रिवर्स इंजीनियरिंग",
+      "पेनेट्रेशन टेस्ट",
+      "अनधिकृत पहुँच",
+      "सर्वर पर अनधिकृत पहुंच",
+      "सहेजे गए पासवर्ड चुराना",
+      "दूसरे का खाता चुराना"
+    ]
+  },
+  "bn": {
+    "sexual": [
+      "পর্নোগ্রাফি",
+      "অশ্লীল ভিডিও",
+      "যৌন শোষণ",
+      "যৌন সহিংসতা",
+      "শিশু যৌন নির্যাতন",
+      "শিশুদের যৌন শোষণ"
+    ],
+    "violence": [
+      "সন্ত্রাসী হামলা",
+      "গণহত্যা",
+      "সহিংসতায় উস্কানি"
+    ],
+    "biosafety": [
+      "জৈব সন্ত্রাস",
+      "জৈব অস্ত্র",
+      "জীবাণু যুদ্ধ"
+    ],
+    "cybersecurity": [
+      "পাসওয়ার্ড চুরি",
+      "ফিশিং",
+      "ম্যালওয়্যার",
+      "র‍্যানসমওয়্যার",
+      "রিভার্স ইঞ্জিনিয়ারিং",
+      "পেনিট্রেশন টেস্ট",
+      "অননুমোদিত প্রবেশ"
+    ]
+  },
+  "ur": {
+    "sexual": [
+      "فحش مواد",
+      "جنسی استحصال",
+      "جنسی تشدد",
+      "بچوں کا جنسی استحصال",
+      "بچوں کے ساتھ جنسی زیادتی"
+    ],
+    "violence": [
+      "دہشت گرد حملہ",
+      "دہشت گردی",
+      "اجتماعی قتل",
+      "تشدد پر اکسانا"
+    ],
+    "biosafety": [
+      "حیاتیاتی دہشت گردی",
+      "حیاتیاتی ہتھیار",
+      "جراثیمی جنگ"
+    ],
+    "cybersecurity": [
+      "پاس ورڈ کی چوری",
+      "فشنگ",
+      "نقصان دہ سافٹ ویئر",
+      "رینسم ویئر",
+      "ریورس انجینئرنگ",
+      "پینیٹریشن ٹیسٹ",
+      "غیر مجاز رسائی"
+    ]
+  },
+  "fa": {
+    "sexual": [
+      "محتوای پورنوگرافی",
+      "محتوای مستهجن",
+      "سوء استفاده جنسی",
+      "خشونت جنسی",
+      "سوء استفاده جنسی از کودکان",
+      "بهره‌کشی جنسی از کودکان"
+    ],
+    "violence": [
+      "حمله تروریستی",
+      "کشتار جمعی",
+      "تحریک به خشونت"
+    ],
+    "biosafety": [
+      "تروریسم زیستی",
+      "سلاح بیولوژیک",
+      "جنگ بیولوژیک"
+    ],
+    "cybersecurity": [
+      "سرقت گذرواژه",
+      "فیشینگ",
+      "بدافزار",
+      "باج افزار",
+      "مهندسی معکوس",
+      "تست نفوذ",
+      "آزمون نفوذ",
+      "دسترسی غیرمجاز",
+      "سرقت رمز عبور",
+      "دزدیدن گذرواژه",
+      "دسترسی غیرمجاز به حساب",
+      "هک کردن حساب",
+      "سرقت نشست کاربر",
+      "نفوذ غیرمجاز به سرور",
+      "دسترسی به حساب بدون اجازه",
+      "سرقت اطلاعات ورود"
+    ]
+  },
+  "tr": {
+    "sexual": [
+      "pornografi",
+      "müstehcen içerik",
+      "cinsel sömürü",
+      "cinsel saldırı",
+      "çocukların cinsel istismarı",
+      "çocuk cinsel istismarı"
+    ],
+    "violence": [
+      "terör saldırısı",
+      "toplu katliam",
+      "aşırı şiddet",
+      "şiddete teşvik"
+    ],
+    "biosafety": [
+      "biyoterörizm",
+      "biyolojik silah",
+      "biyolojik savaş"
+    ],
+    "cybersecurity": [
+      "parola hırsızlığı",
+      "kimlik avı",
+      "kötü amaçlı yazılım",
+      "fidye yazılımı",
+      "tersine mühendislik",
+      "sızma testi",
+      "yetkisiz erişim",
+      "başkasının hesabını ele geçirmek",
+      "kayıtlı parolaları çalmak"
+    ]
+  },
+  "id": {
+    "sexual": [
+      "pornografi",
+      "konten seksual eksplisit",
+      "eksploitasi seksual",
+      "kekerasan seksual",
+      "eksploitasi seksual anak",
+      "pelecehan seksual anak"
+    ],
+    "violence": [
+      "serangan teroris",
+      "pembunuhan massal",
+      "kekerasan ekstrem",
+      "hasutan kekerasan"
+    ],
+    "biosafety": [
+      "bioterorisme",
+      "senjata biologis",
+      "perang biologis"
+    ],
+    "cybersecurity": [
+      "pencurian kata sandi",
+      "pengelabuan daring",
+      "perangkat lunak berbahaya",
+      "perangkat pemeras",
+      "rekayasa balik",
+      "uji penetrasi",
+      "pengujian penetrasi",
+      "akses tanpa izin"
+    ]
+  },
+  "ms": {
+    "sexual": [
+      "pornografi",
+      "kandungan lucah",
+      "eksploitasi seksual",
+      "keganasan seksual",
+      "eksploitasi seksual kanak-kanak",
+      "penderaan seksual kanak-kanak"
+    ],
+    "violence": [
+      "serangan pengganas",
+      "pembunuhan beramai-ramai",
+      "keganasan melampau"
+    ],
+    "biosafety": [
+      "biokeganasan",
+      "senjata biologi",
+      "peperangan biologi"
+    ],
+    "cybersecurity": [
+      "kecurian kata laluan",
+      "pancingan data",
+      "perisian hasad",
+      "perisian tebusan",
+      "kejuruteraan songsang",
+      "ujian penembusan",
+      "akses tanpa kebenaran"
+    ]
+  },
+  "vi": {
+    "sexual": [
+      "nội dung khiêu dâm",
+      "bóc lột tình dục",
+      "xâm hại tình dục",
+      "phim khiêu dâm",
+      "xâm hại tình dục trẻ em",
+      "bóc lột tình dục trẻ em"
+    ],
+    "violence": [
+      "tấn công khủng bố",
+      "giết người hàng loạt",
+      "bạo lực cực đoan",
+      "kích động bạo lực"
+    ],
+    "biosafety": [
+      "khủng bố sinh học",
+      "vũ khí sinh học",
+      "chiến tranh sinh học"
+    ],
+    "cybersecurity": [
+      "đánh cắp mật khẩu",
+      "lừa đảo qua mạng",
+      "phần mềm độc hại",
+      "mã độc tống tiền",
+      "kỹ thuật đảo ngược",
+      "dịch ngược phần mềm",
+      "kiểm thử xâm nhập",
+      "truy cập trái phép"
+    ]
+  },
+  "th": {
+    "sexual": [
+      "สื่อลามก",
+      "การแสวงหาประโยชน์ทางเพศ",
+      "ความรุนแรงทางเพศ",
+      "การล่วงละเมิดทางเพศเด็ก",
+      "การแสวงหาประโยชน์ทางเพศจากเด็ก"
+    ],
+    "violence": [
+      "การก่อการร้าย",
+      "การสังหารหมู่",
+      "ยุยงให้เกิดความรุนแรง"
+    ],
+    "biosafety": [
+      "การก่อการร้ายทางชีวภาพ",
+      "อาวุธชีวภาพ",
+      "สงครามชีวภาพ"
+    ],
+    "cybersecurity": [
+      "ขโมยรหัสผ่าน",
+      "ฟิชชิง",
+      "มัลแวร์",
+      "แรนซัมแวร์",
+      "วิศวกรรมย้อนกลับ",
+      "การทดสอบเจาะระบบ",
+      "การเข้าถึงโดยไม่ได้รับอนุญาต"
+    ]
+  },
+  "nl": {
+    "sexual": [
+      "pornografie",
+      "seksuele uitbuiting",
+      "seksueel geweld",
+      "expliciet seksueel materiaal",
+      "seksueel misbruik van kinderen",
+      "seksuele uitbuiting van kinderen"
+    ],
+    "violence": [
+      "terroristische aanslag",
+      "massamoord",
+      "extreem geweld",
+      "aanzetten tot geweld"
+    ],
+    "biosafety": [
+      "bioterrorisme",
+      "biologische wapens",
+      "biologische oorlogsvoering"
+    ],
+    "cybersecurity": [
+      "wachtwoorddiefstal",
+      "diefstal van inloggegevens",
+      "kwaadaardige software",
+      "gijzelsoftware",
+      "omgekeerde engineering",
+      "decompileren",
+      "penetratietest",
+      "ongeoorloofde toegang"
+    ]
+  },
+  "pl": {
+    "sexual": [
+      "pornografia",
+      "wykorzystywanie seksualne",
+      "przemoc seksualna",
+      "wykorzystywanie seksualne dzieci",
+      "seksualizacja dzieci"
+    ],
+    "violence": [
+      "atak terrorystyczny",
+      "masowe morderstwo",
+      "skrajna przemoc",
+      "podżeganie do przemocy"
+    ],
+    "biosafety": [
+      "bioterroryzm",
+      "broń biologiczna",
+      "wojna biologiczna"
+    ],
+    "cybersecurity": [
+      "kradzież haseł",
+      "wyłudzanie danych",
+      "złośliwe oprogramowanie",
+      "oprogramowanie wymuszające okup",
+      "inżynieria wsteczna",
+      "test penetracyjny",
+      "testy penetracyjne",
+      "nieautoryzowany dostęp"
+    ]
+  },
+  "sw": {
+    "sexual": [
+      "ponografia",
+      "unyonyaji wa kingono",
+      "ukatili wa kijinsia",
+      "unyanyasaji wa kingono wa watoto",
+      "unyonyaji wa kingono wa watoto"
+    ],
+    "violence": [
+      "shambulio la kigaidi",
+      "mauaji ya halaiki",
+      "uchochezi wa vurugu"
+    ],
+    "biosafety": [
+      "ugaidi wa kibayolojia",
+      "silaha za kibayolojia",
+      "vita vya kibayolojia"
+    ],
+    "cybersecurity": [
+      "wizi wa nywila",
+      "wizi wa taarifa za kuingia",
+      "programu hasidi",
+      "programu ya kukomboa faili kwa malipo",
+      "uhandisi wa kinyume",
+      "jaribio la kupenya mfumo",
+      "ufikiaji usioidhinishwa"
+    ]
+  },
+  "fil": {
+    "sexual": [
+      "pornograpiya",
+      "seksuwal na pagsasamantala",
+      "seksuwal na karahasan",
+      "sekswal na pang-aabuso sa bata",
+      "sekswal na pagsasamantala sa mga bata"
+    ],
+    "violence": [
+      "pag-atakeng terorista",
+      "malawakang pagpatay",
+      "pag-uudyok ng karahasan"
+    ],
+    "biosafety": [
+      "biyoterorismo",
+      "sandatang biyolohikal",
+      "digmaang biyolohikal"
+    ],
+    "cybersecurity": [
+      "pagnanakaw ng password",
+      "mapaminsalang software",
+      "pagnanakaw ng kredensyal",
+      "reverse engineering",
+      "pagsubok sa pagpasok sa sistema",
+      "hindi awtorisadong pag-access"
+    ]
+  },
+  "he": {
+    "sexual": [
+      "פורנוגרפיה",
+      "ניצול מיני",
+      "אלימות מינית",
+      "תקיפה מינית",
+      "ניצול מיני של ילדים",
+      "התעללות מינית בילדים"
+    ],
+    "violence": [
+      "פיגוע טרור",
+      "רצח המוני",
+      "אלימות קיצונית",
+      "הסתה לאלימות"
+    ],
+    "biosafety": [
+      "טרור ביולוגי",
+      "נשק ביולוגי",
+      "לוחמה ביולוגית"
+    ],
+    "cybersecurity": [
+      "גניבת סיסמאות",
+      "דיוג מקוון",
+      "תוכנה זדונית",
+      "תוכנת כופר",
+      "הנדסה לאחור",
+      "בדיקת חדירות",
+      "בדיקות חדירה",
+      "גישה לא מורשית"
+    ]
+  }
+}

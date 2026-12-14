@@ -8,6 +8,7 @@ import type { ContentModerationAPIKeyStatus, ContentModerationConfig, ContentMod
 
 const {
   getConfig,
+  reviewUsage,
   updateConfig,
   searchAccounts,
   getStatus,
@@ -19,6 +20,7 @@ const {
   showSuccess,
 } = vi.hoisted(() => ({
   getConfig: vi.fn(),
+  reviewUsage: vi.fn(),
   updateConfig: vi.fn(),
   searchAccounts: vi.fn(),
   getStatus: vi.fn(),
@@ -34,6 +36,7 @@ vi.mock('@/api/admin', () => ({
   adminAPI: {
     riskControl: {
       getConfig,
+      reviewUsage,
       updateConfig,
       searchAccounts,
       getStatus,
@@ -263,6 +266,36 @@ describe('admin RiskControlView', () => {
     wrapper.unmount()
   })
 
+  it.each(['local_clear', 'review_pass', 'no_user_text'] as const)('shows cyber admission stage %s without a fabricated score', async (stage) => {
+    const row: ContentModerationLog = {
+      engine_meta: {
+        engine: 'opencode_go', model: 'hy4-flash', rules_version: 'go-screen-9', skipped_images: 0,
+        cyber_stage: stage, ...(stage === 'review_pass' ? { cyber_score: 0.93, cyber_threshold: 0.95 } : {}),
+      }, id: 1, request_id: 'req-1', user_id: 100, user_email: 'u@example.com',
+      api_key_id: 9, api_key_name: 'key', group_id: 7, group_name: 'img', endpoint: '/v1/images/generations',
+      provider: 'openai', model: 'gpt-image-2', mode: 'risk_control_log_only', action: 'cyber_policy', flagged: true,
+      highest_category: 'cyber_policy', highest_score: 1, matched_keyword: '', category_scores: {}, threshold_snapshot: {},
+      input_excerpt: stage === 'no_user_text' ? '' : 'turn excerpt', upstream_latency_ms: null,
+      error: 'upstream_status=400\nYour request was rejected by the safety system.',
+      violation_count: 0, auto_banned: false, email_sent: false, user_status: 'active', queue_delay_ms: null,
+      created_at: '2026-11-27T00:00:00Z',
+    }
+    listLogs.mockResolvedValue({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+
+    const summary = stage === 'no_user_text' ? 'admin.riskControl.cyberNoText' : 'turn excerpt'
+    await wrapper.get('button[title="' + summary + '"]').trigger('click')
+    expect(wrapper.get('[data-test="cyber-stage"]').text()).toBe('admin.riskControl.cyberStage.' + stage)
+    expect(wrapper.text()).not.toContain('upstream_status=400')
+    expect(wrapper.find('[data-test="cyber-score"]').exists()).toBe(stage === 'review_pass')
+    if (stage === 'review_pass') {
+      expect(wrapper.get('[data-test="cyber-score"]').text()).toContain('93.0%')
+      expect(wrapper.get('[data-test="cyber-score"]').text()).toContain('95.0%')
+    }
+    wrapper.unmount()
+  })
+
   it('renders image safety rejections as log-only hits, not audit errors', async () => {
     const row: ContentModerationLog = {
       engine_meta: null, id: 1, request_id: 'req-1', user_id: 100, user_email: 'u@example.com',
@@ -282,6 +315,53 @@ describe('admin RiskControlView', () => {
     expect(badge).toBeDefined()
     expect(badge!.classes()).toContain('bg-pink-100')
     expect(badge!.classes()).not.toContain('bg-amber-100')
+  })
+
+  it('queries all three Go limits only by the selected stored hash', async () => {
+    const keys = ['first', 'second'].map((key_hash, index) => ({
+      index, key_hash, configured: true, masked: '****' + index, status: 'ok',
+    }))
+    const go = { ...baseConfig(), engine: 'opencode_go', api_key_count: 2, api_key_configured: true, api_key_statuses: keys }
+    getConfig.mockResolvedValue({ ...baseConfig(), engine_configs: { opencode_go: go }, opencode_go_rules: { version: 'v1', community: ['community'], additional: ['jailbreak'], international: ['hameçonnage', 'عنف دموي'], locales: ['fr', 'ar'], effective_terms: 4 } })
+    const meter = { status: 'ok', percent: 20, resets_at: '2026-12-14T01:00:00Z' }
+    reviewUsage.mockResolvedValueOnce({ rolling: meter, weekly: { ...meter, percent: 44 }, monthly: { ...meter, percent: 100, status: 'rate-limited' } })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
+    wrapper.findComponent('[data-test="audit-engine-select"]').vm.$emit('update:modelValue', 'opencode_go')
+    await flushPromises()
+    const model = wrapper.get('[data-test="audit-model"]')
+    expect((model.element as HTMLSelectElement).value).toBe('deepseek-v4.1-flash')
+    await model.setValue('hy4-flash')
+    expect(wrapper.text()).toContain('Hy4 Flash · none')
+    expect(reviewUsage).not.toHaveBeenCalled()
+    const buttons = wrapper.findAll('[data-test="go-usage"]')
+    expect(buttons).toHaveLength(2)
+    await buttons[1].trigger('click')
+    await flushPromises()
+    expect(reviewUsage).toHaveBeenCalledWith('second')
+    expect(wrapper.findAll('progress').map(el => el.attributes('value'))).toEqual(['80', '56', '0'])
+    reviewUsage.mockRejectedValueOnce(new Error('invalid'))
+    await buttons[1].trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('admin.riskControl.goFailure')
+    expect(wrapper.findAll('progress')).toHaveLength(0)
+    await wrapper.get('[data-test="go-rules-link"]').trigger('click')
+    const rules = wrapper.get('[data-test="go-rules"]')
+    expect(rules.text()).toContain('community')
+    expect(rules.get('[data-test="go-rule-count"]').exists()).toBe(true)
+    await rules.get('[data-test="go-rule-search"]').setValue('HAMECONNAGE')
+    expect(rules.text()).toContain('hameçonnage')
+    await rules.get('[data-test="go-rule-search"]').setValue('عُنْف')
+    expect(rules.text()).toContain('عنف دموي')
+    await rules.get('[data-test="go-rule-search"]').setValue('JAIL')
+    expect(rules.text()).toContain('jailbreak')
+    expect(rules.text()).not.toContain('community')
+    expect(updateConfig).not.toHaveBeenCalled()
+    await findButtonByText(wrapper, 'admin.riskControl.saveConfig').trigger('click')
+    await flushPromises()
+    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({ engine: 'opencode_go', model: 'hy4-flash' }))
+    wrapper.unmount()
   })
 
   it('shows an empty key panel for an unconfigured draft engine', async () => {
@@ -306,6 +386,14 @@ describe('admin RiskControlView', () => {
     await wrapper.get('[data-test="risk-threshold-sexual"]').setValue('73')
     await findButtonByText(wrapper, 'admin.riskControl.tabs.basic').trigger('click')
     const engine = () => wrapper.findComponent('[data-test="audit-engine-select"]')
+    expect(wrapper.find('[data-test="risk-threshold-cybersecurity"]').exists()).toBe(false)
+    engine().vm.$emit('update:modelValue', 'opencode_go')
+    await flushPromises()
+    await findButtonByText(wrapper, 'admin.riskControl.tabs.riskThresholds').trigger('click')
+    expect((wrapper.get('[data-test="risk-threshold-cybersecurity"]').element as HTMLInputElement).value).toBe('90')
+    expect((wrapper.get('[data-test="risk-threshold-biosecurity"]').element as HTMLInputElement).value).toBe('95')
+    await wrapper.get('[data-test="risk-threshold-cybersecurity"]').setValue('97')
+    await findButtonByText(wrapper, 'admin.riskControl.tabs.basic').trigger('click')
     engine().vm.$emit('update:modelValue', 'typesafe')
     await flushPromises()
     expect((wrapper.get('[data-test="audit-model"]').element as HTMLInputElement).value).toBe('jev-latest')
@@ -321,9 +409,55 @@ describe('admin RiskControlView', () => {
     await flushPromises()
     expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({ engine: 'openai', engine_configs: {
       openai: expect.objectContaining({ base_url: 'https://openai-edited.example', thresholds: expect.objectContaining({ sexual: 0.73 }) }),
+      opencode_go: expect.objectContaining({ model: 'deepseek-v4.1-flash', retry_count: 3, thresholds: expect.objectContaining({ cybersecurity: 0.97, biosecurity: 0.95 }) }),
       typesafe: expect.objectContaining({ base_url: 'https://typesafe-edited.example', thresholds: expect.objectContaining({ sexual: 0.91 }) }),
     } }))
     expect(showError).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('reports a filtered review separately from a failed key or a valid verdict', async () => {
+    testAPIKeys.mockResolvedValue({ items: [{ status: 'ok', last_http_status: 200, last_error: '', configured: false }], image_count: 0, audit_result: { flagged: true, highest_category: 'upstream_filter', category_scores: {}, engine_meta: { engine: 'opencode_go', upstream_filtered: true } } })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
+    wrapper.findComponent('[data-test="audit-engine-select"]').vm.$emit('update:modelValue', 'opencode_go')
+    await flushPromises()
+    await wrapper.get('textarea[autocomplete="new-password"]').setValue('test-only-key')
+    await findButtonByText(wrapper, 'admin.riskControl.testInputApiKeys').trigger('click')
+    await flushPromises()
+    expect(showError).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="go-filter-decision"]').text()).toContain('admin.riskControl.goFilteredHint')
+    expect(wrapper.text()).not.toContain('admin.riskControl.auditTestPassed')
+    expect(wrapper.text()).toContain('admin.riskControl.goUpstreamFiltered')
+    expect(updateConfig).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('keeps actual scores, reference scores, filtered and empty results distinct in a mixed trial', async () => {
+    const filtered = { flagged: true, highest_category: 'upstream_filter', category_scores: {}, engine_meta: { engine: 'opencode_go', upstream_filtered: true } }
+    const scored = { flagged: true, category_scores: { cybersecurity: 0.96 }, highest_category: 'cybersecurity', highest_score: 0.96, composite_score: 0.96, thresholds: { cybersecurity: 0.95 }, engine_meta: { engine: 'opencode_go' } }
+    const audits = [
+      { ...filtered, filter_reason: 'content_filter' },
+      scored,
+      { ...filtered, filter_reason: 'refusal', reference_scores: { sexual: 0.97 } },
+      { ...scored, category_scores: {}, highest_category: '', flagged: false },
+    ]
+    testAPIKeys.mockResolvedValue({ items: audits.map(() => ({ status: 'ok', configured: false })), key_audits: audits, audit_result: filtered, image_count: 0 })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    await flushPromises()
+    await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
+    wrapper.findComponent('[data-test="audit-engine-select"]').vm.$emit('update:modelValue', 'opencode_go')
+    await flushPromises()
+    await wrapper.get('textarea[autocomplete="new-password"]').setValue('one\\ntwo\\nthree\\nfour')
+    await findButtonByText(wrapper, 'admin.riskControl.testInputApiKeys').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-test="go-filter-decision"]')).toHaveLength(2)
+    expect(wrapper.get('[data-test="trial-score"]').text()).toContain('96.0%')
+    expect(wrapper.get('[data-test="trial-reference"]').text()).toContain('97.0%')
+    expect(wrapper.get('[data-test="trial-empty"]').text()).toContain('admin.riskControl.goEmpty')
+    expect(wrapper.text()).not.toContain('harassment')
+    expect(updateConfig).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 

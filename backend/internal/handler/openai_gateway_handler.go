@@ -3730,6 +3730,12 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					writeSecurityAuditWSError(ctx, wsConn, decision)
 					return service.NewOpenAIWSClientCloseError(securityAuditWSCloseStatus(decision), securityAuditWSCloseReason(decision), nil)
 				}
+				if !h.cyberPolicyLogOnly(c, apiKey) {
+					if key := h.findBlockedContinuation(c, apiKey, payload); key != "" {
+						h.enqueueCyberSessionBlockedOpsEntry(c, apiKey, model, key)
+						return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, cyberSessionBlockedClientMsg, nil)
+					}
+				}
 				return nil
 			},
 			MapRequestModel: func(turn int, originalModel string) (string, error) {
@@ -5056,7 +5062,9 @@ func buildCyberSessionBlockedOpsEntry(meta cyberPolicyOpsErrorMeta) *service.Ops
 		CreatedAt:         meta.CreatedAt,
 		// AccountID 有意不设：请求在账号选择前即被拒绝。
 	}
-	if meta.SessionBlockKey != "" {
+	if meta.SessionBlockKey == service.CyberContinuationResponse || meta.SessionBlockKey == service.CyberContinuationReplay || meta.SessionBlockKey == service.CyberContinuationMixed || meta.SessionBlockKey == service.CyberContinuationChain {
+		entry.ErrorBody = "continuation=" + meta.SessionBlockKey
+	} else if meta.SessionBlockKey != "" {
 		entry.ErrorBody = "session_block_key=" + meta.SessionBlockKey
 	}
 	if meta.UserID > 0 {
@@ -5288,8 +5296,14 @@ func (h *OpenAIGatewayHandler) recordCyberPolicyIfMarked(c *gin.Context, apiKey 
 		CreatedAt:       time.Now(),
 	}
 	cyberLogOnly := h.cyberPolicyLogOnly(c, apiKey)
+	var evidence *service.CyberReviewEvidence
+	var continuationKeys []string
+	if cmSvc != nil && !cyberLogOnly {
+		evidence, continuationKeys = cyberTraceForTurn(c).TakeCyberRefusal(cyberBlockBody, accountID, apiKey, mark)
+	}
 	if gwSvc != nil && apiKey != nil && !cyberLogOnly {
 		block := buildCyberSessionBlock(apiKey.ID, c, cyberBlockBody)
+		block.Keys = append(block.Keys, continuationKeys...)
 		if len(block.Keys) > 0 {
 			blockCtx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 			gwSvc.MarkCyberSessionBlocked(blockCtx, block)
@@ -5301,6 +5315,7 @@ func (h *OpenAIGatewayHandler) recordCyberPolicyIfMarked(c *gin.Context, apiKey 
 		defer cancel()
 		if cmSvc != nil {
 			cmSvc.RecordCyberPolicyEvent(ctx, service.CyberPolicyRecordInput{
+				Evidence:        evidence,
 				LogOnly:         cyberLogOnly,
 				RequestID:       requestID,
 				UserID:          userID,
@@ -5358,6 +5373,7 @@ func clearCyberPolicyAttemptState(c *gin.Context, resetRecorded bool) {
 		return
 	}
 	service.ClearOpsCyberPolicy(c)
+	c.Set(cyberReviewTraceKey, (*service.CyberReviewTrace)(nil))
 	if resetRecorded {
 		c.Set(cyberPolicyRecordedKey, false)
 	}
