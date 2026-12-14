@@ -776,30 +776,39 @@ func normalizeOpenAICompactRequestBody(body []byte) ([]byte, bool, error) {
 	if len(body) == 0 {
 		return body, false, nil
 	}
-	normalized := []byte(`{}`)
-	// Keep the current Codex /compact schema while still dropping request-scoped
-	// fields such as prompt_cache_key, store, and stream.
-	for _, field := range []string{
-		"model",
-		"input",
-		"instructions",
-		"tools",
-		"parallel_tool_calls",
-		"reasoning",
-		"service_tier",
-		"text",
-		"previous_response_id",
-	} {
-		value := gjson.GetBytes(body, field)
-		if !value.Exists() {
+	// Preserve the schema's wire order and first-occurrence semantics. Gather
+	// borrowed values once, then write the selected fields into one sized buffer.
+	fields := [...]string{"model", "input", "instructions", "tools", "parallel_tool_calls", "reasoning", "service_tier", "text", "previous_response_id"}
+	var values [len(fields)]string
+	size := 2
+	root := parseRawJSONView(body)
+	if root.IsObject() {
+		root.ForEach(func(k, v gjson.Result) bool {
+			for i, name := range fields {
+				if k.Str == name && values[i] == "" && v.Exists() {
+					values[i] = v.Raw
+					size += len(name) + len(v.Raw) + 4
+					break
+				}
+			}
+			return true
+		})
+	}
+	normalized := make([]byte, 0, size)
+	normalized = append(normalized, '{')
+	for i, raw := range values {
+		if raw == "" {
 			continue
 		}
-		next, err := sjson.SetRawBytes(normalized, field, []byte(value.Raw))
-		if err != nil {
-			return body, false, fmt.Errorf("normalize compact body %s: %w", field, err)
+		if len(normalized) > 1 {
+			normalized = append(normalized, ',')
 		}
-		normalized = next
+		normalized = append(normalized, '"')
+		normalized = append(normalized, fields[i]...)
+		normalized = append(normalized, '"', ':')
+		normalized = append(normalized, raw...)
 	}
+	normalized = append(normalized, '}')
 	if next, removed, err := normalizeOpenAIParallelToolCallsWithoutTools(normalized, false); err != nil {
 		return body, false, err
 	} else if removed {
@@ -1025,7 +1034,7 @@ func normalizeOpenAIAPIKeyStoreFalseReasoningReplayDecoded(body []byte, knownSto
 	if !knownStoreFalse && gjson.GetBytes(body, "store").Type != gjson.False {
 		return body, false, nil
 	}
-	input := gjson.GetBytes(body, "input")
+	input := parseRawJSONView(body).Get("input")
 	if !input.IsArray() {
 		return body, false, nil
 	}
@@ -1864,15 +1873,38 @@ func normalizeGPT63ResponsesRequest(body []byte, model string) ([]byte, error) {
 	if openai.GPT63ModelID(model) == "" {
 		return body, nil
 	}
-	if err := validateGPT61RawEffort(body, model); err != nil {
-		return body, err
-	}
-	normalized, _, err := normalizeGPT6ResponsesSampling(body, model)
+	normalized, _, err := normalizeGPT6Parameters(body, model, true)
 	return normalized, err
 }
 
 func normalizeGPT6ResponsesSampling(body []byte, model string) ([]byte, bool, error) {
-	if (!openai.IsGPT6SolOrLunaModelSpelling(model) && !openai.IsGPT61SolModelSpelling(model) && openai.GPT62ModelID(model) == "" && openai.GPT63ModelID(model) == "") || gjson.GetBytes(body, "reasoning.effort").String() == "none" {
+	if !openai.IsGPT6SolOrLunaModelSpelling(model) && !openai.IsGPT61SolModelSpelling(model) && openai.GPT62ModelID(model) == "" && openai.GPT63ModelID(model) == "" {
+		return body, false, nil
+	}
+	return normalizeGPT6Parameters(body, model, false)
+}
+
+// Validation and all sampling edits share one small document. In particular,
+// deleting several keys and repeated include entries copies the history once.
+func normalizeGPT6Parameters(body []byte, model string, validate bool) ([]byte, bool, error) {
+	env := splitOpenAIInput(body)
+	if validate {
+		if err := validateGPT61RawEffort(env.meta, model); err != nil {
+			return body, false, err
+		}
+	}
+	edited, changed, err := stripGPT6Sampling(env.meta)
+	if err != nil || !changed {
+		return body, false, err
+	}
+	if out, ok := env.restore(edited); ok {
+		return out, true, nil
+	}
+	return stripGPT6Sampling(body)
+}
+
+func stripGPT6Sampling(body []byte) ([]byte, bool, error) {
+	if gjson.GetBytes(body, "reasoning.effort").String() == "none" {
 		return body, false, nil
 	}
 	out := body

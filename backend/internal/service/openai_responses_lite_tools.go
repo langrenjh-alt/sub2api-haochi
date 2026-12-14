@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"strings"
@@ -237,6 +238,9 @@ func openAIResponsesLiteToolIdentityForError(rawTool any) string {
 }
 
 func normalizeOpenAIResponsesLiteToolsPayload(body []byte) ([]byte, bool, error) {
+	if cleanOpenAIResponsesLiteEnvelope(body, true) {
+		return body, false, nil
+	}
 	var requestBody map[string]any
 	if err := decodeOpenAIJSONUseNumber(body, &requestBody); err != nil {
 		return body, false, fmt.Errorf("decode responses Lite request body: %w", err)
@@ -253,6 +257,9 @@ func normalizeOpenAIResponsesLiteToolsPayload(body []byte) ([]byte, bool, error)
 }
 
 func normalizeOpenAIResponsesLiteParallelToolCallsPayload(body []byte) ([]byte, bool, error) {
+	if cleanOpenAIResponsesLiteEnvelope(body, false) {
+		return body, false, nil
+	}
 	var requestBody map[string]any
 	if err := decodeOpenAIJSONUseNumber(body, &requestBody); err != nil {
 		return body, false, fmt.Errorf("decode responses Lite request body: %w", err)
@@ -276,4 +283,26 @@ func normalizeOpenAIResponsesLitePayloadForAccount(body []byte, account *Account
 		return normalizeOpenAIResponsesLiteToolsPayload(body)
 	}
 	return normalizeOpenAIResponsesLiteParallelToolCallsPayload(body)
+}
+
+// A clean Lite request only needs validation of the envelope. Namespace
+// migration necessarily reports a change or an error; run the full routine
+// with the real input in either case. Never return a projection as a request.
+func cleanOpenAIResponsesLiteEnvelope(body []byte, oauth bool) bool {
+	env := splitOpenAIInput(body)
+	if env.input == nil {
+		return false
+	}
+	var fields map[string]any
+	if err := decodeOpenAIJSONUseNumber(env.meta, &fields); err != nil || fields["parallel_tool_calls"] != false {
+		return false
+	}
+	if oauth {
+		changed, err := normalizeOpenAIResponsesLiteTools(fields)
+		if changed || err != nil {
+			return false
+		}
+	}
+	// The envelope alone cannot validate syntax/depth inside input.
+	return json.Valid(body)
 }

@@ -1146,7 +1146,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 						return
 					}
 					// 池模式：同账号重试
-					if !h.allowOpenAI429Recovery(c, account, failoverErr, sameAccountRetryCount[account.ID]) {
+					if !h.allowOpenAIResponsesRetry(c, account, failoverErr, sameAccountRetryCount[account.ID]) {
 						h.handleFailoverExhausted(c, failoverErr, streamStarted)
 						return
 					}

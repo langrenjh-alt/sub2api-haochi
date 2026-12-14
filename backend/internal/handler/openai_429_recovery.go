@@ -21,12 +21,13 @@ const (
 // health resets and account switches cannot renew it. The deadline bounds
 // scheduling and retry starts, never an already running successful generation.
 type openAI429Recovery struct {
-	mu              sync.Mutex
-	configuredLimit *int
-	deadline        time.Time
-	retries         int
-	limit           int
-	lastErr         *service.UpstreamFailoverError
+	mu                sync.Mutex
+	configuredLimit   *int
+	deadline          time.Time
+	responsesDeadline time.Time
+	retries           int
+	limit             int
+	lastErr           *service.UpstreamFailoverError
 }
 
 func openAI429RecoveryFor(c *gin.Context) *openAI429Recovery {
@@ -81,7 +82,7 @@ func (b *openAI429Recovery) allow(account *service.Account, err *service.Upstrea
 func (b *openAI429Recovery) expired(now time.Time) *service.UpstreamFailoverError {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if !b.deadline.IsZero() && !now.Before(b.deadline) {
+	if deadline := b.effectiveDeadlineLocked(); !deadline.IsZero() && !now.Before(deadline) {
 		return b.lastErr
 	}
 	return nil
@@ -89,7 +90,7 @@ func (b *openAI429Recovery) expired(now time.Time) *service.UpstreamFailoverErro
 
 func (b *openAI429Recovery) selectionContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	b.mu.Lock()
-	deadline := b.deadline
+	deadline := b.effectiveDeadlineLocked()
 	b.mu.Unlock()
 	if deadline.IsZero() {
 		return ctx, func() {}
@@ -100,12 +101,13 @@ func (b *openAI429Recovery) selectionContext(ctx context.Context) (context.Conte
 func (b *openAI429Recovery) waitTimeout(timeout time.Duration, now time.Time) time.Duration {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.deadline.IsZero() {
+	deadline := b.effectiveDeadlineLocked()
+	if deadline.IsZero() {
 		return timeout
 	}
 	// A nonpositive timeout means "use default" to the concurrency helper.
 	// Keep an expired budget positive so it cannot become a fresh long wait.
-	remaining := max(time.Nanosecond, b.deadline.Sub(now))
+	remaining := max(time.Nanosecond, deadline.Sub(now))
 	if timeout <= 0 || remaining < timeout {
 		return remaining
 	}
@@ -116,6 +118,7 @@ func (b *openAI429Recovery) reset() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.deadline = time.Time{}
+	b.responsesDeadline = time.Time{}
 	b.configuredLimit = nil
 	b.retries, b.limit, b.lastErr = 0, 0, nil
 }
@@ -123,7 +126,7 @@ func (b *openAI429Recovery) reset() {
 func (h *OpenAIGatewayHandler) endExpiredOpenAI429Recovery(c *gin.Context, streamStarted bool) bool {
 	if err := openAI429RecoveryFor(c).expired(time.Now()); err != nil {
 		if !failoverClientGone(c) {
-			requestLogger(c, "handler.openai_gateway").Warn("openai.429_recovery_deadline_exhausted")
+			requestLogger(c, "handler.openai_gateway").Warn("openai.recovery_deadline_exhausted", zap.Int("upstream_status", err.StatusCode))
 			h.handleFailoverExhausted(c, err, streamStarted)
 		}
 		return true
@@ -169,4 +172,66 @@ func openAI429SameAccountRetryLimit(c *gin.Context, err *service.UpstreamFailove
 		configured = min(configured, err.SameAccountRetryMax)
 	}
 	return configured
+}
+
+// HTTP Responses only. The window starts at the first upstream 429/503,
+// not when the client connects. It includes backoff, account selection and
+// slot queues, but is never attached to a running generation. A 503 alone
+// never starts the independent OAuth 429 counter or resets an existing one.
+func (h *OpenAIGatewayHandler) allowOpenAIResponsesRetry(c *gin.Context, account *service.Account, err *service.UpstreamFailoverError, count int) bool {
+	if !h.allowOpenAI429Recovery(c, account, err, count) {
+		return false
+	}
+	if h.cfg == nil || h.cfg.Gateway.OpenAIResponsesRetryWindowSeconds <= 0 {
+		return true
+	}
+	window := time.Duration(h.cfg.Gateway.OpenAIResponsesRetryWindowSeconds) * time.Second
+	limit := openAI429SameAccountRetryLimit(c, err, account)
+	b := openAI429RecoveryFor(c)
+	parent, _ := c.Request.Context().Deadline()
+	if b.allowResponses(account, err, count, limit, time.Now(), parent, window) {
+		return true
+	}
+	requestLogger(c, "handler.openai_gateway").Warn("openai.responses_retry_window_exhausted",
+		zap.Int("upstream_status", err.StatusCode), zap.Duration("window", window), zap.Duration("retry_delay", err.SameAccountRetryDelay))
+	return false
+}
+
+func (b *openAI429Recovery) allowResponses(account *service.Account, err *service.UpstreamFailoverError, count, limit int, now, parent time.Time, window time.Duration) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.responsesDeadline.IsZero() {
+		if window <= 0 || account == nil || !account.IsOpenAI() || err == nil || (err.StatusCode != http.StatusTooManyRequests && err.StatusCode != http.StatusServiceUnavailable) {
+			return true
+		}
+		b.responsesDeadline = now.Add(window)
+		if !parent.IsZero() && parent.Before(b.responsesDeadline) {
+			b.responsesDeadline = parent
+		}
+	}
+	b.lastErr = err
+	deadline := b.effectiveDeadlineLocked()
+	if !now.Before(deadline) {
+		return false
+	}
+	if !sameAccountRetryAllowed(err, count, limit) {
+		return true
+	}
+	if d := err.SameAccountRetryDeadline; !d.IsZero() && d.Before(deadline) {
+		deadline = d
+	}
+	// Don't truncate an upstream minimum to squeeze in another attempt.
+	if err.StatusCode == http.StatusTooManyRequests || err.StatusCode == http.StatusServiceUnavailable {
+		if minimum := err.OpenAIRetryAfterMinimum(); minimum > sameAccountRetryDelayFor(err, count+1) {
+			err.SameAccountRetryDelay = minimum
+		}
+	}
+	return now.Add(sameAccountRetryDelayFor(err, count+1)).Before(deadline)
+}
+
+func (b *openAI429Recovery) effectiveDeadlineLocked() time.Time {
+	if b.deadline.IsZero() || (!b.responsesDeadline.IsZero() && b.responsesDeadline.Before(b.deadline)) {
+		return b.responsesDeadline
+	}
+	return b.deadline
 }

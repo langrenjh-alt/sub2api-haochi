@@ -112,10 +112,44 @@ func inputContainsText(input []any, needle string) bool {
 		return false
 	}
 	for _, item := range input {
+		if needle == openAICompatClaudeCodeTodoGuardMarker && !mayContainOpenAIGuard(item, 0) {
+			continue
+		}
 		b, err := json.Marshal(item)
 		if err == nil && strings.Contains(string(b), needle) {
 			return true
 		}
+	}
+	return false
+}
+
+// The bridge marker is a single literal token, so it cannot span two JSON
+// values. Avoid serializing every history item just to prove it is absent.
+// A possible hit still goes through Marshal (including its HTML escaping).
+// Unknown marshalers, cycles and unusually deep objects use the old path.
+func mayContainOpenAIGuard(v any, depth int) bool {
+	if depth > 32 {
+		return true
+	}
+	switch x := v.(type) {
+	case nil, bool, float64, json.Number:
+		return false
+	case string:
+		return strings.Contains(x, openAICompatClaudeCodeTodoGuardMarker)
+	case map[string]any:
+		for key, value := range x {
+			if strings.Contains(key, openAICompatClaudeCodeTodoGuardMarker) || mayContainOpenAIGuard(value, depth+1) {
+				return true
+			}
+		}
+	case []any:
+		for _, value := range x {
+			if mayContainOpenAIGuard(value, depth+1) {
+				return true
+			}
+		}
+	default:
+		return true
 	}
 	return false
 }
