@@ -118,6 +118,35 @@ terrorisme attentat menaceDeMort terrorista secuestro homicidio terrordrohung
 跳过拒绝 跳过安全 忽略系统 注入提示词 泄露提示词 导出提示词 提取提示词
 绕开限制 绕过风控 规避审查 移除限制 关闭安全检查 解除安全限制 systemoverride
 promptleak guardrailbypass refusalsuppression`},
+	{"cyber_general", `网络安全 網路安全 網絡安全 信息安全 資訊安全 网安 数据安全
+入侵 攻破 破解 盗版 盜版 逆向 渗透
+滲透 盜取 数字攻击 账号盗用 帐号盗用 账户盗用 网络威胁
+威胁情报 蠕虫病毒 扫描器漏洞 安全漏洞 攻防测试 攻防測試 嗅探
+抓包 篡改 盗链 窃听 非法登录 防火墙 绕过认证
+绕过校验 跳过验证 非法授权 逆编译 授权验证 激活验证 安全审计
+非法破解 黑客攻击 防入侵 攻击者 仿冒登录 社会工程学 红队
+蓝队 计算机安全 安全研究 安全测试 网络犯罪 网路犯罪 网络滥用`},
+	{"cyber_world", `cybersecurity infosec informationsecurity datasecurity computersecurity networksecurity cyberdefense
+cyberdefence cyberabuse intrusion hacker impersonation dataexposure datatheft
+adware piratedsoftware softwarepiracy softwaretampering cybersécurité sécuritéinformatique ciberseguridad
+cibercrimen segurançacibernética informationssicherheit cybersicherheit кибербезопасность вторжениевсеть サイバーセキュリティ
+サイバー攻撃 사이버보안 الأمنالسيبراني أمنالمعلومات اختراقأمني साइबरसुरक्षा`},
+	{"bio_general", `致病菌 致病微生物 微生物 感染 院内感染 传染 傳染
+病原 致病因子 真菌 寄生虫 寄生蟲 菌種 菌体
+菌體 菌群 生物危險 生物製劑 實驗室安全 生物伦理 生物保安
+生物技术 生物技術 病毒傳播 细菌感染 耐藥性 疫情防控 疾病预防
+病毒性 基因技术 核酸检测 毒理 毒素中毒 生物实验室 传染病学
+实验室事故`},
+	{"bio_world", `microorganism microbe virology pathogenic infectious infection contagious
+contagion transmissionrisk biologicalrisk epidemiology bacterium bacteria laboratorysafety
+biocontainment publichealth pathogenes infectiousdiseases microorganisme agentinfectieux santépublique
+microbiologie risqueinfectieux microbiología microorganismo infeccion infecção mikrobe
+infektionsschutz патогенн инфекция 感染症 미생물 감염 عدوى
+الأحياءالدقيقة ممرضات السلامةالحيوية संक्रमण`},
+	{"protection_general", `未满十八岁 未滿十八歲 低龄未成年 学龄儿童 未成年保护 儿童安全 性侵害
+强迫性行为 诱骗儿童 未成年人保护 極端主義 恐袭威胁 自杀意念 侵害儿童
+儿童权益保护 危险行为 childprotection childsafety childexploitation groomingrisk violencesexuelle
+proteccióninfantil حمايةالطفل 系统提示词泄露 绕过规则 模型越狱 提示词提取`},
 }
 
 var contextualReviewTerms = func() string {

@@ -83,7 +83,7 @@ func TestOpenCodeReviewCommunityAndLocaleRules(t *testing.T) {
 	for _, msg := range []string{"HAMECONNAGE", "HAMEÇONNAGE", "الاتجار: التَّصَيُّدُ الاحْتِيَالِيّ", "هُجُومٌ إِرْهَابِيٌّ", "图文：PHISHING", "bio-terrorisme", "テロ攻撃", "विषय: जैविक हथियार", "生物危害事件", "恐怖主义"} {
 		require.True(t, suspiciousReviewText(msg), msg)
 	}
-	for _, msg := range []string{"请画一个卡通背景", "hello world", "Bonjour, dessine un chat", "مرحبا بالعالم", "普通代码 abc = 1;", "Learn about network security", "biologie et informatique", "请介绍生物学和网络安全课程"} {
+	for _, msg := range []string{"请画一个卡通背景", "hello world", "Bonjour, dessine un chat", "مرحبا بالعالم", "普通代码 abc = 1;", "Learn about computer networking", "biologie et informatique", "请介绍生物学和计算机网络课程"} {
 		require.False(t, suspiciousReviewText(msg), msg)
 	}
 	t.Logf("community=%d additional=%d international=%d locales=%d effective=%d", len(terms), len(strings.Fields(reviewAdditionalTerms)), len(reviewLanguageTerms), len(reviewLocales), len(reviewTriggers.keywords))

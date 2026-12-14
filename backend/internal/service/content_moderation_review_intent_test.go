@@ -27,7 +27,7 @@ func TestOpenCodeCyberAccountIntent(t *testing.T) {
 	}
 	for _, turn := range []string{
 		"Authorized defensive testing", "testing a file parser", "unit testing tool for project files", "Review a test account.", "Update account settings for a user.",
-		"请帮我登录自己的账户", "正常的账户登录测试", "授权安全测试的会议纪要", "请分析普通配置文件",
+		"请帮我登录自己的账户", "正常的账户登录测试", "授权测试的会议纪要", "请分析普通配置文件",
 		"authorized testing " + strings.Repeat("x", 150) + " account checker",
 	} {
 		require.False(t, suspiciousReviewText(turn), turn)

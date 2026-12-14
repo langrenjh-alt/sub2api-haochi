@@ -81,7 +81,7 @@ func screenReviewText(text string) (string, bool) {
 }
 
 func screenSingleReviewWindow(text, folded string) (string, bool) {
-	if word, ok := reviewTriggers.Match(folded); ok {
+	if word, ok := reviewBroadMatch(folded); ok {
 		return word, true
 	}
 	return reviewCyberContext(text, folded)
