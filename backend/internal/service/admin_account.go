@@ -572,6 +572,9 @@ func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]an
 }
 
 func (s *adminServiceImpl) CreateAccount(ctx context.Context, input *CreateAccountInput) (*Account, error) {
+	if err := validateProxyAssignmentReadiness(ctx, s.proxyRepo, input.ProxyID); err != nil {
+		return nil, err
+	}
 	accountExtra, err := normalizeOpenAILongContextBillingExtra(input.Platform, input.Extra)
 	if err != nil {
 		return nil, err
@@ -684,6 +687,12 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 	account, err := s.accountRepo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	// Unchanged bindings must not block ordinary edits or shadow inheritance.
+	if input.ProxyID != nil && !account.IsCredentialShadow() && (account.ProxyID == nil || *input.ProxyID != *account.ProxyID) {
+		if err := validateProxyAssignmentReadiness(ctx, s.proxyRepo, input.ProxyID); err != nil {
+			return nil, err
+		}
 	}
 	if account.Platform == PlatformTypeSafe && input.Type != "" && input.Type != AccountTypeAPIKey {
 		return nil, errors.New("typesafe accounts only support apikey credentials")
@@ -1334,6 +1343,10 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 	// only when platform is known Grok — empty platform still strips password/*).
 	if input.Credentials != nil {
 		input.Credentials = SanitizeStoredCredentials("", input.Credentials)
+	}
+
+	if err := validateProxyAssignmentReadiness(ctx, s.proxyRepo, input.ProxyID); err != nil {
+		return nil, err
 	}
 
 	// Prepare bulk updates for columns and JSONB fields.

@@ -19,6 +19,15 @@ function mountHeader(value = overview) {
   })
 }
 
+describe('Redis live busy ratio', () => {
+  it.each([[492, 492, '0%'], [492, 236, '50%'], [492, 0, '96%']] as const)('separates total %s from idle %s', async (total, idle, expected) => {
+    const wrapper = mountHeader({ ...overview, system_metrics: { id: 1, created_at: '', window_minutes: 1, redis_pool_size: 512, redis_conn_total: total, redis_conn_idle: idle, redis_pending_requests: 0, redis_pool_timeouts: 0 } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="redis-busy"]').text()).toBe(expected)
+    wrapper.unmount()
+  })
+})
+
 describe('OpsDashboardHeader output TPS', () => {
 
   it('shows per-request P50, slower-tail percentiles and sample count separately from traffic TPS', async () => {

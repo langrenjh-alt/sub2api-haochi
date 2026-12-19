@@ -39,7 +39,7 @@
           <!-- Right: All action buttons -->
           <div class="flex flex-1 flex-wrap items-center justify-end gap-2">
             <button
-              @click="loadProxies"
+              @click="loadProxies()"
               :disabled="loading"
               class="btn btn-secondary"
               :title="t('common.refresh')"
@@ -227,7 +227,19 @@
           <template #cell-latency="{ row }">
             <div class="flex flex-col gap-1">
               <span
-                v-if="row.latency_status === 'failed'"
+                v-if="row.kind === 'local_ipv6' && row.readiness_status === 'pending'"
+                class="badge badge-warning"
+              >
+                {{ t(row.readiness_last_error === 'checking' ? 'admin.proxies.localIPv6.checking' : 'admin.proxies.localIPv6.retrying') }}
+              </span>
+              <span
+                v-else-if="row.kind === 'local_ipv6' && row.readiness_status === 'ready' && row.readiness_ready_at && (!row.latency_checked_at || Date.parse(row.readiness_ready_at) >= Date.parse(row.latency_checked_at))"
+                class="badge badge-success"
+              >
+                {{ t('admin.proxies.localIPv6.verified') }}
+              </span>
+              <span
+                v-else-if="row.latency_status === 'failed'"
                 class="badge badge-danger"
                 :title="row.latency_message || undefined"
               >
@@ -270,8 +282,15 @@
             </div>
           </template>
 
-          <template #cell-status="{ value }">
-            <span
+          <template #cell-status="{ row, value }">
+            <div v-if="row.kind === 'local_ipv6' && row.readiness_status === 'pending'" class="flex flex-col gap-1" data-testid="ipv6-pending">
+              <span class="badge badge-warning">{{ t('admin.proxies.localIPv6.pending') }}</span>
+              <span class="text-xs text-gray-500">{{ t('admin.proxies.localIPv6.attempts', { count: row.readiness_attempts || 0 }) }}</span>
+              <span v-if="value !== 'active'" class="text-xs text-gray-500">{{ t('admin.proxies.localIPv6.paused') }}</span>
+              <span v-else-if="row.readiness_next_check_at" class="text-xs text-gray-500">{{ t('admin.proxies.localIPv6.nextCheck', { time: formatDateTime(row.readiness_next_check_at) }) }}</span>
+            </div>
+            <span v-else-if="row.kind === 'local_ipv6' && row.readiness_status === 'ready' && value === 'active'" class="badge badge-success" data-testid="ipv6-ready">{{ t('admin.proxies.localIPv6.ready') }}</span>
+            <span v-else
               :class="[
                 'badge',
                 value === 'active' ? 'badge-success' : value === 'expired' ? 'badge-danger' : 'badge-danger'
@@ -1222,13 +1241,14 @@ const buildProxyQueryFilters = () => ({
   sort_order: sortState.sort_order
 })
 
-const loadProxies = async () => {
+const loadProxies = async (quiet = false) => {
+  if (quiet && (loading.value || abortController)) return
   if (abortController) {
     abortController.abort()
   }
   const currentAbortController = new AbortController()
   abortController = currentAbortController
-  loading.value = true
+  if (!quiet) loading.value = true
   try {
     const response = await adminAPI.proxies.list(
       pagination.page,
@@ -1246,7 +1266,7 @@ const loadProxies = async () => {
     if (isAbortError(error)) {
       return
     }
-    appStore.showError(t('admin.proxies.failedToLoad'))
+    if (!quiet) appStore.showError(t('admin.proxies.failedToLoad'))
     console.error('Error loading proxies:', error)
   } finally {
     if (abortController === currentAbortController) {
@@ -2118,13 +2138,18 @@ function closeCopyMenu() {
   copyMenuProxyId.value = null
 }
 
+let readinessRefresh: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
+  readinessRefresh = setInterval(() => {
+    if (document.visibilityState !== 'hidden' && proxies.value.some(p => p.kind === 'local_ipv6' && p.readiness_status === 'pending' && p.status === 'active')) void loadProxies(true)
+  }, 10000)
   loadProxies()
   loadBackupProxyOptions()
   document.addEventListener('click', closeCopyMenu)
 })
 
 onUnmounted(() => {
+  clearInterval(readinessRefresh)
   clearTimeout(searchTimeout)
   abortController?.abort()
   document.removeEventListener('click', closeCopyMenu)

@@ -21,6 +21,7 @@ func TestBuildRedisOptions(t *testing.T) {
 			WriteTimeoutSeconds: 4,
 			PoolSize:            100,
 			MinIdleConns:        10,
+			MaxIdleConns:        64,
 		},
 	}
 
@@ -34,6 +35,7 @@ func TestBuildRedisOptions(t *testing.T) {
 	require.Equal(t, 4*time.Second, opts.WriteTimeout)
 	require.Equal(t, 100, opts.PoolSize)
 	require.Equal(t, 10, opts.MinIdleConns)
+	require.Equal(t, 64, opts.MaxIdleConns)
 	require.Nil(t, opts.TLSConfig)
 
 	// Test case with TLS enabled
@@ -44,6 +46,7 @@ func TestBuildRedisOptions(t *testing.T) {
 		},
 	}
 	optsTLS := buildRedisOptions(cfgTLS)
+	require.Zero(t, optsTLS.MaxIdleConns)
 	require.NotNil(t, optsTLS.TLSConfig)
 	require.Equal(t, "localhost", optsTLS.TLSConfig.ServerName)
 }

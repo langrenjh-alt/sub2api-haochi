@@ -105,7 +105,7 @@ func TestGroupIPRotationPostgres(t *testing.T) {
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, `
  CREATE TABLE groups(id bigint PRIMARY KEY,status text NOT NULL DEFAULT 'active',deleted_at timestamptz);
- CREATE TABLE proxies(id bigint PRIMARY KEY,status text NOT NULL DEFAULT 'active',expires_at timestamptz,deleted_at timestamptz);
+ CREATE TABLE proxies(id bigint PRIMARY KEY,status text NOT NULL DEFAULT 'active',kind text NOT NULL DEFAULT 'external',readiness_status text NOT NULL DEFAULT '',expires_at timestamptz,deleted_at timestamptz);
  CREATE TABLE accounts(id bigint PRIMARY KEY,proxy_id bigint REFERENCES proxies(id),proxy_fallback_origin_id bigint,
  type text NOT NULL DEFAULT 'apikey',extra jsonb NOT NULL DEFAULT '{}',updated_at timestamptz NOT NULL DEFAULT now(),deleted_at timestamptz);
  CREATE TABLE account_groups(account_id bigint REFERENCES accounts(id),group_id bigint REFERENCES groups(id),PRIMARY KEY(account_id,group_id));
@@ -186,6 +186,27 @@ func TestGroupIPRotationPostgres(t *testing.T) {
 			require.Equal(t, 0, scalar(`SELECT count(*) FROM scheduler_outbox`))
 			require.Equal(t, 1, scalar(`SELECT count(*) FROM group_ip_rotation_jobs WHERE next_at>now()`))
 		}
+	})
+
+	t.Run("pending local cannot replace an existing binding", func(t *testing.T) {
+		reset()
+		exec(`INSERT INTO groups(id,ip_rotation) VALUES(10,` + policy + `);INSERT INTO proxies(id) VALUES(1),(2);
+   UPDATE proxies SET kind='local_ipv6',readiness_status='pending' WHERE id=2;
+   INSERT INTO accounts(id,proxy_id) VALUES(1,1);INSERT INTO account_groups VALUES(1,10)`)
+		_, err := store.Rotate(ctx, 200)
+		require.NoError(t, err)
+		forceDue()
+		result, err := store.Rotate(ctx, 200)
+		require.NoError(t, err)
+		require.Equal(t, service.GroupIPRotationResult{Skipped: 1}, result)
+		require.Equal(t, 1, scalar(`SELECT proxy_id FROM accounts WHERE id=1`))
+		require.Equal(t, 0, scalar(`SELECT count(*) FROM scheduler_outbox`))
+		exec(`UPDATE proxies SET readiness_status='ready' WHERE id=2`)
+		forceDue()
+		result, err = store.Rotate(ctx, 200)
+		require.NoError(t, err)
+		require.Equal(t, 1, result.Rotated)
+		require.Equal(t, 2, scalar(`SELECT proxy_id FROM accounts WHERE id=1`))
 	})
 	t.Run("shared membership and disable", func(t *testing.T) {
 		reset()

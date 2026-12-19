@@ -29,6 +29,16 @@ type Proxy struct {
 	LocalIpv6Address string `json:"local_ipv6_address,omitempty"`
 	// LocalIpv6ID holds the value of the "local_ipv6_id" field.
 	LocalIpv6ID string `json:"local_ipv6_id,omitempty"`
+	// ReadinessStatus holds the value of the "readiness_status" field.
+	ReadinessStatus string `json:"readiness_status,omitempty"`
+	// ReadinessAttempts holds the value of the "readiness_attempts" field.
+	ReadinessAttempts int `json:"readiness_attempts,omitempty"`
+	// ReadinessNextCheckAt holds the value of the "readiness_next_check_at" field.
+	ReadinessNextCheckAt *time.Time `json:"readiness_next_check_at,omitempty"`
+	// ReadinessLastError holds the value of the "readiness_last_error" field.
+	ReadinessLastError string `json:"readiness_last_error,omitempty"`
+	// ReadinessReadyAt holds the value of the "readiness_ready_at" field.
+	ReadinessReadyAt *time.Time `json:"readiness_ready_at,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
 	// Protocol holds the value of the "protocol" field.
@@ -104,11 +114,11 @@ func (*Proxy) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case proxy.FieldID, proxy.FieldPort, proxy.FieldBackupProxyID, proxy.FieldExpiryWarnDays:
+		case proxy.FieldID, proxy.FieldReadinessAttempts, proxy.FieldPort, proxy.FieldBackupProxyID, proxy.FieldExpiryWarnDays:
 			values[i] = new(sql.NullInt64)
-		case proxy.FieldKind, proxy.FieldLocalIpv6Address, proxy.FieldLocalIpv6ID, proxy.FieldName, proxy.FieldProtocol, proxy.FieldHost, proxy.FieldUsername, proxy.FieldPassword, proxy.FieldStatus, proxy.FieldFallbackMode:
+		case proxy.FieldKind, proxy.FieldLocalIpv6Address, proxy.FieldLocalIpv6ID, proxy.FieldReadinessStatus, proxy.FieldReadinessLastError, proxy.FieldName, proxy.FieldProtocol, proxy.FieldHost, proxy.FieldUsername, proxy.FieldPassword, proxy.FieldStatus, proxy.FieldFallbackMode:
 			values[i] = new(sql.NullString)
-		case proxy.FieldCreatedAt, proxy.FieldUpdatedAt, proxy.FieldDeletedAt, proxy.FieldExpiresAt:
+		case proxy.FieldCreatedAt, proxy.FieldUpdatedAt, proxy.FieldDeletedAt, proxy.FieldReadinessNextCheckAt, proxy.FieldReadinessReadyAt, proxy.FieldExpiresAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -167,6 +177,38 @@ func (_m *Proxy) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field local_ipv6_id", values[i])
 			} else if value.Valid {
 				_m.LocalIpv6ID = value.String
+			}
+		case proxy.FieldReadinessStatus:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field readiness_status", values[i])
+			} else if value.Valid {
+				_m.ReadinessStatus = value.String
+			}
+		case proxy.FieldReadinessAttempts:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field readiness_attempts", values[i])
+			} else if value.Valid {
+				_m.ReadinessAttempts = int(value.Int64)
+			}
+		case proxy.FieldReadinessNextCheckAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field readiness_next_check_at", values[i])
+			} else if value.Valid {
+				_m.ReadinessNextCheckAt = new(time.Time)
+				*_m.ReadinessNextCheckAt = value.Time
+			}
+		case proxy.FieldReadinessLastError:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field readiness_last_error", values[i])
+			} else if value.Valid {
+				_m.ReadinessLastError = value.String
+			}
+		case proxy.FieldReadinessReadyAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field readiness_ready_at", values[i])
+			} else if value.Valid {
+				_m.ReadinessReadyAt = new(time.Time)
+				*_m.ReadinessReadyAt = value.Time
 			}
 		case proxy.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -308,6 +350,25 @@ func (_m *Proxy) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("local_ipv6_id=")
 	builder.WriteString(_m.LocalIpv6ID)
+	builder.WriteString(", ")
+	builder.WriteString("readiness_status=")
+	builder.WriteString(_m.ReadinessStatus)
+	builder.WriteString(", ")
+	builder.WriteString("readiness_attempts=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ReadinessAttempts))
+	builder.WriteString(", ")
+	if v := _m.ReadinessNextCheckAt; v != nil {
+		builder.WriteString("readiness_next_check_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("readiness_last_error=")
+	builder.WriteString(_m.ReadinessLastError)
+	builder.WriteString(", ")
+	if v := _m.ReadinessReadyAt; v != nil {
+		builder.WriteString("readiness_ready_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)

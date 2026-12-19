@@ -616,7 +616,7 @@ func TestDeleteAccount_CascadeToShadow(t *testing.T) {
 func TestUpdateAccount_PropagatesProxyToShadow(t *testing.T) {
 	ctx := context.Background()
 	repo := newSparkShadowRepoStub()
-	svc := &adminServiceImpl{accountRepo: repo}
+	svc := &adminServiceImpl{proxyRepo: &readinessAssignmentProxyRepo{p: &Proxy{Kind: ProxyKindExternal}}, accountRepo: repo}
 
 	oldProxy := int64(7)
 	parent := &Account{
@@ -694,7 +694,7 @@ func TestUpdateAccount_RejectsCredentialWriteToShadow(t *testing.T) {
 func TestBulkUpdateAccounts_PropagatesProxyToShadow(t *testing.T) {
 	ctx := context.Background()
 	repo := newSparkShadowRepoStub()
-	svc := &adminServiceImpl{accountRepo: repo}
+	svc := &adminServiceImpl{proxyRepo: &readinessAssignmentProxyRepo{p: &Proxy{Kind: ProxyKindExternal}}, accountRepo: repo}
 
 	oldProxy := int64(7)
 	parent := &Account{

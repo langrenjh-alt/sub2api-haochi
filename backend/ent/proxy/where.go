@@ -85,6 +85,31 @@ func LocalIpv6ID(v string) predicate.Proxy {
 	return predicate.Proxy(sql.FieldEQ(FieldLocalIpv6ID, v))
 }
 
+// ReadinessStatus applies equality check predicate on the "readiness_status" field. It's identical to ReadinessStatusEQ.
+func ReadinessStatus(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldReadinessStatus, v))
+}
+
+// ReadinessAttempts applies equality check predicate on the "readiness_attempts" field. It's identical to ReadinessAttemptsEQ.
+func ReadinessAttempts(v int) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldReadinessAttempts, v))
+}
+
+// ReadinessNextCheckAt applies equality check predicate on the "readiness_next_check_at" field. It's identical to ReadinessNextCheckAtEQ.
+func ReadinessNextCheckAt(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldReadinessNextCheckAt, v))
+}
+
+// ReadinessLastError applies equality check predicate on the "readiness_last_error" field. It's identical to ReadinessLastErrorEQ.
+func ReadinessLastError(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldReadinessLastError, v))
+}
+
+// ReadinessReadyAt applies equality check predicate on the "readiness_ready_at" field. It's identical to ReadinessReadyAtEQ.
+func ReadinessReadyAt(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldReadinessReadyAt, v))
+}
+
 // Name applies equality check predicate on the "name" field. It's identical to NameEQ.
 func Name(v string) predicate.Proxy {
 	return predicate.Proxy(sql.FieldEQ(FieldName, v))
@@ -463,6 +488,276 @@ func LocalIpv6IDEqualFold(v string) predicate.Proxy {
 // LocalIpv6IDContainsFold applies the ContainsFold predicate on the "local_ipv6_id" field.
 func LocalIpv6IDContainsFold(v string) predicate.Proxy {
 	return predicate.Proxy(sql.FieldContainsFold(FieldLocalIpv6ID, v))
+}
+
+// ReadinessStatusEQ applies the EQ predicate on the "readiness_status" field.
+func ReadinessStatusEQ(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldReadinessStatus, v))
+}
+
+// ReadinessStatusNEQ applies the NEQ predicate on the "readiness_status" field.
+func ReadinessStatusNEQ(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNEQ(FieldReadinessStatus, v))
+}
+
+// ReadinessStatusIn applies the In predicate on the "readiness_status" field.
+func ReadinessStatusIn(vs ...string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldIn(FieldReadinessStatus, vs...))
+}
+
+// ReadinessStatusNotIn applies the NotIn predicate on the "readiness_status" field.
+func ReadinessStatusNotIn(vs ...string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNotIn(FieldReadinessStatus, vs...))
+}
+
+// ReadinessStatusGT applies the GT predicate on the "readiness_status" field.
+func ReadinessStatusGT(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGT(FieldReadinessStatus, v))
+}
+
+// ReadinessStatusGTE applies the GTE predicate on the "readiness_status" field.
+func ReadinessStatusGTE(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGTE(FieldReadinessStatus, v))
+}
+
+// ReadinessStatusLT applies the LT predicate on the "readiness_status" field.
+func ReadinessStatusLT(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLT(FieldReadinessStatus, v))
+}
+
+// ReadinessStatusLTE applies the LTE predicate on the "readiness_status" field.
+func ReadinessStatusLTE(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLTE(FieldReadinessStatus, v))
+}
+
+// ReadinessStatusContains applies the Contains predicate on the "readiness_status" field.
+func ReadinessStatusContains(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldContains(FieldReadinessStatus, v))
+}
+
+// ReadinessStatusHasPrefix applies the HasPrefix predicate on the "readiness_status" field.
+func ReadinessStatusHasPrefix(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldHasPrefix(FieldReadinessStatus, v))
+}
+
+// ReadinessStatusHasSuffix applies the HasSuffix predicate on the "readiness_status" field.
+func ReadinessStatusHasSuffix(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldHasSuffix(FieldReadinessStatus, v))
+}
+
+// ReadinessStatusEqualFold applies the EqualFold predicate on the "readiness_status" field.
+func ReadinessStatusEqualFold(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEqualFold(FieldReadinessStatus, v))
+}
+
+// ReadinessStatusContainsFold applies the ContainsFold predicate on the "readiness_status" field.
+func ReadinessStatusContainsFold(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldContainsFold(FieldReadinessStatus, v))
+}
+
+// ReadinessAttemptsEQ applies the EQ predicate on the "readiness_attempts" field.
+func ReadinessAttemptsEQ(v int) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldReadinessAttempts, v))
+}
+
+// ReadinessAttemptsNEQ applies the NEQ predicate on the "readiness_attempts" field.
+func ReadinessAttemptsNEQ(v int) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNEQ(FieldReadinessAttempts, v))
+}
+
+// ReadinessAttemptsIn applies the In predicate on the "readiness_attempts" field.
+func ReadinessAttemptsIn(vs ...int) predicate.Proxy {
+	return predicate.Proxy(sql.FieldIn(FieldReadinessAttempts, vs...))
+}
+
+// ReadinessAttemptsNotIn applies the NotIn predicate on the "readiness_attempts" field.
+func ReadinessAttemptsNotIn(vs ...int) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNotIn(FieldReadinessAttempts, vs...))
+}
+
+// ReadinessAttemptsGT applies the GT predicate on the "readiness_attempts" field.
+func ReadinessAttemptsGT(v int) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGT(FieldReadinessAttempts, v))
+}
+
+// ReadinessAttemptsGTE applies the GTE predicate on the "readiness_attempts" field.
+func ReadinessAttemptsGTE(v int) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGTE(FieldReadinessAttempts, v))
+}
+
+// ReadinessAttemptsLT applies the LT predicate on the "readiness_attempts" field.
+func ReadinessAttemptsLT(v int) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLT(FieldReadinessAttempts, v))
+}
+
+// ReadinessAttemptsLTE applies the LTE predicate on the "readiness_attempts" field.
+func ReadinessAttemptsLTE(v int) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLTE(FieldReadinessAttempts, v))
+}
+
+// ReadinessNextCheckAtEQ applies the EQ predicate on the "readiness_next_check_at" field.
+func ReadinessNextCheckAtEQ(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldReadinessNextCheckAt, v))
+}
+
+// ReadinessNextCheckAtNEQ applies the NEQ predicate on the "readiness_next_check_at" field.
+func ReadinessNextCheckAtNEQ(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNEQ(FieldReadinessNextCheckAt, v))
+}
+
+// ReadinessNextCheckAtIn applies the In predicate on the "readiness_next_check_at" field.
+func ReadinessNextCheckAtIn(vs ...time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldIn(FieldReadinessNextCheckAt, vs...))
+}
+
+// ReadinessNextCheckAtNotIn applies the NotIn predicate on the "readiness_next_check_at" field.
+func ReadinessNextCheckAtNotIn(vs ...time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNotIn(FieldReadinessNextCheckAt, vs...))
+}
+
+// ReadinessNextCheckAtGT applies the GT predicate on the "readiness_next_check_at" field.
+func ReadinessNextCheckAtGT(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGT(FieldReadinessNextCheckAt, v))
+}
+
+// ReadinessNextCheckAtGTE applies the GTE predicate on the "readiness_next_check_at" field.
+func ReadinessNextCheckAtGTE(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGTE(FieldReadinessNextCheckAt, v))
+}
+
+// ReadinessNextCheckAtLT applies the LT predicate on the "readiness_next_check_at" field.
+func ReadinessNextCheckAtLT(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLT(FieldReadinessNextCheckAt, v))
+}
+
+// ReadinessNextCheckAtLTE applies the LTE predicate on the "readiness_next_check_at" field.
+func ReadinessNextCheckAtLTE(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLTE(FieldReadinessNextCheckAt, v))
+}
+
+// ReadinessNextCheckAtIsNil applies the IsNil predicate on the "readiness_next_check_at" field.
+func ReadinessNextCheckAtIsNil() predicate.Proxy {
+	return predicate.Proxy(sql.FieldIsNull(FieldReadinessNextCheckAt))
+}
+
+// ReadinessNextCheckAtNotNil applies the NotNil predicate on the "readiness_next_check_at" field.
+func ReadinessNextCheckAtNotNil() predicate.Proxy {
+	return predicate.Proxy(sql.FieldNotNull(FieldReadinessNextCheckAt))
+}
+
+// ReadinessLastErrorEQ applies the EQ predicate on the "readiness_last_error" field.
+func ReadinessLastErrorEQ(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldReadinessLastError, v))
+}
+
+// ReadinessLastErrorNEQ applies the NEQ predicate on the "readiness_last_error" field.
+func ReadinessLastErrorNEQ(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNEQ(FieldReadinessLastError, v))
+}
+
+// ReadinessLastErrorIn applies the In predicate on the "readiness_last_error" field.
+func ReadinessLastErrorIn(vs ...string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldIn(FieldReadinessLastError, vs...))
+}
+
+// ReadinessLastErrorNotIn applies the NotIn predicate on the "readiness_last_error" field.
+func ReadinessLastErrorNotIn(vs ...string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNotIn(FieldReadinessLastError, vs...))
+}
+
+// ReadinessLastErrorGT applies the GT predicate on the "readiness_last_error" field.
+func ReadinessLastErrorGT(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGT(FieldReadinessLastError, v))
+}
+
+// ReadinessLastErrorGTE applies the GTE predicate on the "readiness_last_error" field.
+func ReadinessLastErrorGTE(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGTE(FieldReadinessLastError, v))
+}
+
+// ReadinessLastErrorLT applies the LT predicate on the "readiness_last_error" field.
+func ReadinessLastErrorLT(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLT(FieldReadinessLastError, v))
+}
+
+// ReadinessLastErrorLTE applies the LTE predicate on the "readiness_last_error" field.
+func ReadinessLastErrorLTE(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLTE(FieldReadinessLastError, v))
+}
+
+// ReadinessLastErrorContains applies the Contains predicate on the "readiness_last_error" field.
+func ReadinessLastErrorContains(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldContains(FieldReadinessLastError, v))
+}
+
+// ReadinessLastErrorHasPrefix applies the HasPrefix predicate on the "readiness_last_error" field.
+func ReadinessLastErrorHasPrefix(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldHasPrefix(FieldReadinessLastError, v))
+}
+
+// ReadinessLastErrorHasSuffix applies the HasSuffix predicate on the "readiness_last_error" field.
+func ReadinessLastErrorHasSuffix(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldHasSuffix(FieldReadinessLastError, v))
+}
+
+// ReadinessLastErrorEqualFold applies the EqualFold predicate on the "readiness_last_error" field.
+func ReadinessLastErrorEqualFold(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEqualFold(FieldReadinessLastError, v))
+}
+
+// ReadinessLastErrorContainsFold applies the ContainsFold predicate on the "readiness_last_error" field.
+func ReadinessLastErrorContainsFold(v string) predicate.Proxy {
+	return predicate.Proxy(sql.FieldContainsFold(FieldReadinessLastError, v))
+}
+
+// ReadinessReadyAtEQ applies the EQ predicate on the "readiness_ready_at" field.
+func ReadinessReadyAtEQ(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldEQ(FieldReadinessReadyAt, v))
+}
+
+// ReadinessReadyAtNEQ applies the NEQ predicate on the "readiness_ready_at" field.
+func ReadinessReadyAtNEQ(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNEQ(FieldReadinessReadyAt, v))
+}
+
+// ReadinessReadyAtIn applies the In predicate on the "readiness_ready_at" field.
+func ReadinessReadyAtIn(vs ...time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldIn(FieldReadinessReadyAt, vs...))
+}
+
+// ReadinessReadyAtNotIn applies the NotIn predicate on the "readiness_ready_at" field.
+func ReadinessReadyAtNotIn(vs ...time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldNotIn(FieldReadinessReadyAt, vs...))
+}
+
+// ReadinessReadyAtGT applies the GT predicate on the "readiness_ready_at" field.
+func ReadinessReadyAtGT(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGT(FieldReadinessReadyAt, v))
+}
+
+// ReadinessReadyAtGTE applies the GTE predicate on the "readiness_ready_at" field.
+func ReadinessReadyAtGTE(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldGTE(FieldReadinessReadyAt, v))
+}
+
+// ReadinessReadyAtLT applies the LT predicate on the "readiness_ready_at" field.
+func ReadinessReadyAtLT(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLT(FieldReadinessReadyAt, v))
+}
+
+// ReadinessReadyAtLTE applies the LTE predicate on the "readiness_ready_at" field.
+func ReadinessReadyAtLTE(v time.Time) predicate.Proxy {
+	return predicate.Proxy(sql.FieldLTE(FieldReadinessReadyAt, v))
+}
+
+// ReadinessReadyAtIsNil applies the IsNil predicate on the "readiness_ready_at" field.
+func ReadinessReadyAtIsNil() predicate.Proxy {
+	return predicate.Proxy(sql.FieldIsNull(FieldReadinessReadyAt))
+}
+
+// ReadinessReadyAtNotNil applies the NotNil predicate on the "readiness_ready_at" field.
+func ReadinessReadyAtNotNil() predicate.Proxy {
+	return predicate.Proxy(sql.FieldNotNull(FieldReadinessReadyAt))
 }
 
 // NameEQ applies the EQ predicate on the "name" field.

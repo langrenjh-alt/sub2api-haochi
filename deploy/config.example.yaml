@@ -974,6 +974,9 @@ redis:
   # Minimum number of idle connections (高并发场景建议 128+，保持足够热连接)
   # 最小空闲连接数
   min_idle_conns: 128
+  # Maximum idle connections after traffic bursts (0 = client default)
+  # 最大空闲连接数：0 保留默认行为；非零时应在 min_idle_conns 和 pool_size 之间
+  max_idle_conns: 0
   # Enable TLS/SSL connection
   # 是否启用 TLS/SSL 连接
   enable_tls: false

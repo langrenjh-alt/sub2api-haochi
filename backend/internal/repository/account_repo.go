@@ -3457,7 +3457,7 @@ func (r *accountRepository) BulkUpdate(ctx context.Context, ids []int64, updates
 
 	result, err := exec.ExecContext(ctx, query, args...)
 	if err != nil {
-		return 0, err
+		return 0, translatePersistenceError(err, nil, nil)
 	}
 	rows, err := result.RowsAffected()
 	if err != nil {
@@ -4267,7 +4267,7 @@ func (r *accountRepository) RevertProxyFallback(ctx context.Context, accountID i
 			proxy_id=proxy_fallback_origin_id, proxy_fallback_origin_id=NULL, updated_at=NOW()
 		WHERE id=$1 AND proxy_fallback_origin_id IS NOT NULL AND deleted_at IS NULL`, accountID)
 	if err != nil {
-		return err
+		return translatePersistenceError(err, nil, nil)
 	}
 	n, _ := res.RowsAffected()
 	if n == 0 {

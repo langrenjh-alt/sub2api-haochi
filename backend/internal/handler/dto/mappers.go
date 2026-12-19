@@ -591,10 +591,15 @@ func ProxyFromServiceAdmin(p *service.Proxy) *AdminProxy {
 		return nil
 	}
 	return &AdminProxy{
-		Kind:             p.Kind,
-		LocalIPv6Address: p.LocalIPv6Address,
-		Proxy:            *base,
-		Password:         p.Password,
+		ReadinessStatus:      p.ReadinessStatus,
+		ReadinessAttempts:    p.ReadinessAttempts,
+		ReadinessNextCheckAt: p.ReadinessNextCheckAt,
+		ReadinessLastError:   p.ReadinessLastError,
+		ReadinessReadyAt:     p.ReadinessReadyAt,
+		Kind:                 p.Kind,
+		LocalIPv6Address:     p.LocalIPv6Address,
+		Proxy:                *base,
+		Password:             p.Password,
 	}
 }
 

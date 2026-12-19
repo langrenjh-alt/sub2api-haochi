@@ -97,6 +97,95 @@ func (_u *ProxyUpdate) SetNillableLocalIpv6ID(v *string) *ProxyUpdate {
 	return _u
 }
 
+// SetReadinessStatus sets the "readiness_status" field.
+func (_u *ProxyUpdate) SetReadinessStatus(v string) *ProxyUpdate {
+	_u.mutation.SetReadinessStatus(v)
+	return _u
+}
+
+// SetNillableReadinessStatus sets the "readiness_status" field if the given value is not nil.
+func (_u *ProxyUpdate) SetNillableReadinessStatus(v *string) *ProxyUpdate {
+	if v != nil {
+		_u.SetReadinessStatus(*v)
+	}
+	return _u
+}
+
+// SetReadinessAttempts sets the "readiness_attempts" field.
+func (_u *ProxyUpdate) SetReadinessAttempts(v int) *ProxyUpdate {
+	_u.mutation.ResetReadinessAttempts()
+	_u.mutation.SetReadinessAttempts(v)
+	return _u
+}
+
+// SetNillableReadinessAttempts sets the "readiness_attempts" field if the given value is not nil.
+func (_u *ProxyUpdate) SetNillableReadinessAttempts(v *int) *ProxyUpdate {
+	if v != nil {
+		_u.SetReadinessAttempts(*v)
+	}
+	return _u
+}
+
+// AddReadinessAttempts adds value to the "readiness_attempts" field.
+func (_u *ProxyUpdate) AddReadinessAttempts(v int) *ProxyUpdate {
+	_u.mutation.AddReadinessAttempts(v)
+	return _u
+}
+
+// SetReadinessNextCheckAt sets the "readiness_next_check_at" field.
+func (_u *ProxyUpdate) SetReadinessNextCheckAt(v time.Time) *ProxyUpdate {
+	_u.mutation.SetReadinessNextCheckAt(v)
+	return _u
+}
+
+// SetNillableReadinessNextCheckAt sets the "readiness_next_check_at" field if the given value is not nil.
+func (_u *ProxyUpdate) SetNillableReadinessNextCheckAt(v *time.Time) *ProxyUpdate {
+	if v != nil {
+		_u.SetReadinessNextCheckAt(*v)
+	}
+	return _u
+}
+
+// ClearReadinessNextCheckAt clears the value of the "readiness_next_check_at" field.
+func (_u *ProxyUpdate) ClearReadinessNextCheckAt() *ProxyUpdate {
+	_u.mutation.ClearReadinessNextCheckAt()
+	return _u
+}
+
+// SetReadinessLastError sets the "readiness_last_error" field.
+func (_u *ProxyUpdate) SetReadinessLastError(v string) *ProxyUpdate {
+	_u.mutation.SetReadinessLastError(v)
+	return _u
+}
+
+// SetNillableReadinessLastError sets the "readiness_last_error" field if the given value is not nil.
+func (_u *ProxyUpdate) SetNillableReadinessLastError(v *string) *ProxyUpdate {
+	if v != nil {
+		_u.SetReadinessLastError(*v)
+	}
+	return _u
+}
+
+// SetReadinessReadyAt sets the "readiness_ready_at" field.
+func (_u *ProxyUpdate) SetReadinessReadyAt(v time.Time) *ProxyUpdate {
+	_u.mutation.SetReadinessReadyAt(v)
+	return _u
+}
+
+// SetNillableReadinessReadyAt sets the "readiness_ready_at" field if the given value is not nil.
+func (_u *ProxyUpdate) SetNillableReadinessReadyAt(v *time.Time) *ProxyUpdate {
+	if v != nil {
+		_u.SetReadinessReadyAt(*v)
+	}
+	return _u
+}
+
+// ClearReadinessReadyAt clears the value of the "readiness_ready_at" field.
+func (_u *ProxyUpdate) ClearReadinessReadyAt() *ProxyUpdate {
+	_u.mutation.ClearReadinessReadyAt()
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *ProxyUpdate) SetName(v string) *ProxyUpdate {
 	_u.mutation.SetName(v)
@@ -436,6 +525,16 @@ func (_u *ProxyUpdate) check() error {
 			return &ValidationError{Name: "local_ipv6_id", err: fmt.Errorf(`ent: validator failed for field "Proxy.local_ipv6_id": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ReadinessStatus(); ok {
+		if err := proxy.ReadinessStatusValidator(v); err != nil {
+			return &ValidationError{Name: "readiness_status", err: fmt.Errorf(`ent: validator failed for field "Proxy.readiness_status": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ReadinessLastError(); ok {
+		if err := proxy.ReadinessLastErrorValidator(v); err != nil {
+			return &ValidationError{Name: "readiness_last_error", err: fmt.Errorf(`ent: validator failed for field "Proxy.readiness_last_error": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Name(); ok {
 		if err := proxy.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "Proxy.name": %w`, err)}
@@ -503,6 +602,30 @@ func (_u *ProxyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.LocalIpv6ID(); ok {
 		_spec.SetField(proxy.FieldLocalIpv6ID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ReadinessStatus(); ok {
+		_spec.SetField(proxy.FieldReadinessStatus, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ReadinessAttempts(); ok {
+		_spec.SetField(proxy.FieldReadinessAttempts, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedReadinessAttempts(); ok {
+		_spec.AddField(proxy.FieldReadinessAttempts, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.ReadinessNextCheckAt(); ok {
+		_spec.SetField(proxy.FieldReadinessNextCheckAt, field.TypeTime, value)
+	}
+	if _u.mutation.ReadinessNextCheckAtCleared() {
+		_spec.ClearField(proxy.FieldReadinessNextCheckAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.ReadinessLastError(); ok {
+		_spec.SetField(proxy.FieldReadinessLastError, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ReadinessReadyAt(); ok {
+		_spec.SetField(proxy.FieldReadinessReadyAt, field.TypeTime, value)
+	}
+	if _u.mutation.ReadinessReadyAtCleared() {
+		_spec.ClearField(proxy.FieldReadinessReadyAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(proxy.FieldName, field.TypeString, value)
@@ -753,6 +876,95 @@ func (_u *ProxyUpdateOne) SetNillableLocalIpv6ID(v *string) *ProxyUpdateOne {
 	if v != nil {
 		_u.SetLocalIpv6ID(*v)
 	}
+	return _u
+}
+
+// SetReadinessStatus sets the "readiness_status" field.
+func (_u *ProxyUpdateOne) SetReadinessStatus(v string) *ProxyUpdateOne {
+	_u.mutation.SetReadinessStatus(v)
+	return _u
+}
+
+// SetNillableReadinessStatus sets the "readiness_status" field if the given value is not nil.
+func (_u *ProxyUpdateOne) SetNillableReadinessStatus(v *string) *ProxyUpdateOne {
+	if v != nil {
+		_u.SetReadinessStatus(*v)
+	}
+	return _u
+}
+
+// SetReadinessAttempts sets the "readiness_attempts" field.
+func (_u *ProxyUpdateOne) SetReadinessAttempts(v int) *ProxyUpdateOne {
+	_u.mutation.ResetReadinessAttempts()
+	_u.mutation.SetReadinessAttempts(v)
+	return _u
+}
+
+// SetNillableReadinessAttempts sets the "readiness_attempts" field if the given value is not nil.
+func (_u *ProxyUpdateOne) SetNillableReadinessAttempts(v *int) *ProxyUpdateOne {
+	if v != nil {
+		_u.SetReadinessAttempts(*v)
+	}
+	return _u
+}
+
+// AddReadinessAttempts adds value to the "readiness_attempts" field.
+func (_u *ProxyUpdateOne) AddReadinessAttempts(v int) *ProxyUpdateOne {
+	_u.mutation.AddReadinessAttempts(v)
+	return _u
+}
+
+// SetReadinessNextCheckAt sets the "readiness_next_check_at" field.
+func (_u *ProxyUpdateOne) SetReadinessNextCheckAt(v time.Time) *ProxyUpdateOne {
+	_u.mutation.SetReadinessNextCheckAt(v)
+	return _u
+}
+
+// SetNillableReadinessNextCheckAt sets the "readiness_next_check_at" field if the given value is not nil.
+func (_u *ProxyUpdateOne) SetNillableReadinessNextCheckAt(v *time.Time) *ProxyUpdateOne {
+	if v != nil {
+		_u.SetReadinessNextCheckAt(*v)
+	}
+	return _u
+}
+
+// ClearReadinessNextCheckAt clears the value of the "readiness_next_check_at" field.
+func (_u *ProxyUpdateOne) ClearReadinessNextCheckAt() *ProxyUpdateOne {
+	_u.mutation.ClearReadinessNextCheckAt()
+	return _u
+}
+
+// SetReadinessLastError sets the "readiness_last_error" field.
+func (_u *ProxyUpdateOne) SetReadinessLastError(v string) *ProxyUpdateOne {
+	_u.mutation.SetReadinessLastError(v)
+	return _u
+}
+
+// SetNillableReadinessLastError sets the "readiness_last_error" field if the given value is not nil.
+func (_u *ProxyUpdateOne) SetNillableReadinessLastError(v *string) *ProxyUpdateOne {
+	if v != nil {
+		_u.SetReadinessLastError(*v)
+	}
+	return _u
+}
+
+// SetReadinessReadyAt sets the "readiness_ready_at" field.
+func (_u *ProxyUpdateOne) SetReadinessReadyAt(v time.Time) *ProxyUpdateOne {
+	_u.mutation.SetReadinessReadyAt(v)
+	return _u
+}
+
+// SetNillableReadinessReadyAt sets the "readiness_ready_at" field if the given value is not nil.
+func (_u *ProxyUpdateOne) SetNillableReadinessReadyAt(v *time.Time) *ProxyUpdateOne {
+	if v != nil {
+		_u.SetReadinessReadyAt(*v)
+	}
+	return _u
+}
+
+// ClearReadinessReadyAt clears the value of the "readiness_ready_at" field.
+func (_u *ProxyUpdateOne) ClearReadinessReadyAt() *ProxyUpdateOne {
+	_u.mutation.ClearReadinessReadyAt()
 	return _u
 }
 
@@ -1108,6 +1320,16 @@ func (_u *ProxyUpdateOne) check() error {
 			return &ValidationError{Name: "local_ipv6_id", err: fmt.Errorf(`ent: validator failed for field "Proxy.local_ipv6_id": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ReadinessStatus(); ok {
+		if err := proxy.ReadinessStatusValidator(v); err != nil {
+			return &ValidationError{Name: "readiness_status", err: fmt.Errorf(`ent: validator failed for field "Proxy.readiness_status": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ReadinessLastError(); ok {
+		if err := proxy.ReadinessLastErrorValidator(v); err != nil {
+			return &ValidationError{Name: "readiness_last_error", err: fmt.Errorf(`ent: validator failed for field "Proxy.readiness_last_error": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Name(); ok {
 		if err := proxy.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "Proxy.name": %w`, err)}
@@ -1192,6 +1414,30 @@ func (_u *ProxyUpdateOne) sqlSave(ctx context.Context) (_node *Proxy, err error)
 	}
 	if value, ok := _u.mutation.LocalIpv6ID(); ok {
 		_spec.SetField(proxy.FieldLocalIpv6ID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ReadinessStatus(); ok {
+		_spec.SetField(proxy.FieldReadinessStatus, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ReadinessAttempts(); ok {
+		_spec.SetField(proxy.FieldReadinessAttempts, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedReadinessAttempts(); ok {
+		_spec.AddField(proxy.FieldReadinessAttempts, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.ReadinessNextCheckAt(); ok {
+		_spec.SetField(proxy.FieldReadinessNextCheckAt, field.TypeTime, value)
+	}
+	if _u.mutation.ReadinessNextCheckAtCleared() {
+		_spec.ClearField(proxy.FieldReadinessNextCheckAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.ReadinessLastError(); ok {
+		_spec.SetField(proxy.FieldReadinessLastError, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ReadinessReadyAt(); ok {
+		_spec.SetField(proxy.FieldReadinessReadyAt, field.TypeTime, value)
+	}
+	if _u.mutation.ReadinessReadyAtCleared() {
+		_spec.ClearField(proxy.FieldReadinessReadyAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(proxy.FieldName, field.TypeString, value)

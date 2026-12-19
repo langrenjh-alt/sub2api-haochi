@@ -255,6 +255,9 @@ func (s *adminServiceImpl) TestProxy(ctx context.Context, id int64) (*ProxyTestR
 		exitInfo, latencyMs, err = s.proxyProber.ProbeProxy(ctx, proxyURL)
 	}
 	if err != nil {
+		if proxy.Kind == ProxyKindLocalIPv6 && proxy.ReadinessStatus == ProxyReadinessPending {
+			return &ProxyTestResult{Success: false, Message: SafeLocalIPv6ReadinessError(err.Error())}, nil
+		}
 		s.saveProxyLatency(ctx, id, &ProxyLatencyInfo{
 			Success:   false,
 			Message:   err.Error(),

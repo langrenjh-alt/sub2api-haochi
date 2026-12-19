@@ -38400,39 +38400,45 @@ func (m *PromoCodeUsageMutation) ResetEdge(name string) error {
 // ProxyMutation represents an operation that mutates the Proxy nodes in the graph.
 type ProxyMutation struct {
 	config
-	op                     Op
-	typ                    string
-	id                     *int64
-	created_at             *time.Time
-	updated_at             *time.Time
-	deleted_at             *time.Time
-	kind                   *string
-	local_ipv6_address     *string
-	local_ipv6_id          *string
-	name                   *string
-	protocol               *string
-	host                   *string
-	port                   *int
-	addport                *int
-	username               *string
-	password               *string
-	status                 *string
-	expires_at             *time.Time
-	fallback_mode          *string
-	expiry_warn_days       *int
-	addexpiry_warn_days    *int
-	clearedFields          map[string]struct{}
-	accounts               map[int64]struct{}
-	removedaccounts        map[int64]struct{}
-	clearedaccounts        bool
-	primary_proxies        map[int64]struct{}
-	removedprimary_proxies map[int64]struct{}
-	clearedprimary_proxies bool
-	backup_proxy           *int64
-	clearedbackup_proxy    bool
-	done                   bool
-	oldValue               func(context.Context) (*Proxy, error)
-	predicates             []predicate.Proxy
+	op                      Op
+	typ                     string
+	id                      *int64
+	created_at              *time.Time
+	updated_at              *time.Time
+	deleted_at              *time.Time
+	kind                    *string
+	local_ipv6_address      *string
+	local_ipv6_id           *string
+	readiness_status        *string
+	readiness_attempts      *int
+	addreadiness_attempts   *int
+	readiness_next_check_at *time.Time
+	readiness_last_error    *string
+	readiness_ready_at      *time.Time
+	name                    *string
+	protocol                *string
+	host                    *string
+	port                    *int
+	addport                 *int
+	username                *string
+	password                *string
+	status                  *string
+	expires_at              *time.Time
+	fallback_mode           *string
+	expiry_warn_days        *int
+	addexpiry_warn_days     *int
+	clearedFields           map[string]struct{}
+	accounts                map[int64]struct{}
+	removedaccounts         map[int64]struct{}
+	clearedaccounts         bool
+	primary_proxies         map[int64]struct{}
+	removedprimary_proxies  map[int64]struct{}
+	clearedprimary_proxies  bool
+	backup_proxy            *int64
+	clearedbackup_proxy     bool
+	done                    bool
+	oldValue                func(context.Context) (*Proxy, error)
+	predicates              []predicate.Proxy
 }
 
 var _ ent.Mutation = (*ProxyMutation)(nil)
@@ -38760,6 +38766,232 @@ func (m *ProxyMutation) OldLocalIpv6ID(ctx context.Context) (v string, err error
 // ResetLocalIpv6ID resets all changes to the "local_ipv6_id" field.
 func (m *ProxyMutation) ResetLocalIpv6ID() {
 	m.local_ipv6_id = nil
+}
+
+// SetReadinessStatus sets the "readiness_status" field.
+func (m *ProxyMutation) SetReadinessStatus(s string) {
+	m.readiness_status = &s
+}
+
+// ReadinessStatus returns the value of the "readiness_status" field in the mutation.
+func (m *ProxyMutation) ReadinessStatus() (r string, exists bool) {
+	v := m.readiness_status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReadinessStatus returns the old "readiness_status" field's value of the Proxy entity.
+// If the Proxy object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProxyMutation) OldReadinessStatus(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReadinessStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReadinessStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReadinessStatus: %w", err)
+	}
+	return oldValue.ReadinessStatus, nil
+}
+
+// ResetReadinessStatus resets all changes to the "readiness_status" field.
+func (m *ProxyMutation) ResetReadinessStatus() {
+	m.readiness_status = nil
+}
+
+// SetReadinessAttempts sets the "readiness_attempts" field.
+func (m *ProxyMutation) SetReadinessAttempts(i int) {
+	m.readiness_attempts = &i
+	m.addreadiness_attempts = nil
+}
+
+// ReadinessAttempts returns the value of the "readiness_attempts" field in the mutation.
+func (m *ProxyMutation) ReadinessAttempts() (r int, exists bool) {
+	v := m.readiness_attempts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReadinessAttempts returns the old "readiness_attempts" field's value of the Proxy entity.
+// If the Proxy object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProxyMutation) OldReadinessAttempts(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReadinessAttempts is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReadinessAttempts requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReadinessAttempts: %w", err)
+	}
+	return oldValue.ReadinessAttempts, nil
+}
+
+// AddReadinessAttempts adds i to the "readiness_attempts" field.
+func (m *ProxyMutation) AddReadinessAttempts(i int) {
+	if m.addreadiness_attempts != nil {
+		*m.addreadiness_attempts += i
+	} else {
+		m.addreadiness_attempts = &i
+	}
+}
+
+// AddedReadinessAttempts returns the value that was added to the "readiness_attempts" field in this mutation.
+func (m *ProxyMutation) AddedReadinessAttempts() (r int, exists bool) {
+	v := m.addreadiness_attempts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetReadinessAttempts resets all changes to the "readiness_attempts" field.
+func (m *ProxyMutation) ResetReadinessAttempts() {
+	m.readiness_attempts = nil
+	m.addreadiness_attempts = nil
+}
+
+// SetReadinessNextCheckAt sets the "readiness_next_check_at" field.
+func (m *ProxyMutation) SetReadinessNextCheckAt(t time.Time) {
+	m.readiness_next_check_at = &t
+}
+
+// ReadinessNextCheckAt returns the value of the "readiness_next_check_at" field in the mutation.
+func (m *ProxyMutation) ReadinessNextCheckAt() (r time.Time, exists bool) {
+	v := m.readiness_next_check_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReadinessNextCheckAt returns the old "readiness_next_check_at" field's value of the Proxy entity.
+// If the Proxy object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProxyMutation) OldReadinessNextCheckAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReadinessNextCheckAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReadinessNextCheckAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReadinessNextCheckAt: %w", err)
+	}
+	return oldValue.ReadinessNextCheckAt, nil
+}
+
+// ClearReadinessNextCheckAt clears the value of the "readiness_next_check_at" field.
+func (m *ProxyMutation) ClearReadinessNextCheckAt() {
+	m.readiness_next_check_at = nil
+	m.clearedFields[proxy.FieldReadinessNextCheckAt] = struct{}{}
+}
+
+// ReadinessNextCheckAtCleared returns if the "readiness_next_check_at" field was cleared in this mutation.
+func (m *ProxyMutation) ReadinessNextCheckAtCleared() bool {
+	_, ok := m.clearedFields[proxy.FieldReadinessNextCheckAt]
+	return ok
+}
+
+// ResetReadinessNextCheckAt resets all changes to the "readiness_next_check_at" field.
+func (m *ProxyMutation) ResetReadinessNextCheckAt() {
+	m.readiness_next_check_at = nil
+	delete(m.clearedFields, proxy.FieldReadinessNextCheckAt)
+}
+
+// SetReadinessLastError sets the "readiness_last_error" field.
+func (m *ProxyMutation) SetReadinessLastError(s string) {
+	m.readiness_last_error = &s
+}
+
+// ReadinessLastError returns the value of the "readiness_last_error" field in the mutation.
+func (m *ProxyMutation) ReadinessLastError() (r string, exists bool) {
+	v := m.readiness_last_error
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReadinessLastError returns the old "readiness_last_error" field's value of the Proxy entity.
+// If the Proxy object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProxyMutation) OldReadinessLastError(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReadinessLastError is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReadinessLastError requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReadinessLastError: %w", err)
+	}
+	return oldValue.ReadinessLastError, nil
+}
+
+// ResetReadinessLastError resets all changes to the "readiness_last_error" field.
+func (m *ProxyMutation) ResetReadinessLastError() {
+	m.readiness_last_error = nil
+}
+
+// SetReadinessReadyAt sets the "readiness_ready_at" field.
+func (m *ProxyMutation) SetReadinessReadyAt(t time.Time) {
+	m.readiness_ready_at = &t
+}
+
+// ReadinessReadyAt returns the value of the "readiness_ready_at" field in the mutation.
+func (m *ProxyMutation) ReadinessReadyAt() (r time.Time, exists bool) {
+	v := m.readiness_ready_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReadinessReadyAt returns the old "readiness_ready_at" field's value of the Proxy entity.
+// If the Proxy object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProxyMutation) OldReadinessReadyAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReadinessReadyAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReadinessReadyAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReadinessReadyAt: %w", err)
+	}
+	return oldValue.ReadinessReadyAt, nil
+}
+
+// ClearReadinessReadyAt clears the value of the "readiness_ready_at" field.
+func (m *ProxyMutation) ClearReadinessReadyAt() {
+	m.readiness_ready_at = nil
+	m.clearedFields[proxy.FieldReadinessReadyAt] = struct{}{}
+}
+
+// ReadinessReadyAtCleared returns if the "readiness_ready_at" field was cleared in this mutation.
+func (m *ProxyMutation) ReadinessReadyAtCleared() bool {
+	_, ok := m.clearedFields[proxy.FieldReadinessReadyAt]
+	return ok
+}
+
+// ResetReadinessReadyAt resets all changes to the "readiness_ready_at" field.
+func (m *ProxyMutation) ResetReadinessReadyAt() {
+	m.readiness_ready_at = nil
+	delete(m.clearedFields, proxy.FieldReadinessReadyAt)
 }
 
 // SetName sets the "name" field.
@@ -39419,7 +39651,7 @@ func (m *ProxyMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProxyMutation) Fields() []string {
-	fields := make([]string, 0, 17)
+	fields := make([]string, 0, 22)
 	if m.created_at != nil {
 		fields = append(fields, proxy.FieldCreatedAt)
 	}
@@ -39437,6 +39669,21 @@ func (m *ProxyMutation) Fields() []string {
 	}
 	if m.local_ipv6_id != nil {
 		fields = append(fields, proxy.FieldLocalIpv6ID)
+	}
+	if m.readiness_status != nil {
+		fields = append(fields, proxy.FieldReadinessStatus)
+	}
+	if m.readiness_attempts != nil {
+		fields = append(fields, proxy.FieldReadinessAttempts)
+	}
+	if m.readiness_next_check_at != nil {
+		fields = append(fields, proxy.FieldReadinessNextCheckAt)
+	}
+	if m.readiness_last_error != nil {
+		fields = append(fields, proxy.FieldReadinessLastError)
+	}
+	if m.readiness_ready_at != nil {
+		fields = append(fields, proxy.FieldReadinessReadyAt)
 	}
 	if m.name != nil {
 		fields = append(fields, proxy.FieldName)
@@ -39491,6 +39738,16 @@ func (m *ProxyMutation) Field(name string) (ent.Value, bool) {
 		return m.LocalIpv6Address()
 	case proxy.FieldLocalIpv6ID:
 		return m.LocalIpv6ID()
+	case proxy.FieldReadinessStatus:
+		return m.ReadinessStatus()
+	case proxy.FieldReadinessAttempts:
+		return m.ReadinessAttempts()
+	case proxy.FieldReadinessNextCheckAt:
+		return m.ReadinessNextCheckAt()
+	case proxy.FieldReadinessLastError:
+		return m.ReadinessLastError()
+	case proxy.FieldReadinessReadyAt:
+		return m.ReadinessReadyAt()
 	case proxy.FieldName:
 		return m.Name()
 	case proxy.FieldProtocol:
@@ -39534,6 +39791,16 @@ func (m *ProxyMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldLocalIpv6Address(ctx)
 	case proxy.FieldLocalIpv6ID:
 		return m.OldLocalIpv6ID(ctx)
+	case proxy.FieldReadinessStatus:
+		return m.OldReadinessStatus(ctx)
+	case proxy.FieldReadinessAttempts:
+		return m.OldReadinessAttempts(ctx)
+	case proxy.FieldReadinessNextCheckAt:
+		return m.OldReadinessNextCheckAt(ctx)
+	case proxy.FieldReadinessLastError:
+		return m.OldReadinessLastError(ctx)
+	case proxy.FieldReadinessReadyAt:
+		return m.OldReadinessReadyAt(ctx)
 	case proxy.FieldName:
 		return m.OldName(ctx)
 	case proxy.FieldProtocol:
@@ -39606,6 +39873,41 @@ func (m *ProxyMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLocalIpv6ID(v)
+		return nil
+	case proxy.FieldReadinessStatus:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReadinessStatus(v)
+		return nil
+	case proxy.FieldReadinessAttempts:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReadinessAttempts(v)
+		return nil
+	case proxy.FieldReadinessNextCheckAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReadinessNextCheckAt(v)
+		return nil
+	case proxy.FieldReadinessLastError:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReadinessLastError(v)
+		return nil
+	case proxy.FieldReadinessReadyAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReadinessReadyAt(v)
 		return nil
 	case proxy.FieldName:
 		v, ok := value.(string)
@@ -39692,6 +39994,9 @@ func (m *ProxyMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *ProxyMutation) AddedFields() []string {
 	var fields []string
+	if m.addreadiness_attempts != nil {
+		fields = append(fields, proxy.FieldReadinessAttempts)
+	}
 	if m.addport != nil {
 		fields = append(fields, proxy.FieldPort)
 	}
@@ -39706,6 +40011,8 @@ func (m *ProxyMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *ProxyMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case proxy.FieldReadinessAttempts:
+		return m.AddedReadinessAttempts()
 	case proxy.FieldPort:
 		return m.AddedPort()
 	case proxy.FieldExpiryWarnDays:
@@ -39719,6 +40026,13 @@ func (m *ProxyMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *ProxyMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case proxy.FieldReadinessAttempts:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddReadinessAttempts(v)
+		return nil
 	case proxy.FieldPort:
 		v, ok := value.(int)
 		if !ok {
@@ -39743,6 +40057,12 @@ func (m *ProxyMutation) ClearedFields() []string {
 	var fields []string
 	if m.FieldCleared(proxy.FieldDeletedAt) {
 		fields = append(fields, proxy.FieldDeletedAt)
+	}
+	if m.FieldCleared(proxy.FieldReadinessNextCheckAt) {
+		fields = append(fields, proxy.FieldReadinessNextCheckAt)
+	}
+	if m.FieldCleared(proxy.FieldReadinessReadyAt) {
+		fields = append(fields, proxy.FieldReadinessReadyAt)
 	}
 	if m.FieldCleared(proxy.FieldUsername) {
 		fields = append(fields, proxy.FieldUsername)
@@ -39772,6 +40092,12 @@ func (m *ProxyMutation) ClearField(name string) error {
 	switch name {
 	case proxy.FieldDeletedAt:
 		m.ClearDeletedAt()
+		return nil
+	case proxy.FieldReadinessNextCheckAt:
+		m.ClearReadinessNextCheckAt()
+		return nil
+	case proxy.FieldReadinessReadyAt:
+		m.ClearReadinessReadyAt()
 		return nil
 	case proxy.FieldUsername:
 		m.ClearUsername()
@@ -39810,6 +40136,21 @@ func (m *ProxyMutation) ResetField(name string) error {
 		return nil
 	case proxy.FieldLocalIpv6ID:
 		m.ResetLocalIpv6ID()
+		return nil
+	case proxy.FieldReadinessStatus:
+		m.ResetReadinessStatus()
+		return nil
+	case proxy.FieldReadinessAttempts:
+		m.ResetReadinessAttempts()
+		return nil
+	case proxy.FieldReadinessNextCheckAt:
+		m.ResetReadinessNextCheckAt()
+		return nil
+	case proxy.FieldReadinessLastError:
+		m.ResetReadinessLastError()
+		return nil
+	case proxy.FieldReadinessReadyAt:
+		m.ResetReadinessReadyAt()
 		return nil
 	case proxy.FieldName:
 		m.ResetName()

@@ -845,5 +845,6 @@ func NewAdminService(
 		siwcManager:             NewOpenAISIWCManager(accountRepo),
 	}
 	impl.startLocalIPv6Reconciler()
+	impl.startLocalIPv6ReadinessWorker()
 	return impl
 }

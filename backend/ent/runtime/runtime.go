@@ -1747,8 +1747,24 @@ func init() {
 	proxy.DefaultLocalIpv6ID = proxyDescLocalIpv6ID.Default.(string)
 	// proxy.LocalIpv6IDValidator is a validator for the "local_ipv6_id" field. It is called by the builders before save.
 	proxy.LocalIpv6IDValidator = proxyDescLocalIpv6ID.Validators[0].(func(string) error)
+	// proxyDescReadinessStatus is the schema descriptor for readiness_status field.
+	proxyDescReadinessStatus := proxyFields[3].Descriptor()
+	// proxy.DefaultReadinessStatus holds the default value on creation for the readiness_status field.
+	proxy.DefaultReadinessStatus = proxyDescReadinessStatus.Default.(string)
+	// proxy.ReadinessStatusValidator is a validator for the "readiness_status" field. It is called by the builders before save.
+	proxy.ReadinessStatusValidator = proxyDescReadinessStatus.Validators[0].(func(string) error)
+	// proxyDescReadinessAttempts is the schema descriptor for readiness_attempts field.
+	proxyDescReadinessAttempts := proxyFields[4].Descriptor()
+	// proxy.DefaultReadinessAttempts holds the default value on creation for the readiness_attempts field.
+	proxy.DefaultReadinessAttempts = proxyDescReadinessAttempts.Default.(int)
+	// proxyDescReadinessLastError is the schema descriptor for readiness_last_error field.
+	proxyDescReadinessLastError := proxyFields[6].Descriptor()
+	// proxy.DefaultReadinessLastError holds the default value on creation for the readiness_last_error field.
+	proxy.DefaultReadinessLastError = proxyDescReadinessLastError.Default.(string)
+	// proxy.ReadinessLastErrorValidator is a validator for the "readiness_last_error" field. It is called by the builders before save.
+	proxy.ReadinessLastErrorValidator = proxyDescReadinessLastError.Validators[0].(func(string) error)
 	// proxyDescName is the schema descriptor for name field.
-	proxyDescName := proxyFields[3].Descriptor()
+	proxyDescName := proxyFields[8].Descriptor()
 	// proxy.NameValidator is a validator for the "name" field. It is called by the builders before save.
 	proxy.NameValidator = func() func(string) error {
 		validators := proxyDescName.Validators
@@ -1766,7 +1782,7 @@ func init() {
 		}
 	}()
 	// proxyDescProtocol is the schema descriptor for protocol field.
-	proxyDescProtocol := proxyFields[4].Descriptor()
+	proxyDescProtocol := proxyFields[9].Descriptor()
 	// proxy.ProtocolValidator is a validator for the "protocol" field. It is called by the builders before save.
 	proxy.ProtocolValidator = func() func(string) error {
 		validators := proxyDescProtocol.Validators
@@ -1784,7 +1800,7 @@ func init() {
 		}
 	}()
 	// proxyDescHost is the schema descriptor for host field.
-	proxyDescHost := proxyFields[5].Descriptor()
+	proxyDescHost := proxyFields[10].Descriptor()
 	// proxy.HostValidator is a validator for the "host" field. It is called by the builders before save.
 	proxy.HostValidator = func() func(string) error {
 		validators := proxyDescHost.Validators
@@ -1802,27 +1818,27 @@ func init() {
 		}
 	}()
 	// proxyDescUsername is the schema descriptor for username field.
-	proxyDescUsername := proxyFields[7].Descriptor()
+	proxyDescUsername := proxyFields[12].Descriptor()
 	// proxy.UsernameValidator is a validator for the "username" field. It is called by the builders before save.
 	proxy.UsernameValidator = proxyDescUsername.Validators[0].(func(string) error)
 	// proxyDescPassword is the schema descriptor for password field.
-	proxyDescPassword := proxyFields[8].Descriptor()
+	proxyDescPassword := proxyFields[13].Descriptor()
 	// proxy.PasswordValidator is a validator for the "password" field. It is called by the builders before save.
 	proxy.PasswordValidator = proxyDescPassword.Validators[0].(func(string) error)
 	// proxyDescStatus is the schema descriptor for status field.
-	proxyDescStatus := proxyFields[9].Descriptor()
+	proxyDescStatus := proxyFields[14].Descriptor()
 	// proxy.DefaultStatus holds the default value on creation for the status field.
 	proxy.DefaultStatus = proxyDescStatus.Default.(string)
 	// proxy.StatusValidator is a validator for the "status" field. It is called by the builders before save.
 	proxy.StatusValidator = proxyDescStatus.Validators[0].(func(string) error)
 	// proxyDescFallbackMode is the schema descriptor for fallback_mode field.
-	proxyDescFallbackMode := proxyFields[11].Descriptor()
+	proxyDescFallbackMode := proxyFields[16].Descriptor()
 	// proxy.DefaultFallbackMode holds the default value on creation for the fallback_mode field.
 	proxy.DefaultFallbackMode = proxyDescFallbackMode.Default.(string)
 	// proxy.FallbackModeValidator is a validator for the "fallback_mode" field. It is called by the builders before save.
 	proxy.FallbackModeValidator = proxyDescFallbackMode.Validators[0].(func(string) error)
 	// proxyDescExpiryWarnDays is the schema descriptor for expiry_warn_days field.
-	proxyDescExpiryWarnDays := proxyFields[13].Descriptor()
+	proxyDescExpiryWarnDays := proxyFields[18].Descriptor()
 	// proxy.DefaultExpiryWarnDays holds the default value on creation for the expiry_warn_days field.
 	proxy.DefaultExpiryWarnDays = proxyDescExpiryWarnDays.Default.(int)
 	redeemcodeFields := schema.RedeemCode{}.Fields()

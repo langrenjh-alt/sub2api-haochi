@@ -1422,6 +1422,11 @@ var (
 		{Name: "kind", Type: field.TypeString, Size: 20, Default: "external"},
 		{Name: "local_ipv6_address", Type: field.TypeString, Size: 45, Default: ""},
 		{Name: "local_ipv6_id", Type: field.TypeString, Size: 32, Default: ""},
+		{Name: "readiness_status", Type: field.TypeString, Size: 16, Default: ""},
+		{Name: "readiness_attempts", Type: field.TypeInt, Default: 0},
+		{Name: "readiness_next_check_at", Type: field.TypeTime, Nullable: true},
+		{Name: "readiness_last_error", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "readiness_ready_at", Type: field.TypeTime, Nullable: true},
 		{Name: "name", Type: field.TypeString, Size: 100},
 		{Name: "protocol", Type: field.TypeString, Size: 20},
 		{Name: "host", Type: field.TypeString, Size: 255},
@@ -1442,7 +1447,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "proxies_proxies_backup_proxy",
-				Columns:    []*schema.Column{ProxiesColumns[17]},
+				Columns:    []*schema.Column{ProxiesColumns[22]},
 				RefColumns: []*schema.Column{ProxiesColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1451,7 +1456,7 @@ var (
 			{
 				Name:    "proxy_status",
 				Unique:  false,
-				Columns: []*schema.Column{ProxiesColumns[13]},
+				Columns: []*schema.Column{ProxiesColumns[18]},
 			},
 			{
 				Name:    "proxy_deleted_at",
@@ -1461,12 +1466,12 @@ var (
 			{
 				Name:    "proxy_expires_at",
 				Unique:  false,
-				Columns: []*schema.Column{ProxiesColumns[14]},
+				Columns: []*schema.Column{ProxiesColumns[19]},
 			},
 			{
 				Name:    "proxy_backup_proxy_id",
 				Unique:  false,
-				Columns: []*schema.Column{ProxiesColumns[17]},
+				Columns: []*schema.Column{ProxiesColumns[22]},
 			},
 		},
 	}

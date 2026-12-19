@@ -338,6 +338,7 @@ type ContentModerationModelFilter struct {
 }
 
 type ContentModerationCheckInput struct {
+	reviewChunked      bool             // Dense text: complete, bounded multi-part review.
 	reviewLong         bool             // Measured on this turn, before excerpt selection.
 	reviewSkips        reviewImageSkips // Populated only after a local OpenCode Go text hit.
 	riskControlLogOnly bool             // Captured at admission and retained by asynchronous tasks.
@@ -1207,7 +1208,22 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 			return s.blockLocalDirective(input, cfg, content, rule), nil
 		}
 	}
+	input.reviewLong = review && longReviewText(content.Text)
+	if review {
+		focused, reviewErr := focusReviewText(content.Text)
+		if errors.Is(reviewErr, errReviewDense) {
+			// Retain the full original, never the partially selected excerpts.
+			input.reviewChunked = true
+		} else if reviewErr != nil {
+			return s.reviewUnavailable(input, cfg, reviewErr), nil
+		} else if len(content.Images) == 0 {
+			content.Text = focused
+		}
+	}
 	if review && s.preBlockAPIKeyAvailableCount(cfg.apiKeys(), cfg.Engine) == 0 {
+		if input.reviewChunked {
+			return s.reviewUnavailable(input, cfg, errReviewChunkUnavailable), nil
+		}
 		if d := s.reviewKeywordFallback(input, cfg, content); d != nil {
 			if cfg.Mode == ContentModerationModePreBlock {
 				s.recordPreBlockSyncMetric(0, d.Action)
@@ -1220,16 +1236,6 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 		saveCyberAdmission(ctx, cfg, input, admissionDigest, "no_key", allow)
 		s.recordSkippedImages(input, cfg)
 		return allow, nil
-	}
-	input.reviewLong = review && longReviewText(content.Text)
-	// Mixed inputs are focused after sanitization, so cache keys still
-	// reflect the complete text and only the images actually reviewed.
-	if review && len(content.Images) == 0 {
-		focused, reviewErr := focusReviewText(content.Text)
-		if reviewErr != nil {
-			return s.reviewUnavailable(input, cfg, reviewErr), nil
-		}
-		content.Text = focused
 	}
 	hasAPIKeys := false
 	if runtimeSnapshot.compiled != nil {
@@ -1298,10 +1304,13 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 		// under the complete request. Reuse the ordinary text key if possible.
 		hashText = reviewHash(content, cfg.Model+":"+input.Protocol)
 		focused, focusErr := focusReviewText(content.Text)
-		if focusErr != nil {
+		if errors.Is(focusErr, errReviewDense) {
+			input.reviewChunked = true
+		} else if focusErr != nil {
 			return s.reviewUnavailable(input, cfg, focusErr)
+		} else {
+			content.Text = focused
 		}
-		content.Text = focused
 	}
 	nonReusable := !review && (hasMutableExternalModerationImage(content.Images) ||
 		len(content.Images) > maxContentModerationInputImages)
@@ -1321,7 +1330,9 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 	var moderationInput any
 	if review {
 		moderationInput = reviewInputParts(content)
-		if input.reviewLong && needsExplicitCyber(content.Text) {
+		if input.reviewChunked {
+			moderationInput = reviewChunkBatch{content}
+		} else if input.reviewLong && needsExplicitCyber(content.Text) {
 			moderationInput = scoredCyberInput{moderationInput}
 		}
 	} else {
@@ -1339,7 +1350,7 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 				if e != nil {
 					return nil, e
 				}
-				if !value.upstreamFiltered() {
+				if !value.upstreamFiltered() && completeReviewChunks(value) {
 					s.reviewCache.store(sfKey, value)
 				}
 				return value, nil
@@ -1361,7 +1372,7 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 	// A provider rejecting a sanitized image is not a classification.
 	// Retry only the already screened text, once, with its own cache key.
 	// Never cache a text result as a verdict for the complete image set.
-	if review && len(content.Images) > 0 && content.Text != "" && errors.Is(err, errReviewImageRejected) {
+	if review && !input.reviewChunked && len(content.Images) > 0 && content.Text != "" && errors.Is(err, errReviewImageRejected) {
 		input.reviewSkips.add(errReviewImageRejected, len(content.Images))
 		content.Images = nil
 		return s.checkSync(ctx, input, cfg, content, textOnlyHash, queueDelay, allowBlock)
@@ -1387,6 +1398,9 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 			s.asyncErrors.Add(1)
 		}
 		if review {
+			if input.reviewChunked {
+				return s.reviewUnavailable(input, cfg, err)
+			}
 			if errors.Is(err, errMissingCyberScore) {
 				return s.reviewUnavailable(input, cfg, err)
 			}
@@ -1470,7 +1484,7 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 			"action", action,
 			"latency_ms", latency)
 	}
-	if flagged || cfg.RecordNonHits || input.reviewSkips.count > 0 {
+	if flagged || cfg.RecordNonHits || input.reviewSkips.count > 0 || input.reviewChunked {
 		excerpt := content.ExcerptText()
 		if !flagged && !cfg.RecordNonHits {
 			excerpt = ""
@@ -2257,6 +2271,9 @@ func (s *ContentModerationService) validateConfig(ctx context.Context, cfg *Cont
 }
 
 func (s *ContentModerationService) callModeration(ctx context.Context, cfg *ContentModerationConfig, input any, trackKeyLoad ...bool) (*moderationAPIResult, error) {
+	if batch, ok := input.(reviewChunkBatch); ok && cfg.Engine == ContentModerationEngineOpenCodeGo {
+		return s.callOpenCodeChunks(ctx, cfg, batch, trackKeyLoad...)
+	}
 	attempts := cfg.RetryCount + 1
 	// Go retries 429/529 inside one logical key attempt, before updating its health.
 	if cfg.Engine == ContentModerationEngineOpenCodeGo {
@@ -2293,7 +2310,7 @@ func (s *ContentModerationService) callModeration(ctx context.Context, cfg *Cont
 		if trackLoad {
 			s.finishModerationAPIKeyCall(key, latency, false, cfg.Engine)
 		}
-		if errors.Is(err, errReviewImageRejected) || errors.Is(err, errMissingCyberScore) {
+		if errors.Is(err, errReviewImageRejected) || errors.Is(err, errMissingCyberScore) || errors.Is(err, errReviewChunkUnavailable) {
 			return nil, err
 		}
 		s.markAPIKeyError(key, err.Error(), latency, httpStatus, cfg.Engine)

@@ -497,8 +497,13 @@ type ProxyWithAccountCount struct {
 // AdminProxy 是管理员接口使用的 proxy DTO（包含密码等敏感字段）。
 // 注意：普通接口不得使用此 DTO。
 type AdminProxy struct {
-	Kind             string `json:"kind"`
-	LocalIPv6Address string `json:"local_ipv6_address,omitempty"`
+	ReadinessStatus      string     `json:"readiness_status,omitempty"`
+	ReadinessAttempts    int        `json:"readiness_attempts"`
+	ReadinessNextCheckAt *time.Time `json:"readiness_next_check_at,omitempty"`
+	ReadinessLastError   string     `json:"readiness_last_error,omitempty"`
+	ReadinessReadyAt     *time.Time `json:"readiness_ready_at,omitempty"`
+	Kind                 string     `json:"kind"`
+	LocalIPv6Address     string     `json:"local_ipv6_address,omitempty"`
 
 	Proxy
 	Password string `json:"password,omitempty"`

@@ -6,11 +6,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
-	"net/http"
 	"net/netip"
-	"net/url"
 	"strings"
 	"time"
 
@@ -85,7 +82,7 @@ func (s *adminServiceImpl) provisionLocalIPv6(ctx context.Context, inputs []*Cre
 		if input.ExpiresAt != nil || input.BackupProxyID != nil || (input.FallbackMode != "" && input.FallbackMode != FallbackModeNone) {
 			return nil, infraerrors.BadRequest("LOCAL_IPV6_FIXED_EXIT", "local IPv6 proxies do not allow expiry or fallback; disable or delete them explicitly")
 		}
-		p := Proxy{Kind: ProxyKindLocalIPv6, LocalIPv6ID: id, LocalIPv6Address: strings.TrimSpace(input.LocalIPv6Address), Name: input.Name, Protocol: "http", Host: status.ProxyHost, Port: status.ProxyPort, Username: id, Password: password, Status: StatusActive, FallbackMode: FallbackModeNone, ExpiryWarnDays: 7}
+		p := Proxy{Kind: ProxyKindLocalIPv6, LocalIPv6ID: id, LocalIPv6Address: strings.TrimSpace(input.LocalIPv6Address), Name: input.Name, Protocol: "http", Host: status.ProxyHost, Port: status.ProxyPort, Username: id, Password: password, Status: StatusActive, ReadinessStatus: ProxyReadinessPending, FallbackMode: FallbackModeNone, ExpiryWarnDays: 7}
 		records = append(records, p)
 		mutation.Upsert = append(mutation.Upsert, proxyAgentEntry(&p))
 		ids = append(ids, id)
@@ -133,6 +130,8 @@ func (s *adminServiceImpl) provisionLocalIPv6(ctx context.Context, inputs []*Cre
 			}
 			records[i].Name = prefix + " " + e.Address
 		}
+		now := time.Now()
+		records[i].ReadinessNextCheckAt = &now
 		if err := s.proxyRepo.Create(ctx, &records[i]); err != nil {
 			return rollback(err)
 		}
@@ -167,6 +166,48 @@ func (s *adminServiceImpl) updateLocalIPv6(ctx context.Context, p *Proxy, input 
 	}
 	s.localIPv6Mu.Lock()
 	defer s.localIPv6Mu.Unlock()
+	if input.LocalIPv6Address != nil {
+		if locker, ok := s.proxyRepo.(interface {
+			WithLocalIPv6AddressChange(context.Context, int64, func(context.Context) error) error
+		}); ok {
+			var out, previous *Proxy
+			var changed bool
+			lockCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+			defer cancel()
+			err := locker.WithLocalIPv6AddressChange(lockCtx, p.ID, func(c context.Context) error {
+				var e error
+				previous, e = s.proxyRepo.GetByID(c, p.ID)
+				if previous != nil {
+					snapshot := *previous
+					previous = &snapshot
+				}
+				if e != nil {
+					return e
+				}
+				out, e = s.updateLocalIPv6Locked(c, p, input)
+				changed = e == nil && (out.LocalIPv6Address != previous.LocalIPv6Address || out.Status != previous.Status)
+				return e
+			})
+			if err != nil && changed {
+				undo, stop := context.WithTimeout(context.Background(), 30*time.Second)
+				defer stop()
+				// A lost COMMIT acknowledgement is ambiguous. Read authoritative DB
+				// intent before compensation instead of blindly reverting a commit.
+				desired, readErr := s.proxyRepo.GetByID(undo, p.ID)
+				if readErr != nil {
+					return nil, infraerrors.New(503, "LOCAL_IPV6_ROLLBACK_PENDING", "address transaction outcome pending reconciliation")
+				}
+				if _, e := s.localIPv6.Mutate(undo, localipv6.Mutation{Upsert: []localipv6.Upsert{proxyAgentEntry(desired)}}); e != nil {
+					return nil, infraerrors.New(503, "LOCAL_IPV6_ROLLBACK_PENDING", "address transaction failed; reconciliation pending")
+				}
+			}
+			return out, err
+		}
+	}
+	return s.updateLocalIPv6Locked(ctx, p, input)
+}
+
+func (s *adminServiceImpl) updateLocalIPv6Locked(ctx context.Context, p *Proxy, input *UpdateProxyInput) (*Proxy, error) {
 	// Read under the same lock as reconciliation and mutations. A caller may
 	// have fetched this row before another administrator finished an edit.
 	current, err := s.proxyRepo.GetByID(ctx, p.ID)
@@ -196,6 +237,25 @@ func (s *adminServiceImpl) updateLocalIPv6(ctx context.Context, p *Proxy, input 
 	}
 	if p.Status != StatusActive && p.Status != "inactive" {
 		return nil, infraerrors.BadRequest("INVALID_LOCAL_IPV6_STATUS", "local IPv6 status must be active or inactive")
+	}
+	if p.LocalIPv6Address != previous.LocalIPv6Address {
+		count, err := s.proxyRepo.CountAccountsByProxyID(ctx, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		if count > 0 {
+			return nil, ErrProxyInUse
+		}
+		now := time.Now()
+		p.ReadinessStatus = ProxyReadinessPending
+		p.ReadinessAttempts = 0
+		p.ReadinessNextCheckAt = &now
+		p.ReadinessLastError = ""
+		p.ReadinessReadyAt = nil
+	} else if p.Status != previous.Status && p.ReadinessStatus == ProxyReadinessPending {
+		now := time.Now()
+		p.ReadinessNextCheckAt = &now
+		p.ReadinessLastError = ""
 	}
 	// Renames do not rewrite the kernel or the helper's persistent state.
 	changed := p.LocalIPv6Address != previous.LocalIPv6Address || p.Status != previous.Status
@@ -315,42 +375,4 @@ func (s *adminServiceImpl) startLocalIPv6Reconciler() {
 			}
 		}
 	}()
-}
-
-func probeLocalIPv6(ctx context.Context, p *Proxy) (*ProxyExitInfo, int64, error) {
-	proxyURL, err := url.Parse(p.URL())
-	if err != nil {
-		return nil, 0, err
-	}
-	transport := &http.Transport{Proxy: http.ProxyURL(proxyURL), DisableKeepAlives: true, ResponseHeaderTimeout: 12 * time.Second}
-	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport, Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://www.cloudflare.com/cdn-cgi/trace", nil)
-	if err != nil {
-		return nil, 0, err
-	}
-	start := time.Now()
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, 0, fmt.Errorf("local IPv6 proxy test failed: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return nil, 0, fmt.Errorf("IPv6 trace returned HTTP %d", resp.StatusCode)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<10))
-	if err != nil {
-		return nil, 0, err
-	}
-	values := map[string]string{}
-	for _, line := range strings.Split(string(body), "\n") {
-		if k, v, ok := strings.Cut(line, "="); ok {
-			values[k] = strings.TrimSpace(v)
-		}
-	}
-	got, err := netip.ParseAddr(values["ip"])
-	if err != nil || !got.Is6() || got.String() != p.LocalIPv6Address {
-		return nil, 0, errors.New("observed exit IP differs from the assigned fixed IPv6")
-	}
-	return &ProxyExitInfo{IP: got.String(), CountryCode: values["loc"]}, time.Since(start).Milliseconds(), nil
 }

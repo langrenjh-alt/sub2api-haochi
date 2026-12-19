@@ -1734,6 +1734,8 @@ type RedisConfig struct {
 	PoolSize int `mapstructure:"pool_size"`
 	// MinIdleConns: 最小空闲连接数，保持热连接减少冷启动延迟
 	MinIdleConns int `mapstructure:"min_idle_conns"`
+	// MaxIdleConns limits retained idle sockets after traffic bursts. Zero preserves the library default.
+	MaxIdleConns int `mapstructure:"max_idle_conns"`
 	// EnableTLS: 是否启用 TLS/SSL 连接
 	EnableTLS bool `mapstructure:"enable_tls"`
 }
@@ -2375,6 +2377,7 @@ func setDefaults() {
 	viper.SetDefault("redis.write_timeout_seconds", 3)
 	viper.SetDefault("redis.pool_size", 1024)
 	viper.SetDefault("redis.min_idle_conns", 128)
+	viper.SetDefault("redis.max_idle_conns", 0)
 	viper.SetDefault("redis.enable_tls", false)
 
 	// Batch Image queue
@@ -3307,6 +3310,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Redis.MinIdleConns < 0 {
 		return fmt.Errorf("redis.min_idle_conns must be non-negative")
+	}
+	if c.Redis.MaxIdleConns < 0 || (c.Redis.MaxIdleConns > 0 && (c.Redis.MaxIdleConns < c.Redis.MinIdleConns || c.Redis.MaxIdleConns > c.Redis.PoolSize)) {
+		return fmt.Errorf("redis.max_idle_conns must be zero or between min_idle_conns and pool_size")
 	}
 	if c.Redis.MinIdleConns > c.Redis.PoolSize {
 		return fmt.Errorf("redis.min_idle_conns cannot exceed redis.pool_size")

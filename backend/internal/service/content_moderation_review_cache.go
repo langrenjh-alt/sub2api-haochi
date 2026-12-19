@@ -20,6 +20,8 @@ type reviewCacheEntry struct {
 	scores             map[string]float64
 	injectionKind      string
 	cyberScoreRequired bool
+	chunks             int
+	chunksCompleted    int
 	expires            time.Time
 }
 
@@ -43,6 +45,8 @@ func (c *openCodeReviewCache) load(key string, cfg *ContentModerationConfig) *mo
 	meta := moderationAttemptMeta(cfg, ContentModerationInput{})
 	meta.InjectionKind = e.injectionKind
 	meta.CyberScoreRequired = e.cyberScoreRequired
+	meta.ReviewChunks, meta.ReviewChunksCompleted = e.chunks, e.chunksCompleted
+	meta.ReviewChunked = e.chunks > 0
 	return &moderationAPIResult{CategoryScores: maps.Clone(e.scores), EngineMeta: meta}
 }
 func reviewSlot(key string) int {
@@ -59,6 +63,7 @@ func (c *openCodeReviewCache) store(key string, result *moderationAPIResult) {
 	if result.EngineMeta != nil {
 		entry.injectionKind = result.EngineMeta.InjectionKind
 		entry.cyberScoreRequired = result.EngineMeta.CyberScoreRequired
+		entry.chunks, entry.chunksCompleted = result.EngineMeta.ReviewChunks, result.EngineMeta.ReviewChunksCompleted
 	}
 	c.entries[reviewSlot(key)] = entry
 }
@@ -68,6 +73,7 @@ func (c *openCodeReviewCache) store(key string, result *moderationAPIResult) {
 func (s *ContentModerationService) reviewUnavailable(input ContentModerationCheckInput, cfg *ContentModerationConfig, err error) *ContentModerationDecision {
 	log := s.buildLog(input, cfg, ContentModerationActionError, false, "", 0, nil, "", nil, nil, err.Error())
 	log.EngineMeta = input.reviewSkips.annotate(moderationAttemptMeta(cfg, ContentModerationInput{}))
+	log.EngineMeta.ReviewChunked = input.reviewChunked
 	if err == errMissingCyberScore {
 		log.EngineMeta.CyberScoreRequired = true
 	}

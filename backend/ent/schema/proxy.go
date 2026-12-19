@@ -34,6 +34,11 @@ func (Proxy) Fields() []ent.Field {
 		field.String("kind").MaxLen(20).Default("external"),
 		field.String("local_ipv6_address").MaxLen(45).Default(""),
 		field.String("local_ipv6_id").MaxLen(32).Default(""),
+		field.String("readiness_status").MaxLen(16).Default(""),
+		field.Int("readiness_attempts").Default(0),
+		field.Time("readiness_next_check_at").Optional().Nillable(),
+		field.String("readiness_last_error").MaxLen(64).Default(""),
+		field.Time("readiness_ready_at").Optional().Nillable(),
 		field.String("name").
 			MaxLen(100).
 			NotEmpty(),

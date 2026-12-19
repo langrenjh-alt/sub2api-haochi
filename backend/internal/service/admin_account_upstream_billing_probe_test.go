@@ -334,7 +334,7 @@ func TestUpdateAccountInvalidatesProbeSnapshotWhenProxyChanges(t *testing.T) {
 		},
 	}}
 
-	updated, err := (&adminServiceImpl{accountRepo: &upstreamBillingProbeAdminRepo{baseRepo}}).UpdateAccount(
+	updated, err := (&adminServiceImpl{proxyRepo: &readinessAssignmentProxyRepo{p: &Proxy{Kind: ProxyKindExternal}}, accountRepo: &upstreamBillingProbeAdminRepo{baseRepo}}).UpdateAccount(
 		context.Background(),
 		accountID,
 		&UpdateAccountInput{ProxyID: &newProxyID},
@@ -726,7 +726,7 @@ func TestBulkUpdateAccountsInvalidatesProbeSnapshotForProxyUpdate(t *testing.T) 
 		ProxyID:    &proxyID,
 	}
 
-	result, err := (&adminServiceImpl{accountRepo: &upstreamBillingProbeAdminRepo{baseRepo}}).BulkUpdateAccounts(context.Background(), input)
+	result, err := (&adminServiceImpl{proxyRepo: &readinessAssignmentProxyRepo{p: &Proxy{Kind: ProxyKindExternal}}, accountRepo: &upstreamBillingProbeAdminRepo{baseRepo}}).BulkUpdateAccounts(context.Background(), input)
 
 	require.NoError(t, err)
 	require.Equal(t, 1, result.Success)
