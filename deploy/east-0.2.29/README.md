@@ -1,4 +1,20 @@
-# 号池 v0.2.29 发布
+# 号池 v0.2.30 发布
+
+v0.2.30 沿用本目录的打包入口。构建版本取自 `backend/cmd/server/VERSION`，保留本机 IPv6 就绪检查、流量统计和 distperf 调整。生产源码提交为 `9ff2663a9a72bd033d4f33bf3f265ff7cbae0e57`，其后的构建脚本和说明更新不改变应用源码。
+
+## 复核已发布的程序
+
+在包含上述提交的完整 Git 检出中使用 Go 1.27.5、Node 24、pnpm 10.26.2 和 Python 3.13。先按锁文件安装依赖并编译前端。将 `EAST_PREVIOUS_ASSETS` 指向发布备份中的 `old/public-assets.zip`。这个包只提供旧页面仍会请求的 1,187 个带哈希名称的静态资源，程序会验证整个压缩包的 SHA-256。该归档保留在仓库外。
+
+```sh
+pnpm --dir frontend install --frozen-lockfile --ignore-scripts
+pnpm --dir frontend run build
+python3 deploy/east-0.2.29/build.py --reproduce --output backend/bin/east-verified
+```
+
+复核模式会比较后端、前端及法律文档的 Git 内容。只有内容一致才使用原提交号和日期，并在写出程序前核对完整二进制的 SHA-256。发布清单包含 317 份迁移和 1,305 份前端文件。日常构建使用当前提交号。未提供历史归档时，日常构建仅保留仓库内的兼容资源，无法复现完整发布包。
+
+## 版本沿革
 
 主程序基于 `071e473c` 的在用二开版合并官方 `v0.2.29`，保留 SmartWS、SIWC、分组计费、指纹检测、出口轮换和限流恢复。独立的 4948 转发脚本与回归测试在 [siwc-model-shim](../siwc-model-shim/README.md)。本目录不保存线上配置或凭据。
 

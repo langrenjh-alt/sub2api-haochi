@@ -36,7 +36,7 @@ FRONTEND_CRITICAL_VITEST := \
 # 一键编译前后端
 build: build-backend build-frontend
 
-# Build the current East release. The previous 0.2.28 recipe is pinned to 071e473c.
+# The shared East builder reads the version from backend/cmd/server/VERSION.
 PYTHON ?= python3
 build-east: build-frontend
 	$(PYTHON) deploy/east-0.2.29/build.py

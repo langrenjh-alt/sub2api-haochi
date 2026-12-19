@@ -96,22 +96,33 @@ func (p *anthropicNativeLinePump) next() (string, error) {
 // nextOrClientGone 与 next 相同，另在等待期间 clientGone 关闭时返回
 // errAnthropicNativeClientGone。clientGone 为 nil 时不监听。
 func (p *anthropicNativeLinePump) nextOrClientGone(clientGone <-chan struct{}) (string, error) {
+	return p.nextWithSignal(clientGone, nil, nil)
+}
+
+// nextWithSignal permits a one-shot downstream notification while waiting
+// for the next upstream line. Only deliver resets the upstream idle timer.
+func (p *anthropicNativeLinePump) nextWithSignal(clientGone <-chan struct{}, signal <-chan time.Time, notify func()) (string, error) {
 	var timeoutCh <-chan time.Time
 	if p.timer != nil {
 		timeoutCh = p.timer.C
 	}
-	select {
-	case ev, ok := <-p.events:
-		return p.deliver(ev, ok)
-	case <-timeoutCh:
+	for {
 		select {
 		case ev, ok := <-p.events:
 			return p.deliver(ev, ok)
-		default:
-			return "", errAnthropicNativeStreamIdle
+		case <-timeoutCh:
+			select {
+			case ev, ok := <-p.events:
+				return p.deliver(ev, ok)
+			default:
+				return "", errAnthropicNativeStreamIdle
+			}
+		case <-clientGone:
+			return "", errAnthropicNativeClientGone
+		case <-signal:
+			signal = nil
+			notify()
 		}
-	case <-clientGone:
-		return "", errAnthropicNativeClientGone
 	}
 }
 
