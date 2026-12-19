@@ -274,6 +274,9 @@ export interface OpsSystemMetricsSnapshot {
 
   redis_conn_total?: number | null
   redis_conn_idle?: number | null
+  redis_pending_requests?: number | null
+  redis_pool_timeouts?: number | null
+  redis_pool_local?: boolean
 
   db_conn_active?: number | null
   db_conn_idle?: number | null

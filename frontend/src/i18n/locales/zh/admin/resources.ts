@@ -43,6 +43,15 @@ export default {
     // Proxies Management
     proxies: {
       localIPv6: {
+        "pending": "待就绪",
+        "ready": "已就绪",
+        "verified": "出口验证通过",
+        "checking": "正在验证出口",
+        "retrying": "暂未通过，自动重试中",
+        "attempts": "已尝试 {count} 次",
+        "nextCheck": "下次检查：{time}",
+        "paused": "已停用，启用后继续检查",
+
         "title": "本机IPv6",
         "fixedTitle": "固定 IPv6 出口",
         "description": "自动配置本机 IPv6 地址并创建专属 HTTP 代理。每条代理固定一个出口，重启后仍保持不变，不影响其他服务的地址。",
@@ -54,12 +63,12 @@ export default {
         "count": "创建数量（1–10,000）",
         "namePrefix": "名称前缀（可选）",
         "progress": "已创建 {done} / {total} 条",
-        "createHint": "分批创建；停止后保留已经创建的条目。创建完成后可使用连接测试检查实际出口。",
+        "createHint": "新建后先待就绪，自动间隔重试；两项 HTTPS 出口验证通过后才允许分配给账户。首次超时不会判为失效。停止创建保留已创建条目。",
         "stopAfterBatch": "完成本批后停止",
         "create": "创建固定 IPv6 代理",
         "partial": "本批返回数量不完整，请刷新列表核对",
         "created": "已创建 {count} 条本机 IPv6 代理",
-        "editHint": "保存会同步更换本机地址；代理入口和凭据保持不变。有连接进行时请等待结束再改。删除仅清理本功能创建的地址，已绑定账号的代理先解绑再删。",
+        "editHint": "更换地址前请先解绑账户并等待连接结束；新地址重新进入待就绪。入口和凭据保持不变。删除仅清理本功能管理的地址。",
         "invalid": "请输入完整 IPv6 地址，不要填写网段、方括号或端口"
 },
 

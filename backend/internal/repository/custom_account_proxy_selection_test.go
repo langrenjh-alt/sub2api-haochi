@@ -21,7 +21,7 @@ func TestAccountProxySelectionLargePoolAndTransactionalLeastUsed(t *testing.T) {
  id BIGINT PRIMARY KEY,name TEXT DEFAULT '',protocol TEXT DEFAULT 'http',host TEXT DEFAULT '192.0.2.1',port INT DEFAULT 8080,
  username TEXT DEFAULT 'SECRET_USER',password TEXT DEFAULT 'SECRET_PASSWORD',status TEXT DEFAULT 'active',
  expires_at TIMESTAMPTZ,deleted_at TIMESTAMPTZ,created_at TIMESTAMPTZ DEFAULT NOW(),updated_at TIMESTAMPTZ DEFAULT NOW(),
- fallback_mode TEXT DEFAULT 'none',backup_proxy_id BIGINT,expiry_warn_days INT DEFAULT 7);
+ fallback_mode TEXT DEFAULT 'none',backup_proxy_id BIGINT,expiry_warn_days INT DEFAULT 7,kind TEXT NOT NULL DEFAULT 'external',local_ipv6_address TEXT NOT NULL DEFAULT '',local_ipv6_id TEXT NOT NULL DEFAULT '',readiness_status TEXT NOT NULL DEFAULT '');
  CREATE TABLE accounts(id BIGINT PRIMARY KEY,proxy_id BIGINT,deleted_at TIMESTAMPTZ);
  INSERT INTO proxies(id) SELECT generate_series(1,20005);
  UPDATE proxies SET status='inactive' WHERE id=1;
@@ -106,6 +106,31 @@ func TestAccountProxySelectionLargePoolAndTransactionalLeastUsed(t *testing.T) {
 	require.NoError(t, err)
 	require.EqualValues(t, 9, selected)
 	require.NoError(t, tx.Rollback())
+
+	// Pending/checking local addresses are excluded from both automatic strategies;
+	// legacy empty and ready remain eligible, and external semantics are unchanged.
+	for _, state := range []string{"pending", "checking"} {
+		_, err = db.Exec(`UPDATE proxies SET kind='local_ipv6',readiness_status=$1 WHERE id=9`, state)
+		require.NoError(t, err)
+		for _, mode := range []string{"random", "least_used"} {
+			tx, err = client.Tx(context.Background())
+			require.NoError(t, err)
+			selected, err = repo.SelectAccountProxy(dbent.NewTxContext(context.Background(), tx), mode)
+			require.NoError(t, err)
+			require.Zero(t, selected)
+			require.NoError(t, tx.Rollback())
+		}
+	}
+	for _, state := range []string{"", "ready"} {
+		_, err = db.Exec(`UPDATE proxies SET readiness_status=$1 WHERE id=9`, state)
+		require.NoError(t, err)
+		tx, err = client.Tx(context.Background())
+		require.NoError(t, err)
+		selected, err = repo.SelectAccountProxy(dbent.NewTxContext(context.Background(), tx), "random")
+		require.NoError(t, err)
+		require.EqualValues(t, 9, selected)
+		require.NoError(t, tx.Rollback())
+	}
 	// 绑定数相同时按 ID 稳定选择。
 	_, err = db.Exec(`UPDATE proxies SET status='active' WHERE id IN(5,6,7);UPDATE proxies SET status='inactive' WHERE id=9`)
 	require.NoError(t, err)

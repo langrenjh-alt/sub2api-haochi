@@ -25,7 +25,7 @@ const (
 	openCodeReviewBase         = "https://opencode.ai/inference/go/openai/v1"
 	openCodeReviewModel        = "deepseek-v4.1-flash"
 	openCodeReviewHyFlash      = "hy4-flash"
-	openCodeReviewVersion      = "go-screen-18"
+	openCodeReviewVersion      = "go-screen-19-chunks"
 	openCodeReviewUsageURL     = "https://opencode.ai/inference/go/v1/usage"
 )
 
@@ -214,6 +214,10 @@ func (s *ContentModerationService) callOpenCodeReview(ctx context.Context, cfg *
 	if err != nil {
 		return nil, err
 	}
+	chunk, chunked := input.(reviewChunkInput)
+	if chunked {
+		input = chunk.payload
+	}
 	input, required := cyberReviewPayload(input)
 	prompt := openCodeReviewPrompt
 	if required {
@@ -227,6 +231,11 @@ func (s *ContentModerationService) callOpenCodeReview(ctx context.Context, cfg *
 			prompt = scoredHyPrompt
 		}
 		payload["temperature"] = 0
+	}
+	if chunked {
+		prompt += reviewChunkPolicy
+		// Uncertainty is an explicit fail-closed response, including Hy.
+		payload["response_format"] = map[string]string{"type": "json_object"}
 	}
 	payload["messages"] = []map[string]any{{"role": "system", "content": prompt}, {"role": "user", "content": input}}
 	body, err := json.Marshal(payload)
@@ -281,6 +290,10 @@ func (s *ContentModerationService) callOpenCodeReview(ctx context.Context, cfg *
 		return nil, errors.New("OpenCode Go: 模型未正常结束")
 	}
 	content := strings.TrimSpace(choice.Message.Content)
+	if chunked && gjson.Get(content, "uncertain").Exists() {
+		return nil, errReviewChunkUnavailable
+	}
+
 	if content == "" && !required {
 		return nil, errors.New("OpenCode Go: 模型返回的分类内容为空")
 	}

@@ -265,8 +265,11 @@ type OpsSystemMetricsSnapshot struct {
 	DBMaxOpenConns *int `json:"db_max_open_conns"`
 	RedisPoolSize  *int `json:"redis_pool_size"`
 
-	RedisConnTotal *int `json:"redis_conn_total"`
-	RedisConnIdle  *int `json:"redis_conn_idle"`
+	RedisConnTotal       *int `json:"redis_conn_total"`
+	RedisConnIdle        *int `json:"redis_conn_idle"`
+	RedisPendingRequests *int `json:"redis_pending_requests,omitempty"`
+	RedisPoolTimeouts    *int `json:"redis_pool_timeouts,omitempty"`
+	RedisPoolLocal       bool `json:"redis_pool_local,omitempty"`
 
 	DBConnActive  *int `json:"db_conn_active"`
 	DBConnIdle    *int `json:"db_conn_idle"`

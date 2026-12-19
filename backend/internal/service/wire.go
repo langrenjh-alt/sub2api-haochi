@@ -770,6 +770,7 @@ func ProvideOpsService(
 	settingService *SettingService,
 	authCacheInvalidationWorker *AuthCacheInvalidationWorker,
 	apiKeyService *APIKeyService,
+	redisClient *redis.Client,
 ) *OpsService {
 	svc := NewOpsService(
 		opsRepo,
@@ -789,6 +790,12 @@ func ProvideOpsService(
 		// Optional warm-up so the first scheduled request after process start observes
 		// a populated cache rather than zero defaults. Best-effort, sync-bounded.
 		settingService.WarmOpenAIQuotaAutoPauseSettings(context.Background())
+	}
+	if redisClient != nil {
+		svc.localRedisPool = func() (int, int, int, int, int) {
+			stats := redisClient.PoolStats()
+			return int(stats.TotalConns), int(stats.IdleConns), redisClient.Options().PoolSize, int(stats.PendingRequests), int(stats.Timeouts)
+		}
 	}
 	svc.authCacheInvalidationWorker = authCacheInvalidationWorker
 	svc.apiKeyService = apiKeyService

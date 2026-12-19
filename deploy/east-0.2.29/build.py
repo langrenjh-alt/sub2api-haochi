@@ -16,6 +16,7 @@ ROOT = HERE.parents[1]
 OLD = HERE.parent / 'east-king-oauth-20261213'
 WEB = Path('backend/internal/web/dist')
 MIGRATION = 'backend/migrations/266_usage_lifecycle.sql'
+READINESS_MIGRATION = 'backend/migrations/268_local_ipv6_readiness.sql'
 NAME = '0.2.29-east'
 
 
@@ -46,6 +47,9 @@ def snapshot(tmp):
             for n in spec['eol'][name]:
                 parts[n] += b'\r'
             dest.write_bytes(b'\n'.join(parts))
+        elif name == READINESS_MIGRATION:
+            # Match the first release of 268 without changing the LF checkout.
+            dest.write_bytes(source.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'))
         else:
             shutil.copyfile(source, dest)
     migration_hashes = {f.name: sha(f.read_bytes().strip()) for f in (tmp/'backend/migrations').glob('*.sql')}

@@ -8,6 +8,7 @@ import (
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/lib/pq"
 )
 
@@ -50,6 +51,17 @@ func clientFromContext(ctx context.Context, defaultClient *dbent.Client) *dbent.
 func translatePersistenceError(err error, notFound, conflict *infraerrors.ApplicationError) error {
 	if err == nil {
 		return nil
+	}
+
+	// The DB trigger closes bypass and assignment/readiness races for every writer.
+	var readinessErr *pq.Error
+	if errors.As(err, &readinessErr) && readinessErr.Code == "23514" {
+		switch readinessErr.Constraint {
+		case "accounts_proxy_readiness_check":
+			return service.ErrProxyNotReady.WithCause(err)
+		case "proxies_local_ipv6_bound_address_check":
+			return service.ErrProxyInUse.WithCause(err)
+		}
 	}
 
 	// 兼容 Ent ORM 和标准 database/sql 的 NotFound 行为。

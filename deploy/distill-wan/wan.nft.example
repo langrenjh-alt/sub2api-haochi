@@ -1,0 +1,24 @@
+table inet distill_wan {
+ counter rx { }
+ counter tx { }
+ set nonpublic4 {
+  type ipv4_addr
+  flags interval
+  elements = { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24, 192.88.99.0/24, 192.168.0.0/16, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24, 224.0.0.0/4, 240.0.0.0/4 }
+ }
+ set nonpublic6 {
+  type ipv6_addr
+  flags interval
+  elements = { 2001:db8::/32, 2001:2::/48, 2001:10::/28, 2001:20::/28, 3fff::/20 }
+ }
+ chain inbound {
+  type filter hook prerouting priority -305; policy accept;
+  iifname "eth0" ip saddr != @nonpublic4 ip daddr != @nonpublic4 counter name rx
+  iifname "eth0" ip6 saddr 2000::/3 ip6 daddr 2000::/3 ip6 saddr != @nonpublic6 ip6 daddr != @nonpublic6 counter name rx
+ }
+ chain outbound {
+  type filter hook postrouting priority 200; policy accept;
+  oifname "eth0" ip daddr != @nonpublic4 ip saddr != @nonpublic4 counter name tx
+  oifname "eth0" ip6 daddr 2000::/3 ip6 saddr 2000::/3 ip6 daddr != @nonpublic6 ip6 saddr != @nonpublic6 counter name tx
+ }
+}

@@ -438,6 +438,12 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/admin/network-traffic',
+    name: 'AdminNetworkTraffic',
+    component: () => import('@/views/admin/NetworkTrafficView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'WAN traffic', titleKey: 'admin.networkTraffic.title', descriptionKey: 'admin.networkTraffic.description' }
+  },
+  {
     path: '/admin/ops',
     name: 'AdminOps',
     component: () => import('@/views/admin/ops/OpsDashboard.vue'),

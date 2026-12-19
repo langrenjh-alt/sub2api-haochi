@@ -1940,6 +1940,16 @@ func TestValidateConfigErrors(t *testing.T) {
 			wantErr: "redis.pool_size",
 		},
 		{
+			name:    "redis idle cap below warm count",
+			mutate:  func(c *Config) { c.Redis.MinIdleConns = 16; c.Redis.MaxIdleConns = 10 },
+			wantErr: "redis.max_idle_conns",
+		},
+		{
+			name:    "redis idle cap exceeds base",
+			mutate:  func(c *Config) { c.Redis.MaxIdleConns = c.Redis.PoolSize + 1 },
+			wantErr: "redis.max_idle_conns",
+		},
+		{
 			name:    "redis idle exceeds pool",
 			mutate:  func(c *Config) { c.Redis.MinIdleConns = c.Redis.PoolSize + 1 },
 			wantErr: "redis.min_idle_conns cannot exceed",

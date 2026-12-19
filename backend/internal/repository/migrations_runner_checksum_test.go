@@ -1,8 +1,12 @@
 package repository
 
 import (
+	"crypto/sha256"
+	"fmt"
+	"strings"
 	"testing"
 
+	"github.com/Wei-Shaw/sub2api/migrations"
 	"github.com/stretchr/testify/require"
 )
 
@@ -161,4 +165,23 @@ func TestIsMigrationChecksumCompatible(t *testing.T) {
 		)
 		require.False(t, ok)
 	})
+}
+
+func TestReadinessMigrationLineEndings(t *testing.T) {
+	for name, historical := range map[string]string{
+		"266_usage_lifecycle.sql":      "107bc5cf7da558b57e6f368509c39db709148e7f87d48a66c3a329f9ac0831c1",
+		"268_local_ipv6_readiness.sql": "d6a3c87328e000c162687d9bfa978ed051a1fba72999697b957f39e7fc8bce17",
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw, err := migrations.FS.ReadFile(name)
+			require.NoError(t, err)
+			current := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.TrimSpace(string(raw)))))
+			require.NotEqual(t, historical, current)
+			require.True(t, isMigrationChecksumCompatible(name, historical, current))
+			unknown := strings.Repeat("0", 64)
+			require.False(t, isMigrationChecksumCompatible(name, unknown, current))
+			require.False(t, isMigrationChecksumCompatible(name, historical, unknown))
+			require.False(t, isMigrationChecksumCompatible("other.sql", historical, current))
+		})
+	}
 }

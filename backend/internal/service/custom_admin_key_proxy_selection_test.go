@@ -22,6 +22,10 @@ type scopedSelectionProxyRepo struct {
 	id    int64
 }
 
+func (r *scopedSelectionProxyRepo) GetByID(_ context.Context, id int64) (*Proxy, error) {
+	return &Proxy{ID: id, Kind: ProxyKindExternal}, nil
+}
+
 func (r *scopedSelectionProxyRepo) SelectAccountProxy(ctx context.Context, mode string) (int64, error) {
 	if dbent.TxFromContext(ctx) == nil {
 		panic("选择必须位于账户事务中")

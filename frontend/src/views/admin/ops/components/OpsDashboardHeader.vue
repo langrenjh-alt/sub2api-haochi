@@ -739,8 +739,8 @@ const redisPoolSizeValue = computed<number | null>(() => {
 })
 
 const redisUsagePercent = computed<number | null>(() => {
-  if (redisConnTotalValue.value == null || redisPoolSizeValue.value == null || redisPoolSizeValue.value <= 0) return null
-  return Math.min(100, Math.max(0, (redisConnTotalValue.value / redisPoolSizeValue.value) * 100))
+  if (redisConnActiveValue.value == null || redisPoolSizeValue.value == null || redisPoolSizeValue.value <= 0) return null
+  return Math.min(100, Math.max(0, (redisConnActiveValue.value / redisPoolSizeValue.value) * 100))
 })
 
 const redisMiddleLabel = computed(() => {
@@ -1511,13 +1511,16 @@ function handleToolbarRefresh() {
             <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Redis</div>
             <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.redis')" />
           </div>
-          <div class="mt-1 text-lg font-black" :class="redisMiddleClass">
+          <div data-testid="redis-busy" class="mt-1 text-lg font-black" :class="redisMiddleClass">
             {{ redisMiddleLabel }}
           </div>
           <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-            {{ t('admin.ops.conns') }} {{ redisConnTotalValue ?? '-' }} / {{ redisPoolSizeValue ?? '-' }}
-            <span v-if="redisConnActiveValue != null"> · {{ t('admin.ops.active') }} {{ redisConnActiveValue }} </span>
+            <span v-if="systemMetrics?.redis_pool_local">{{ t('admin.ops.redisLocal') }} · </span>
+            {{ t('admin.ops.active') }} {{ redisConnActiveValue ?? '-' }} / {{ redisPoolSizeValue ?? '-' }}
             <span v-if="redisConnIdleValue != null"> · {{ t('admin.ops.idle') }} {{ redisConnIdleValue }} </span>
+            <div v-if="systemMetrics?.redis_pending_requests != null" :class="{ 'text-amber-600': systemMetrics.redis_pending_requests > 0 }">
+              {{ t('admin.ops.redisWaiting') }} {{ systemMetrics.redis_pending_requests }} · {{ t('admin.ops.redisTimeouts') }} {{ systemMetrics.redis_pool_timeouts ?? '-' }}
+            </div>
           </div>
         </div>
 

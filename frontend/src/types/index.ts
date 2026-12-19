@@ -1027,6 +1027,11 @@ export interface ClaudeModel {
 }
 
 export interface Proxy {
+  readiness_status?: '' | 'pending' | 'ready'
+  readiness_attempts?: number
+  readiness_next_check_at?: string | null
+  readiness_last_error?: string
+  readiness_ready_at?: string | null
   kind?: 'external' | 'local_ipv6'
   local_ipv6_address?: string
   id: number

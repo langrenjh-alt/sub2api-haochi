@@ -8,15 +8,24 @@ import (
 )
 
 const (
+	ProxyReadinessPending  = "pending"
+	ProxyReadinessReady    = "ready"
+	ProxyReadinessChecking = "checking"
+
 	FallbackModeNone   = "none"
 	FallbackModeProxy  = "proxy"
 	FallbackModeDirect = "direct"
 )
 
 type Proxy struct {
-	Kind             string
-	LocalIPv6Address string
-	LocalIPv6ID      string
+	Kind                 string
+	LocalIPv6Address     string
+	LocalIPv6ID          string
+	ReadinessStatus      string
+	ReadinessAttempts    int
+	ReadinessNextCheckAt *time.Time
+	ReadinessLastError   string
+	ReadinessReadyAt     *time.Time
 
 	ID             int64
 	Name           string

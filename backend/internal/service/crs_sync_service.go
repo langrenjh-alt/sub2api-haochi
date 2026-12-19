@@ -278,9 +278,9 @@ func (s *CRSSyncService) SyncFromCRS(ctx context.Context, input SyncFromCRSInput
 
 	selectedSet := buildSelectedSet(input.SelectedAccountIDs)
 
-	var proxies []Proxy
-	if input.SyncProxies {
-		proxies, _ = s.proxyRepo.ListActive(ctx)
+	proxies, err := s.loadProxyDedupCache(ctx, input.SyncProxies)
+	if err != nil {
+		return nil, err
 	}
 
 	// Claude OAuth / Setup Token -> sub2api anthropic oauth/setup-token
@@ -1219,6 +1219,20 @@ func mergeCRSOpenAIExtra(accountType string, existing, updates map[string]any) (
 	return normalizeOpenAIIgnoreDefaultServiceTierDowngradeExtra(PlatformOpenAI, accountType, merged)
 }
 
+// This is an identity/deduplication cache, not a list of assignable proxies.
+// Excluding pending local proxies would let imports clone their managed endpoint
+// as an external proxy, bypassing the readiness assignment guard.
+func (s *CRSSyncService) loadProxyDedupCache(ctx context.Context, enabled bool) ([]Proxy, error) {
+	if !enabled {
+		return nil, nil
+	}
+	proxies, err := s.proxyRepo.ListAllForFallback(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load proxies for CRS deduplication: %w", err)
+	}
+	return proxies, nil
+}
+
 func (s *CRSSyncService) mapOrCreateProxy(ctx context.Context, enabled bool, cached *[]Proxy, src *crsProxy, defaultName string) (*int64, error) {
 	if !enabled || src == nil {
 		return nil, nil
@@ -1242,16 +1256,35 @@ func (s *CRSSyncService) mapOrCreateProxy(ctx context.Context, enabled bool, cac
 		return nil, nil
 	}
 
-	// Find existing proxy (active only).
+	// Prefer the managed local identity, even if an external duplicate already
+	// exists earlier in the cache. Never turn a pending/disabled local endpoint
+	// into a new external proxy. Inactive external proxies retain old behavior.
+	var existingID *int64
 	for _, p := range *cached {
 		if strings.EqualFold(p.Protocol, protocol) &&
 			p.Host == host &&
 			p.Port == port &&
 			p.Username == username &&
 			p.Password == password {
+			if p.Kind == ProxyKindLocalIPv6 {
+				if !ProxyReadyForAssignment(&p) {
+					return nil, ErrProxyNotReady
+				}
+				if p.Status != StatusActive {
+					return nil, errors.New("local IPv6 proxy is inactive")
+				}
+				id := p.ID
+				return &id, nil
+			}
+			if p.Status != StatusActive || existingID != nil {
+				continue
+			}
 			id := p.ID
-			return &id, nil
+			existingID = &id
 		}
+	}
+	if existingID != nil {
+		return existingID, nil
 	}
 
 	// Create new proxy

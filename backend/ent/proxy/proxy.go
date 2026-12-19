@@ -27,6 +27,16 @@ const (
 	FieldLocalIpv6Address = "local_ipv6_address"
 	// FieldLocalIpv6ID holds the string denoting the local_ipv6_id field in the database.
 	FieldLocalIpv6ID = "local_ipv6_id"
+	// FieldReadinessStatus holds the string denoting the readiness_status field in the database.
+	FieldReadinessStatus = "readiness_status"
+	// FieldReadinessAttempts holds the string denoting the readiness_attempts field in the database.
+	FieldReadinessAttempts = "readiness_attempts"
+	// FieldReadinessNextCheckAt holds the string denoting the readiness_next_check_at field in the database.
+	FieldReadinessNextCheckAt = "readiness_next_check_at"
+	// FieldReadinessLastError holds the string denoting the readiness_last_error field in the database.
+	FieldReadinessLastError = "readiness_last_error"
+	// FieldReadinessReadyAt holds the string denoting the readiness_ready_at field in the database.
+	FieldReadinessReadyAt = "readiness_ready_at"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
 	// FieldProtocol holds the string denoting the protocol field in the database.
@@ -83,6 +93,11 @@ var Columns = []string{
 	FieldKind,
 	FieldLocalIpv6Address,
 	FieldLocalIpv6ID,
+	FieldReadinessStatus,
+	FieldReadinessAttempts,
+	FieldReadinessNextCheckAt,
+	FieldReadinessLastError,
+	FieldReadinessReadyAt,
 	FieldName,
 	FieldProtocol,
 	FieldHost,
@@ -132,6 +147,16 @@ var (
 	DefaultLocalIpv6ID string
 	// LocalIpv6IDValidator is a validator for the "local_ipv6_id" field. It is called by the builders before save.
 	LocalIpv6IDValidator func(string) error
+	// DefaultReadinessStatus holds the default value on creation for the "readiness_status" field.
+	DefaultReadinessStatus string
+	// ReadinessStatusValidator is a validator for the "readiness_status" field. It is called by the builders before save.
+	ReadinessStatusValidator func(string) error
+	// DefaultReadinessAttempts holds the default value on creation for the "readiness_attempts" field.
+	DefaultReadinessAttempts int
+	// DefaultReadinessLastError holds the default value on creation for the "readiness_last_error" field.
+	DefaultReadinessLastError string
+	// ReadinessLastErrorValidator is a validator for the "readiness_last_error" field. It is called by the builders before save.
+	ReadinessLastErrorValidator func(string) error
 	// NameValidator is a validator for the "name" field. It is called by the builders before save.
 	NameValidator func(string) error
 	// ProtocolValidator is a validator for the "protocol" field. It is called by the builders before save.
@@ -190,6 +215,31 @@ func ByLocalIpv6Address(opts ...sql.OrderTermOption) OrderOption {
 // ByLocalIpv6ID orders the results by the local_ipv6_id field.
 func ByLocalIpv6ID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLocalIpv6ID, opts...).ToFunc()
+}
+
+// ByReadinessStatus orders the results by the readiness_status field.
+func ByReadinessStatus(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReadinessStatus, opts...).ToFunc()
+}
+
+// ByReadinessAttempts orders the results by the readiness_attempts field.
+func ByReadinessAttempts(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReadinessAttempts, opts...).ToFunc()
+}
+
+// ByReadinessNextCheckAt orders the results by the readiness_next_check_at field.
+func ByReadinessNextCheckAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReadinessNextCheckAt, opts...).ToFunc()
+}
+
+// ByReadinessLastError orders the results by the readiness_last_error field.
+func ByReadinessLastError(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReadinessLastError, opts...).ToFunc()
+}
+
+// ByReadinessReadyAt orders the results by the readiness_ready_at field.
+func ByReadinessReadyAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReadinessReadyAt, opts...).ToFunc()
 }
 
 // ByName orders the results by the name field.

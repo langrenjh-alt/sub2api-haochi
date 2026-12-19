@@ -107,6 +107,76 @@ func (_c *ProxyCreate) SetNillableLocalIpv6ID(v *string) *ProxyCreate {
 	return _c
 }
 
+// SetReadinessStatus sets the "readiness_status" field.
+func (_c *ProxyCreate) SetReadinessStatus(v string) *ProxyCreate {
+	_c.mutation.SetReadinessStatus(v)
+	return _c
+}
+
+// SetNillableReadinessStatus sets the "readiness_status" field if the given value is not nil.
+func (_c *ProxyCreate) SetNillableReadinessStatus(v *string) *ProxyCreate {
+	if v != nil {
+		_c.SetReadinessStatus(*v)
+	}
+	return _c
+}
+
+// SetReadinessAttempts sets the "readiness_attempts" field.
+func (_c *ProxyCreate) SetReadinessAttempts(v int) *ProxyCreate {
+	_c.mutation.SetReadinessAttempts(v)
+	return _c
+}
+
+// SetNillableReadinessAttempts sets the "readiness_attempts" field if the given value is not nil.
+func (_c *ProxyCreate) SetNillableReadinessAttempts(v *int) *ProxyCreate {
+	if v != nil {
+		_c.SetReadinessAttempts(*v)
+	}
+	return _c
+}
+
+// SetReadinessNextCheckAt sets the "readiness_next_check_at" field.
+func (_c *ProxyCreate) SetReadinessNextCheckAt(v time.Time) *ProxyCreate {
+	_c.mutation.SetReadinessNextCheckAt(v)
+	return _c
+}
+
+// SetNillableReadinessNextCheckAt sets the "readiness_next_check_at" field if the given value is not nil.
+func (_c *ProxyCreate) SetNillableReadinessNextCheckAt(v *time.Time) *ProxyCreate {
+	if v != nil {
+		_c.SetReadinessNextCheckAt(*v)
+	}
+	return _c
+}
+
+// SetReadinessLastError sets the "readiness_last_error" field.
+func (_c *ProxyCreate) SetReadinessLastError(v string) *ProxyCreate {
+	_c.mutation.SetReadinessLastError(v)
+	return _c
+}
+
+// SetNillableReadinessLastError sets the "readiness_last_error" field if the given value is not nil.
+func (_c *ProxyCreate) SetNillableReadinessLastError(v *string) *ProxyCreate {
+	if v != nil {
+		_c.SetReadinessLastError(*v)
+	}
+	return _c
+}
+
+// SetReadinessReadyAt sets the "readiness_ready_at" field.
+func (_c *ProxyCreate) SetReadinessReadyAt(v time.Time) *ProxyCreate {
+	_c.mutation.SetReadinessReadyAt(v)
+	return _c
+}
+
+// SetNillableReadinessReadyAt sets the "readiness_ready_at" field if the given value is not nil.
+func (_c *ProxyCreate) SetNillableReadinessReadyAt(v *time.Time) *ProxyCreate {
+	if v != nil {
+		_c.SetReadinessReadyAt(*v)
+	}
+	return _c
+}
+
 // SetName sets the "name" field.
 func (_c *ProxyCreate) SetName(v string) *ProxyCreate {
 	_c.mutation.SetName(v)
@@ -327,6 +397,18 @@ func (_c *ProxyCreate) defaults() error {
 		v := proxy.DefaultLocalIpv6ID
 		_c.mutation.SetLocalIpv6ID(v)
 	}
+	if _, ok := _c.mutation.ReadinessStatus(); !ok {
+		v := proxy.DefaultReadinessStatus
+		_c.mutation.SetReadinessStatus(v)
+	}
+	if _, ok := _c.mutation.ReadinessAttempts(); !ok {
+		v := proxy.DefaultReadinessAttempts
+		_c.mutation.SetReadinessAttempts(v)
+	}
+	if _, ok := _c.mutation.ReadinessLastError(); !ok {
+		v := proxy.DefaultReadinessLastError
+		_c.mutation.SetReadinessLastError(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := proxy.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -372,6 +454,25 @@ func (_c *ProxyCreate) check() error {
 	if v, ok := _c.mutation.LocalIpv6ID(); ok {
 		if err := proxy.LocalIpv6IDValidator(v); err != nil {
 			return &ValidationError{Name: "local_ipv6_id", err: fmt.Errorf(`ent: validator failed for field "Proxy.local_ipv6_id": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ReadinessStatus(); !ok {
+		return &ValidationError{Name: "readiness_status", err: errors.New(`ent: missing required field "Proxy.readiness_status"`)}
+	}
+	if v, ok := _c.mutation.ReadinessStatus(); ok {
+		if err := proxy.ReadinessStatusValidator(v); err != nil {
+			return &ValidationError{Name: "readiness_status", err: fmt.Errorf(`ent: validator failed for field "Proxy.readiness_status": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ReadinessAttempts(); !ok {
+		return &ValidationError{Name: "readiness_attempts", err: errors.New(`ent: missing required field "Proxy.readiness_attempts"`)}
+	}
+	if _, ok := _c.mutation.ReadinessLastError(); !ok {
+		return &ValidationError{Name: "readiness_last_error", err: errors.New(`ent: missing required field "Proxy.readiness_last_error"`)}
+	}
+	if v, ok := _c.mutation.ReadinessLastError(); ok {
+		if err := proxy.ReadinessLastErrorValidator(v); err != nil {
+			return &ValidationError{Name: "readiness_last_error", err: fmt.Errorf(`ent: validator failed for field "Proxy.readiness_last_error": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Name(); !ok {
@@ -480,6 +581,26 @@ func (_c *ProxyCreate) createSpec() (*Proxy, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.LocalIpv6ID(); ok {
 		_spec.SetField(proxy.FieldLocalIpv6ID, field.TypeString, value)
 		_node.LocalIpv6ID = value
+	}
+	if value, ok := _c.mutation.ReadinessStatus(); ok {
+		_spec.SetField(proxy.FieldReadinessStatus, field.TypeString, value)
+		_node.ReadinessStatus = value
+	}
+	if value, ok := _c.mutation.ReadinessAttempts(); ok {
+		_spec.SetField(proxy.FieldReadinessAttempts, field.TypeInt, value)
+		_node.ReadinessAttempts = value
+	}
+	if value, ok := _c.mutation.ReadinessNextCheckAt(); ok {
+		_spec.SetField(proxy.FieldReadinessNextCheckAt, field.TypeTime, value)
+		_node.ReadinessNextCheckAt = &value
+	}
+	if value, ok := _c.mutation.ReadinessLastError(); ok {
+		_spec.SetField(proxy.FieldReadinessLastError, field.TypeString, value)
+		_node.ReadinessLastError = value
+	}
+	if value, ok := _c.mutation.ReadinessReadyAt(); ok {
+		_spec.SetField(proxy.FieldReadinessReadyAt, field.TypeTime, value)
+		_node.ReadinessReadyAt = &value
 	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(proxy.FieldName, field.TypeString, value)
@@ -685,6 +806,84 @@ func (u *ProxyUpsert) SetLocalIpv6ID(v string) *ProxyUpsert {
 // UpdateLocalIpv6ID sets the "local_ipv6_id" field to the value that was provided on create.
 func (u *ProxyUpsert) UpdateLocalIpv6ID() *ProxyUpsert {
 	u.SetExcluded(proxy.FieldLocalIpv6ID)
+	return u
+}
+
+// SetReadinessStatus sets the "readiness_status" field.
+func (u *ProxyUpsert) SetReadinessStatus(v string) *ProxyUpsert {
+	u.Set(proxy.FieldReadinessStatus, v)
+	return u
+}
+
+// UpdateReadinessStatus sets the "readiness_status" field to the value that was provided on create.
+func (u *ProxyUpsert) UpdateReadinessStatus() *ProxyUpsert {
+	u.SetExcluded(proxy.FieldReadinessStatus)
+	return u
+}
+
+// SetReadinessAttempts sets the "readiness_attempts" field.
+func (u *ProxyUpsert) SetReadinessAttempts(v int) *ProxyUpsert {
+	u.Set(proxy.FieldReadinessAttempts, v)
+	return u
+}
+
+// UpdateReadinessAttempts sets the "readiness_attempts" field to the value that was provided on create.
+func (u *ProxyUpsert) UpdateReadinessAttempts() *ProxyUpsert {
+	u.SetExcluded(proxy.FieldReadinessAttempts)
+	return u
+}
+
+// AddReadinessAttempts adds v to the "readiness_attempts" field.
+func (u *ProxyUpsert) AddReadinessAttempts(v int) *ProxyUpsert {
+	u.Add(proxy.FieldReadinessAttempts, v)
+	return u
+}
+
+// SetReadinessNextCheckAt sets the "readiness_next_check_at" field.
+func (u *ProxyUpsert) SetReadinessNextCheckAt(v time.Time) *ProxyUpsert {
+	u.Set(proxy.FieldReadinessNextCheckAt, v)
+	return u
+}
+
+// UpdateReadinessNextCheckAt sets the "readiness_next_check_at" field to the value that was provided on create.
+func (u *ProxyUpsert) UpdateReadinessNextCheckAt() *ProxyUpsert {
+	u.SetExcluded(proxy.FieldReadinessNextCheckAt)
+	return u
+}
+
+// ClearReadinessNextCheckAt clears the value of the "readiness_next_check_at" field.
+func (u *ProxyUpsert) ClearReadinessNextCheckAt() *ProxyUpsert {
+	u.SetNull(proxy.FieldReadinessNextCheckAt)
+	return u
+}
+
+// SetReadinessLastError sets the "readiness_last_error" field.
+func (u *ProxyUpsert) SetReadinessLastError(v string) *ProxyUpsert {
+	u.Set(proxy.FieldReadinessLastError, v)
+	return u
+}
+
+// UpdateReadinessLastError sets the "readiness_last_error" field to the value that was provided on create.
+func (u *ProxyUpsert) UpdateReadinessLastError() *ProxyUpsert {
+	u.SetExcluded(proxy.FieldReadinessLastError)
+	return u
+}
+
+// SetReadinessReadyAt sets the "readiness_ready_at" field.
+func (u *ProxyUpsert) SetReadinessReadyAt(v time.Time) *ProxyUpsert {
+	u.Set(proxy.FieldReadinessReadyAt, v)
+	return u
+}
+
+// UpdateReadinessReadyAt sets the "readiness_ready_at" field to the value that was provided on create.
+func (u *ProxyUpsert) UpdateReadinessReadyAt() *ProxyUpsert {
+	u.SetExcluded(proxy.FieldReadinessReadyAt)
+	return u
+}
+
+// ClearReadinessReadyAt clears the value of the "readiness_ready_at" field.
+func (u *ProxyUpsert) ClearReadinessReadyAt() *ProxyUpsert {
+	u.SetNull(proxy.FieldReadinessReadyAt)
 	return u
 }
 
@@ -975,6 +1174,97 @@ func (u *ProxyUpsertOne) SetLocalIpv6ID(v string) *ProxyUpsertOne {
 func (u *ProxyUpsertOne) UpdateLocalIpv6ID() *ProxyUpsertOne {
 	return u.Update(func(s *ProxyUpsert) {
 		s.UpdateLocalIpv6ID()
+	})
+}
+
+// SetReadinessStatus sets the "readiness_status" field.
+func (u *ProxyUpsertOne) SetReadinessStatus(v string) *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetReadinessStatus(v)
+	})
+}
+
+// UpdateReadinessStatus sets the "readiness_status" field to the value that was provided on create.
+func (u *ProxyUpsertOne) UpdateReadinessStatus() *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateReadinessStatus()
+	})
+}
+
+// SetReadinessAttempts sets the "readiness_attempts" field.
+func (u *ProxyUpsertOne) SetReadinessAttempts(v int) *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetReadinessAttempts(v)
+	})
+}
+
+// AddReadinessAttempts adds v to the "readiness_attempts" field.
+func (u *ProxyUpsertOne) AddReadinessAttempts(v int) *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.AddReadinessAttempts(v)
+	})
+}
+
+// UpdateReadinessAttempts sets the "readiness_attempts" field to the value that was provided on create.
+func (u *ProxyUpsertOne) UpdateReadinessAttempts() *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateReadinessAttempts()
+	})
+}
+
+// SetReadinessNextCheckAt sets the "readiness_next_check_at" field.
+func (u *ProxyUpsertOne) SetReadinessNextCheckAt(v time.Time) *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetReadinessNextCheckAt(v)
+	})
+}
+
+// UpdateReadinessNextCheckAt sets the "readiness_next_check_at" field to the value that was provided on create.
+func (u *ProxyUpsertOne) UpdateReadinessNextCheckAt() *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateReadinessNextCheckAt()
+	})
+}
+
+// ClearReadinessNextCheckAt clears the value of the "readiness_next_check_at" field.
+func (u *ProxyUpsertOne) ClearReadinessNextCheckAt() *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.ClearReadinessNextCheckAt()
+	})
+}
+
+// SetReadinessLastError sets the "readiness_last_error" field.
+func (u *ProxyUpsertOne) SetReadinessLastError(v string) *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetReadinessLastError(v)
+	})
+}
+
+// UpdateReadinessLastError sets the "readiness_last_error" field to the value that was provided on create.
+func (u *ProxyUpsertOne) UpdateReadinessLastError() *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateReadinessLastError()
+	})
+}
+
+// SetReadinessReadyAt sets the "readiness_ready_at" field.
+func (u *ProxyUpsertOne) SetReadinessReadyAt(v time.Time) *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetReadinessReadyAt(v)
+	})
+}
+
+// UpdateReadinessReadyAt sets the "readiness_ready_at" field to the value that was provided on create.
+func (u *ProxyUpsertOne) UpdateReadinessReadyAt() *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateReadinessReadyAt()
+	})
+}
+
+// ClearReadinessReadyAt clears the value of the "readiness_ready_at" field.
+func (u *ProxyUpsertOne) ClearReadinessReadyAt() *ProxyUpsertOne {
+	return u.Update(func(s *ProxyUpsert) {
+		s.ClearReadinessReadyAt()
 	})
 }
 
@@ -1459,6 +1749,97 @@ func (u *ProxyUpsertBulk) SetLocalIpv6ID(v string) *ProxyUpsertBulk {
 func (u *ProxyUpsertBulk) UpdateLocalIpv6ID() *ProxyUpsertBulk {
 	return u.Update(func(s *ProxyUpsert) {
 		s.UpdateLocalIpv6ID()
+	})
+}
+
+// SetReadinessStatus sets the "readiness_status" field.
+func (u *ProxyUpsertBulk) SetReadinessStatus(v string) *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetReadinessStatus(v)
+	})
+}
+
+// UpdateReadinessStatus sets the "readiness_status" field to the value that was provided on create.
+func (u *ProxyUpsertBulk) UpdateReadinessStatus() *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateReadinessStatus()
+	})
+}
+
+// SetReadinessAttempts sets the "readiness_attempts" field.
+func (u *ProxyUpsertBulk) SetReadinessAttempts(v int) *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetReadinessAttempts(v)
+	})
+}
+
+// AddReadinessAttempts adds v to the "readiness_attempts" field.
+func (u *ProxyUpsertBulk) AddReadinessAttempts(v int) *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.AddReadinessAttempts(v)
+	})
+}
+
+// UpdateReadinessAttempts sets the "readiness_attempts" field to the value that was provided on create.
+func (u *ProxyUpsertBulk) UpdateReadinessAttempts() *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateReadinessAttempts()
+	})
+}
+
+// SetReadinessNextCheckAt sets the "readiness_next_check_at" field.
+func (u *ProxyUpsertBulk) SetReadinessNextCheckAt(v time.Time) *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetReadinessNextCheckAt(v)
+	})
+}
+
+// UpdateReadinessNextCheckAt sets the "readiness_next_check_at" field to the value that was provided on create.
+func (u *ProxyUpsertBulk) UpdateReadinessNextCheckAt() *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateReadinessNextCheckAt()
+	})
+}
+
+// ClearReadinessNextCheckAt clears the value of the "readiness_next_check_at" field.
+func (u *ProxyUpsertBulk) ClearReadinessNextCheckAt() *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.ClearReadinessNextCheckAt()
+	})
+}
+
+// SetReadinessLastError sets the "readiness_last_error" field.
+func (u *ProxyUpsertBulk) SetReadinessLastError(v string) *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetReadinessLastError(v)
+	})
+}
+
+// UpdateReadinessLastError sets the "readiness_last_error" field to the value that was provided on create.
+func (u *ProxyUpsertBulk) UpdateReadinessLastError() *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateReadinessLastError()
+	})
+}
+
+// SetReadinessReadyAt sets the "readiness_ready_at" field.
+func (u *ProxyUpsertBulk) SetReadinessReadyAt(v time.Time) *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.SetReadinessReadyAt(v)
+	})
+}
+
+// UpdateReadinessReadyAt sets the "readiness_ready_at" field to the value that was provided on create.
+func (u *ProxyUpsertBulk) UpdateReadinessReadyAt() *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.UpdateReadinessReadyAt()
+	})
+}
+
+// ClearReadinessReadyAt clears the value of the "readiness_ready_at" field.
+func (u *ProxyUpsertBulk) ClearReadinessReadyAt() *ProxyUpsertBulk {
+	return u.Update(func(s *ProxyUpsert) {
+		s.ClearReadinessReadyAt()
 	})
 }
 

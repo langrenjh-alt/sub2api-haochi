@@ -38,6 +38,11 @@ func (r *proxyRepository) Create(ctx context.Context, proxyIn *service.Proxy) er
 		SetKind(normalizeProxyKind(proxyIn.Kind)).
 		SetLocalIpv6Address(proxyIn.LocalIPv6Address).
 		SetLocalIpv6ID(proxyIn.LocalIPv6ID).
+		SetReadinessStatus(proxyIn.ReadinessStatus).
+		SetReadinessAttempts(proxyIn.ReadinessAttempts).
+		SetNillableReadinessNextCheckAt(proxyIn.ReadinessNextCheckAt).
+		SetReadinessLastError(proxyIn.ReadinessLastError).
+		SetNillableReadinessReadyAt(proxyIn.ReadinessReadyAt).
 		SetName(proxyIn.Name).
 		SetProtocol(proxyIn.Protocol).
 		SetHost(proxyIn.Host).
@@ -66,7 +71,11 @@ func (r *proxyRepository) Create(ctx context.Context, proxyIn *service.Proxy) er
 }
 
 func (r *proxyRepository) GetByID(ctx context.Context, id int64) (*service.Proxy, error) {
-	m, err := r.client.Proxy.Get(ctx, id)
+	client := r.client
+	if tx := dbent.TxFromContext(ctx); tx != nil {
+		client = tx.Client()
+	}
+	m, err := client.Proxy.Get(ctx, id)
 	if err != nil {
 		if dbent.IsNotFound(err) {
 			return nil, service.ErrProxyNotFound
@@ -115,7 +124,7 @@ func (r *proxyRepository) Update(ctx context.Context, proxyIn *service.Proxy) er
 
 	updated, err := updateProxyAndInvalidateProbeSnapshots(ctx, client, proxyIn)
 	if err != nil {
-		return err
+		return translatePersistenceError(err, nil, nil)
 	}
 	if tx != nil {
 		if err := tx.Commit(); err != nil {
@@ -183,6 +192,25 @@ func updateProxyAndInvalidateProbeSnapshots(ctx context.Context, client *dbent.C
 		builder.SetBackupProxyID(*proxyIn.BackupProxyID)
 	} else {
 		builder.ClearBackupProxyID()
+	}
+
+	// Readiness is worker-owned. Ordinary edits must not overwrite a concurrent
+	// ready result with a stale service snapshot. Address changes reset only this
+	// explicitly edited proxy; administrative toggles invalidate any claimed lease.
+	if normalizeProxyKind(proxyIn.Kind) == service.ProxyKindLocalIPv6 {
+		if currentIdentity.localIPv6Address != proxyIn.LocalIPv6Address {
+			builder.SetReadinessStatus(service.ProxyReadinessPending).
+				SetReadinessAttempts(0).SetReadinessNextCheckAt(time.Now()).
+				SetReadinessLastError("").ClearReadinessReadyAt()
+		} else if currentIdentity.status != proxyIn.Status {
+			current, readErr := client.Proxy.Get(ctx, proxyIn.ID)
+			if readErr != nil {
+				return nil, readErr
+			}
+			if current.ReadinessStatus == service.ProxyReadinessPending {
+				builder.SetReadinessNextCheckAt(time.Now()).SetReadinessLastError("")
+			}
+		}
 	}
 
 	updated, err := builder.Save(ctx)
@@ -450,7 +478,7 @@ func proxyListOrder(params pagination.PaginationParams) []func(*entsql.Selector)
 
 func (r *proxyRepository) ListActive(ctx context.Context) ([]service.Proxy, error) {
 	proxies, err := r.client.Proxy.Query().
-		Where(proxy.StatusEQ(service.StatusActive)).
+		Where(proxy.StatusEQ(service.StatusActive), proxy.Or(proxy.KindNEQ(service.ProxyKindLocalIPv6), proxy.ReadinessStatusIn("", service.ProxyReadinessReady))).
 		All(ctx)
 	if err != nil {
 		return nil, err
@@ -485,7 +513,11 @@ func (r *proxyRepository) ExistsByHostPortAuth(ctx context.Context, host string,
 // CountAccountsByProxyID returns the number of accounts using a specific proxy
 func (r *proxyRepository) CountAccountsByProxyID(ctx context.Context, proxyID int64) (int64, error) {
 	var count int64
-	if err := scanSingleRow(ctx, r.sql, "SELECT COUNT(*) FROM accounts WHERE proxy_id = $1 AND deleted_at IS NULL", []any{proxyID}, &count); err != nil {
+	exec := r.sql
+	if tx := dbent.TxFromContext(ctx); tx != nil {
+		exec = tx.Client()
+	}
+	if err := scanSingleRow(ctx, exec, "SELECT COUNT(*) FROM accounts WHERE proxy_id = $1 AND deleted_at IS NULL", []any{proxyID}, &count); err != nil {
 		return 0, err
 	}
 	return count, nil
@@ -563,7 +595,7 @@ func (r *proxyRepository) GetAccountCountsForProxies(ctx context.Context) (count
 // ListActiveWithAccountCount returns all active proxies with account count, sorted by creation time descending
 func (r *proxyRepository) ListActiveWithAccountCount(ctx context.Context) ([]service.ProxyWithAccountCount, error) {
 	proxies, err := r.client.Proxy.Query().
-		Where(proxy.StatusEQ(service.StatusActive)).
+		Where(proxy.StatusEQ(service.StatusActive), proxy.Or(proxy.KindNEQ(service.ProxyKindLocalIPv6), proxy.ReadinessStatusIn("", service.ProxyReadinessReady))).
 		Order(dbent.Desc(proxy.FieldCreatedAt)).
 		All(ctx)
 	if err != nil {
@@ -597,21 +629,26 @@ func proxyEntityToService(m *dbent.Proxy) *service.Proxy {
 		return nil
 	}
 	out := &service.Proxy{
-		Kind:             m.Kind,
-		LocalIPv6Address: m.LocalIpv6Address,
-		LocalIPv6ID:      m.LocalIpv6ID,
-		ID:               m.ID,
-		Name:             m.Name,
-		Protocol:         m.Protocol,
-		Host:             m.Host,
-		Port:             m.Port,
-		Status:           m.Status,
-		CreatedAt:        m.CreatedAt,
-		UpdatedAt:        m.UpdatedAt,
-		ExpiresAt:        m.ExpiresAt,
-		FallbackMode:     m.FallbackMode,
-		BackupProxyID:    m.BackupProxyID,
-		ExpiryWarnDays:   m.ExpiryWarnDays,
+		Kind:                 m.Kind,
+		LocalIPv6Address:     m.LocalIpv6Address,
+		LocalIPv6ID:          m.LocalIpv6ID,
+		ReadinessStatus:      m.ReadinessStatus,
+		ReadinessAttempts:    m.ReadinessAttempts,
+		ReadinessNextCheckAt: m.ReadinessNextCheckAt,
+		ReadinessLastError:   m.ReadinessLastError,
+		ReadinessReadyAt:     m.ReadinessReadyAt,
+		ID:                   m.ID,
+		Name:                 m.Name,
+		Protocol:             m.Protocol,
+		Host:                 m.Host,
+		Port:                 m.Port,
+		Status:               m.Status,
+		CreatedAt:            m.CreatedAt,
+		UpdatedAt:            m.UpdatedAt,
+		ExpiresAt:            m.ExpiresAt,
+		FallbackMode:         m.FallbackMode,
+		BackupProxyID:        m.BackupProxyID,
+		ExpiryWarnDays:       m.ExpiryWarnDays,
 	}
 	if m.Username != nil {
 		out.Username = *m.Username
@@ -629,6 +666,11 @@ func applyProxyEntityToService(dst *service.Proxy, src *dbent.Proxy) {
 	dst.ID = src.ID
 	dst.CreatedAt = src.CreatedAt
 	dst.UpdatedAt = src.UpdatedAt
+	dst.ReadinessStatus = src.ReadinessStatus
+	dst.ReadinessAttempts = src.ReadinessAttempts
+	dst.ReadinessNextCheckAt = src.ReadinessNextCheckAt
+	dst.ReadinessLastError = src.ReadinessLastError
+	dst.ReadinessReadyAt = src.ReadinessReadyAt
 }
 
 // ListAllForFallback 返回所有代理（含过期/非活跃），供改投逻辑使用。
@@ -676,7 +718,7 @@ func (r *proxyRepository) SweepExpiredProxies(ctx context.Context, now time.Time
 
 		changedAccountIDs, sweepErr := r.sweepOneExpiredProxy(ctx, p, now, target, change)
 		if sweepErr != nil {
-			return totalChanged, sweepErr
+			return totalChanged, translatePersistenceError(sweepErr, nil, nil)
 		}
 		totalChanged += int64(len(changedAccountIDs))
 		allChangedAccountIDs = append(allChangedAccountIDs, changedAccountIDs...)

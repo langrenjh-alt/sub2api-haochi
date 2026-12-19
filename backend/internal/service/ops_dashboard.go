@@ -43,17 +43,20 @@ func (s *OpsService) GetDashboardOverview(ctx context.Context, filter *OpsDashbo
 	}
 
 	// Best-effort system health + jobs; dashboard metrics should still render if these are missing.
-	if metrics, err := s.opsRepo.GetLatestSystemMetrics(ctx, 1); err == nil {
+	if sample, err := s.opsRepo.GetLatestSystemMetrics(ctx, 1); err == nil && sample != nil {
+		// Never mutate a shared historical sample or combine a different worker's
+		// pool counts with the serving process's pool size.
+		snapshot := *sample
+		metrics := &snapshot
 		// Attach config-derived limits so the UI can show "current / max" for connection pools.
 		// These are best-effort and should never block the dashboard rendering.
 		if s != nil && s.cfg != nil {
 			if s.cfg.Database.MaxOpenConns > 0 {
 				metrics.DBMaxOpenConns = intPtr(s.cfg.Database.MaxOpenConns)
 			}
-			if s.cfg.Redis.PoolSize > 0 {
-				metrics.RedisPoolSize = intPtr(s.cfg.Redis.PoolSize)
-			}
+
 		}
+		s.attachLocalRedisPool(metrics)
 		overview.SystemMetrics = metrics
 	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		log.Printf("[Ops] GetLatestSystemMetrics failed: %v", err)
@@ -68,6 +71,17 @@ func (s *OpsService) GetDashboardOverview(ctx context.Context, filter *OpsDashbo
 	overview.HealthScore = computeDashboardHealthScore(time.Now().UTC(), overview)
 
 	return overview, nil
+}
+
+func (s *OpsService) attachLocalRedisPool(m *OpsSystemMetricsSnapshot) {
+	if s.localRedisPool == nil {
+		// Historical samples lack the collector's capacity; do not invent a ratio.
+		m.RedisPoolSize = nil
+		return
+	}
+	total, idle, size, waiting, timeouts := s.localRedisPool()
+	m.RedisConnTotal, m.RedisConnIdle, m.RedisPoolSize = intPtr(total), intPtr(idle), intPtr(size)
+	m.RedisPendingRequests, m.RedisPoolTimeouts, m.RedisPoolLocal = intPtr(waiting), intPtr(timeouts), true
 }
 
 func (s *OpsService) resolveOpsQueryMode(ctx context.Context, requested OpsQueryMode) OpsQueryMode {

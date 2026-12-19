@@ -1,0 +1,27 @@
+[Unit]
+Description=WAN Internet IP byte accounting (5 minute UTC buckets)
+After=network.target nftables.service
+StartLimitIntervalSec=0
+[Service]
+Type=simple
+User=root
+Group=sub2api
+ExecStart=/usr/bin/python3 -I -B /opt/distill-wan/wan.py
+Restart=always
+RestartSec=10
+TimeoutStopSec=25
+UMask=0027
+ProtectSystem=strict
+ReadWritePaths=/var/lib/distill-wan
+PrivateTmp=true
+ProtectHome=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_NETLINK AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=CAP_NET_ADMIN
+MemoryMax=128M
+CPUQuota=10%
+[Install]
+WantedBy=multi-user.target

@@ -18,7 +18,7 @@ import (
 
 func TestProxySampleSQLRandomizesWholePoolBeforeLimit(t *testing.T) {
 	matcher := sqlmock.QueryMatcherFunc(func(expected, actual string) error {
-		if !strings.Contains(actual, `"status"`) || !strings.Contains(actual, `"expires_at"`) {
+		if !strings.Contains(actual, `"status"`) || !strings.Contains(actual, `"expires_at"`) || !strings.Contains(actual, `"readiness_status"`) {
 			return fmt.Errorf("缺少可用池过滤: %s", actual)
 		}
 		if strings.Contains(actual, `"username"`) || strings.Contains(actual, `"password"`) {
@@ -54,7 +54,7 @@ func TestProxySamplePostgresLargePoolAndEligibility(t *testing.T) {
  id BIGINT PRIMARY KEY,name TEXT DEFAULT 'pool',protocol TEXT DEFAULT 'http',host TEXT DEFAULT '192.0.2.1',port INT DEFAULT 8080,
  username TEXT DEFAULT 'SECRET_USER',password TEXT DEFAULT 'SECRET_PASSWORD',status TEXT DEFAULT 'active',
  expires_at TIMESTAMPTZ,deleted_at TIMESTAMPTZ,created_at TIMESTAMPTZ DEFAULT NOW(),updated_at TIMESTAMPTZ DEFAULT NOW(),
- fallback_mode TEXT DEFAULT 'none',backup_proxy_id BIGINT,expiry_warn_days INT DEFAULT 7);
+ fallback_mode TEXT DEFAULT 'none',backup_proxy_id BIGINT,expiry_warn_days INT DEFAULT 7,kind TEXT NOT NULL DEFAULT 'external',readiness_status TEXT NOT NULL DEFAULT '');
  INSERT INTO proxies(id) SELECT generate_series(1,20005);
  UPDATE proxies SET status='inactive' WHERE id=1;
  UPDATE proxies SET status='inactive' WHERE id=2;
@@ -85,6 +85,19 @@ func TestProxySamplePostgresLargePoolAndEligibility(t *testing.T) {
 	require.EqualValues(t, 1, total)
 	require.Len(t, items, 1)
 	require.EqualValues(t, 5, items[0].ID)
+
+	_, err = db.Exec(`UPDATE proxies SET kind='local_ipv6',readiness_status='pending' WHERE id=5`)
+	require.NoError(t, err)
+	pending, pendingTotal, err := repo.SampleOptions(context.Background(), "only-old-record")
+	require.NoError(t, err)
+	require.Empty(t, pending)
+	require.Zero(t, pendingTotal)
+	pending, pendingPage, err := repo.ListOptions(context.Background(), pagination.PaginationParams{Page: 1, PageSize: 50}, "only-old-record")
+	require.NoError(t, err)
+	require.Empty(t, pending)
+	require.Zero(t, pendingPage.Total)
+	_, err = db.Exec(`UPDATE proxies SET readiness_status='ready' WHERE id=5`)
+	require.NoError(t, err)
 	items, total, err = repo.SampleOptions(context.Background(), "SECRET_USER")
 	require.NoError(t, err)
 	require.Zero(t, total)

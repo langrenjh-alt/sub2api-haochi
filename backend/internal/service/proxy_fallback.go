@@ -28,7 +28,7 @@ func ResolveProxyFallbackTarget(start Proxy, byID map[int64]Proxy, now time.Time
 				return nil, false
 			}
 			// Disabled nodes may define a fallback, but cannot be selected as targets.
-			if p.IsActive() && !p.IsExpired(now) {
+			if p.IsActive() && !p.IsExpired(now) && ProxyReadyForAssignment(&p) {
 				id := p.ID
 				return &id, true
 			}

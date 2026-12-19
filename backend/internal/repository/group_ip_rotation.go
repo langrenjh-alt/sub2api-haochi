@@ -111,6 +111,7 @@ func (s *groupIPRotationStore) Rotate(ctx context.Context, batch int) (service.G
 	// Lock eligible proxy rows so a concurrent expiry/delete cannot invalidate a
 	// selected target before commit. Never clear a binding when no target exists.
 	rows, err = tx.QueryContext(ctx, `SELECT id FROM proxies WHERE deleted_at IS NULL AND status='active'
+ AND (kind<>'local_ipv6' OR readiness_status IN ('','ready'))
  AND (expires_at IS NULL OR expires_at>now()) ORDER BY id FOR SHARE`)
 	if err != nil {
 		return result, err

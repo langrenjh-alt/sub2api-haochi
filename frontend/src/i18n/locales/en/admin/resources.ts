@@ -43,6 +43,15 @@ export default {
     // Proxies
     proxies: {
       localIPv6: {
+        "pending": "Pending readiness",
+        "ready": "Ready",
+        "verified": "Exit verified",
+        "checking": "Verifying exit",
+        "retrying": "Not ready yet; retrying automatically",
+        "attempts": "{count} attempts",
+        "nextCheck": "Next check: {time}",
+        "paused": "Disabled; checks resume when enabled",
+
         "title": "Local IPv6",
         "fixedTitle": "Fixed IPv6 exit",
         "description": "Provision local IPv6 addresses and dedicated HTTP proxies. Each proxy keeps one stable exit across restarts without changing other services’ addresses.",
@@ -54,12 +63,12 @@ export default {
         "count": "Count (1–10,000)",
         "namePrefix": "Name prefix (optional)",
         "progress": "Created {done} / {total}",
-        "createHint": "Created in batches. Stopping retains completed entries. Use connection tests to check the observed exit after creation.",
+        "createHint": "New addresses wait for readiness and retry automatically. Account assignment is enabled only after two HTTPS exit checks pass. A first timeout is not a permanent failure. Stopping retains completed entries.",
         "stopAfterBatch": "Stop after this batch",
         "create": "Create fixed IPv6 proxies",
         "partial": "Incomplete batch response; refresh the list to reconcile",
         "created": "Created {count} local IPv6 proxies",
-        "editHint": "Saving also changes the local address; the proxy endpoint and credentials stay stable. Wait for active connections to finish before editing. Only managed addresses are deleted; unbind accounts first.",
+        "editHint": "Unbind accounts and wait for connections to finish before changing the address. The new address returns to pending readiness. Endpoint and credentials stay unchanged. Only managed addresses are deleted.",
         "invalid": "Enter a complete IPv6 address without CIDR, brackets or port"
 },
 
