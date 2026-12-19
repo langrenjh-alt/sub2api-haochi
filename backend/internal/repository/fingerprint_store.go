@@ -112,9 +112,17 @@ func (s *fingerprintStore) Finish(ctx context.Context, j service.FingerprintJob,
 	if err != nil {
 		return err
 	}
+	// Finish writes one result per cycle, including all retries. Both SET
+	// expressions read the previous row, so the last point is the preceding
+	// completed cycle for this group, account and model.
 	_, err = s.db.ExecContext(ctx, `UPDATE fingerprint_jobs j SET lease=NULL,lease_until=NULL,next_at=GREATEST(j.next_at,COALESCE($7::timestamptz,j.next_at)),
 	  history=(CASE WHEN jsonb_array_length(history)>=24 THEN history-0 ELSE history END) || jsonb_build_array($5::jsonb),
-	  held=CASE WHEN NOT (g.fingerprint_monitor->>'pause_on_failure')::boolean OR $6='pass' THEN false WHEN $6='fail' THEN true ELSE j.held END
+	  held=CASE
+	    WHEN (g.fingerprint_monitor->>'pause_on_failure')::boolean IS NOT TRUE OR $6='pass' THEN false
+	    WHEN $6='fail' THEN true
+	    WHEN $6='unknown' AND j.history->-1->>'status'='unknown' THEN true
+	    ELSE j.held
+	  END
 	  FROM groups g,accounts a WHERE g.id=j.group_id AND a.id=j.account_id AND `+fpEnabled+` AND `+fpEligible+`
 	  AND j.manual_epoch=a.fingerprint_manual_epoch AND (g.fingerprint_monitor->'models') ? j.model AND j.group_id=$1 AND j.account_id=$2 AND j.model=$3 AND j.lease=$4::uuid`, j.GroupID, j.AccountID, j.Model, j.Lease, string(raw), p.Status, p.RetryNotBefore)
 	return err
