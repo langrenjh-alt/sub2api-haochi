@@ -209,6 +209,29 @@ func TestEarlyStreamProtocols(t *testing.T) {
 	}
 }
 
+// The upstream role event must be released on the preamble timer even
+// while the scanner is waiting for the next line. A stalled stream must
+// still terminate with the original upstream timeout, not a fabricated DONE.
+func TestEarlyStreamChatWithUpstreamIdleTimeout(t *testing.T) {
+	setEarlyTestConfig(t, true, OpenAITTFTModeSemantic)
+	rec := &earlyRecorder{ResponseRecorder: httptest.NewRecorder()}
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+	svc := &OpenAIGatewayService{cfg: ccIdleTimeoutTestConfig(1)}
+	resp := &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: newHangingUpstreamBody(t, earlyRole)}
+	start := time.Now()
+	var err error
+	elapsed := requireReturnsWithin(t, 5*time.Second, func() {
+		_, err = svc.streamRawChatCompletions(c, resp, rawChatCompletionsTestAccount(), "gpt-5.4", "gpt-5.4", "gpt-5.4", nil, nil, start, 100)
+	})
+	require.ErrorIs(t, err, errAnthropicNativeStreamIdle)
+	require.GreaterOrEqual(t, elapsed, 900*time.Millisecond)
+	require.Contains(t, rec.Body.String(), `"role":"assistant"`)
+	require.NotContains(t, rec.Body.String(), "[DONE]")
+	require.GreaterOrEqual(t, rec.first.Sub(start), 100*time.Millisecond)
+	require.Less(t, rec.first.Sub(start), 900*time.Millisecond)
+}
+
 func TestEarlyStreamTwoHop(t *testing.T) {
 	for _, kind := range []string{"responses", "passthrough", "chat", "bridge"} {
 		t.Run(kind, func(t *testing.T) {
