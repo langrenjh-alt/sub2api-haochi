@@ -513,7 +513,7 @@ func (r *proxyRepository) ExistsByHostPortAuth(ctx context.Context, host string,
 // CountAccountsByProxyID returns the number of accounts using a specific proxy
 func (r *proxyRepository) CountAccountsByProxyID(ctx context.Context, proxyID int64) (int64, error) {
 	var count int64
-	var exec sqlExecutor = r.sql
+	exec := r.sql
 	if tx := dbent.TxFromContext(ctx); tx != nil {
 		exec = tx.Client()
 	}
