@@ -39,8 +39,9 @@ func RegisterAdminRoutes(
 		// 仪表盘
 		registerDashboardRoutes(admin, h)
 
-		// Host-level WAN telemetry: authenticated full administrators only.
+		// Host and pool telemetry: authenticated full administrators only.
 		admin.GET("/network-traffic", handler.GetNetworkTraffic)
+		admin.GET("/team5x", handler.GetTeam5x)
 
 		// 用户管理
 		registerUserManagementRoutes(admin, h)

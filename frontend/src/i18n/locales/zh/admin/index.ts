@@ -1,4 +1,5 @@
 import networkTraffic from './networkTraffic'
+import team5x from './team5x'
 import overview from './overview'
 import channels from './channels'
 import accounts from './accounts'
@@ -11,6 +12,7 @@ import plugins from './plugins'
 
 export default {
   ...networkTraffic,
+  ...team5x,
   ...overview,
   ...channels,
   ...accounts,
