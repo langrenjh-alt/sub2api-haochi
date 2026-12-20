@@ -59,4 +59,35 @@ describe('group fingerprint monitoring', () => {
     expect(wrapper.text()).toContain('Attempt 2/3')
     expect(wrapper.text()).toContain('pending')
   })
+  it('keeps fingerprint scheduling separate from candy comparisons on the same model', async () => {
+    const fp: FingerprintTrack = { group_id: 2, group_name: 'team5x', model: 'gpt-6.3-astra', held: true, history: [
+      { at: '2026-12-21T01:00:00Z', status: 'fail', reason: 'mismatch', confidence: 0.98 }
+    ] }
+    const candy: FingerprintTrack = { ...fp, mode: 'candy', held: false, history: [] }
+    const wrapper = mount(FingerprintUptime, { props: { tracks: [fp, candy] }, global: { plugins: [
+      createI18n({ legacy: false, locale: 'zh', messages: { zh: { admin: zhAdmin } } })
+    ] } })
+    expect(wrapper.text()).toContain('team5x · 指纹 · 降智')
+    expect(wrapper.text()).toContain('糖果题 · 等待首次检测')
+    expect(wrapper.text()).toContain('98.0%')
+    const compared: FingerprintTrack = { ...candy, history: [
+      { mode: 'candy', at: '2026-12-21T01:03:00Z', status: 'fail', reason: 'candy_29', attempts: 1, confidence: 0, prediction: 'unused' },
+      { mode: 'candy', at: '2026-12-21T01:06:00Z', status: 'unknown', reason: 'http_429' },
+      { mode: 'candy', at: '2026-12-21T01:09:00Z', status: 'pass', reason: 'candy_21' }
+    ] }
+    await wrapper.setProps({ tracks: [compared, fp] })
+    const [comparison, fingerprint] = wrapper.findAll('[role="img"]')
+    expect(comparison.findAll('span')).toHaveLength(24)
+    expect(fingerprint.findAll('span')).toHaveLength(24)
+    expect(wrapper.text()).toContain('糖果题 · 答 21 · 通过')
+    expect(comparison.attributes('aria-label')).toContain('仅对照')
+    expect(comparison.get('.bg-emerald-600').attributes('title')).toContain('答 21')
+    expect(comparison.get('.bg-amber-500').attributes('title')).toContain('HTTP 429')
+    const wrong = comparison.get('.bg-red-600').attributes('title')
+    expect(wrong).toContain('答 29 · 未通过')
+    expect(wrong).toContain('不影响调度')
+    expect(wrong).not.toMatch(/%|unused|降智|尝试/)
+    expect(comparison.element.parentElement?.textContent).not.toContain('已暂停调度')
+    expect(fingerprint.element.parentElement?.textContent).toContain('已暂停调度')
+  })
 })

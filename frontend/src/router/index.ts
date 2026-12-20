@@ -444,6 +444,18 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, requiresAdmin: true, title: 'WAN traffic', titleKey: 'admin.networkTraffic.title', descriptionKey: 'admin.networkTraffic.description' }
   },
   {
+    path: '/admin/team5x',
+    name: 'AdminTeam5x',
+    component: () => import('@/views/admin/Team5xView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Team 5x capacity',
+      titleKey: 'admin.team5x.title',
+      descriptionKey: 'admin.team5x.description'
+    }
+  },
+  {
     path: '/admin/ops',
     name: 'AdminOps',
     component: () => import('@/views/admin/ops/OpsDashboard.vue'),

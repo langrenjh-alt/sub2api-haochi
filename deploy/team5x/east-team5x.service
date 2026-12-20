@@ -1,0 +1,35 @@
+[Unit]
+Description=9L9 Team 5x capacity forecast and replenishment reminder
+After=network-online.target tlm14-redis-east.service tldpg14-east.socket
+Wants=network-online.target
+
+[Service]
+User=east-team5x
+Group=east-team5x
+SupplementaryGroups=tl18east
+Type=simple
+WorkingDirectory=/opt/east-team5x
+IPAddressDeny=any
+IPAddressAllow=localhost
+StateDirectory=east-team5x
+StateDirectoryMode=0750
+UMask=0077
+ExecStart=/usr/bin/python3 -B -u /opt/east-team5x/collector.py
+Restart=on-failure
+RestartSec=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+MemoryMax=128M
+CPUQuota=15%
+
+[Install]
+WantedBy=multi-user.target

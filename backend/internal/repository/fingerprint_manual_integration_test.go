@@ -60,6 +60,41 @@ func TestFingerprintManualPostgres(t *testing.T) {
 		t.Helper()
 		require.NoError(t, store.Finish(ctx, j, service.FingerprintPoint{Verdict: fp.Verdict{Status: status, Reason: "fixture"}, At: time.Now()}))
 	}
+	// Only consecutive inconclusive cycles on the same track may add a hold.
+	{
+		const sol, astra = "gpt-6.2-sol", "gpt-6.2-astra"
+		unknown := func(model string) {
+			t.Helper()
+			job := claim(model)
+			require.NoError(t, store.Finish(ctx, job, service.FingerprintPoint{
+				Verdict: fp.Verdict{Status: fp.Unknown, Reason: "http_429"}, At: time.Now(), Attempts: 3,
+			}))
+		}
+		unknown(sol)
+		flag(true, true) // Three attempts still count as one cycle.
+		finish(claim(sol), fp.Pass)
+		unknown(sol)
+		unknown(astra)
+		flag(true, true) // Pass breaks the streak. Different models do not combine.
+		finish(claim(sol), fp.Unknown)
+		flag(false, true)
+		unknown(sol) // Held accounts can still be probed.
+		require.Equal(t, 1, scalar(`SELECT fingerprint_hold_count FROM accounts WHERE id=750001`))
+		unknown(astra)
+		require.Equal(t, 2, scalar(`SELECT fingerprint_hold_count FROM accounts WHERE id=750001`))
+		finish(claim(sol), fp.Pass)
+		flag(false, true)
+		finish(claim(astra), fp.Pass)
+		flag(true, true)
+
+		exec(`UPDATE groups SET fingerprint_monitor=jsonb_set(fingerprint_monitor,'{pause_on_failure}','false') WHERE id=750001`)
+		unknown(sol)
+		unknown(sol)
+		flag(true, true)
+		finish(claim(sol), fp.Pass)
+		exec(`UPDATE groups SET fingerprint_monitor=jsonb_set(fingerprint_monitor,'{pause_on_failure}','true') WHERE id=750001`)
+		t.Log("INCONCLUSIVE retries=one_cycle pass_resets=true per_model=true retest=yes recovery=on monitor_only=no_hold")
+	}
 	// A 429 hold alone leaves the physical switch off but permits a fingerprint
 	// claim and result. An explicit manual close during that same hold wins.
 	exec(`SELECT * FROM record_group_rate_limit_429(750001)`)

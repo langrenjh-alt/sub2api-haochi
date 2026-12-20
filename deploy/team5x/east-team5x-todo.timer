@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for new Team 5x forecast snapshots
+
+[Timer]
+OnActiveSec=2s
+OnUnitActiveSec=15s
+AccuracySec=1s
+Unit=east-team5x-todo.service
+
+[Install]
+WantedBy=timers.target
