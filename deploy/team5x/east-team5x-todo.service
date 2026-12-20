@@ -1,0 +1,30 @@
+[Unit]
+Description=9L9 Team 5x replenishment tasks from aggregate snapshots
+After=east-team5x.service
+ConditionPathExists=/var/lib/east-team5x/public/summary.json
+
+[Service]
+Type=oneshot
+User=east-team5x
+Group=east-team5x
+ExecStart=/usr/bin/python3 -I -B /opt/east-team5x/team5x_todo.py
+UMask=0027
+StateDirectory=east-team5x-todo
+StateDirectoryMode=0750
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+IPAddressDeny=any
+SystemCallFilter=~@network-io
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/var/lib/east-team5x/state.json -/var/lib/east-team5x/receipts -/srv/tl18/app -/srv/tldpg14 -/opt/hakimi-group-watch
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+TimeoutStartSec=10
+MemoryMax=64M
+CPUQuota=10%
