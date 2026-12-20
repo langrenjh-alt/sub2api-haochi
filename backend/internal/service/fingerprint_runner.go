@@ -15,12 +15,14 @@ type FingerprintJob struct {
 }
 type fingerprintJob = FingerprintJob
 type FingerprintPoint struct {
+	Mode string `json:"mode,omitempty"`
 	fp.Verdict
 	At             time.Time  `json:"at"`
 	Attempts       int        `json:"attempts,omitempty"`
 	RetryNotBefore *time.Time `json:"-"`
 }
 type FingerprintTrack struct {
+	Mode      string             `json:"mode,omitempty"`
 	GroupID   int64              `json:"group_id"`
 	GroupName string             `json:"group_name"`
 	Model     string             `json:"model"`
@@ -39,23 +41,33 @@ type FingerprintStore interface {
 type FingerprintTransport struct{ HTTPUpstream }
 
 type FingerprintRunner struct {
-	store     FingerprintStore
-	accounts  AccountRepository
-	tokens    *OpenAITokenProvider
-	transport FingerprintTransport
-	profiles  *TLSFingerprintProfileService
-	plugins   *PluginManager
-	cancel    context.CancelFunc
-	done      chan struct{}
+	candyCancel context.CancelFunc
+	candyDone   chan struct{}
+	store       FingerprintStore
+	accounts    AccountRepository
+	tokens      *OpenAITokenProvider
+	transport   FingerprintTransport
+	profiles    *TLSFingerprintProfileService
+	plugins     *PluginManager
+	cancel      context.CancelFunc
+	done        chan struct{}
 }
 
 func ProvideFingerprintRunner(store FingerprintStore, accounts AccountRepository, tokens *OpenAITokenProvider, transport FingerprintTransport, profiles *TLSFingerprintProfileService, plugins *PluginManager) *FingerprintRunner {
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &FingerprintRunner{store: store, accounts: accounts, tokens: tokens, transport: transport, profiles: profiles, plugins: plugins, cancel: cancel, done: make(chan struct{})}
 	go r.loop(ctx)
+	r.startCandyCompare()
 	return r
 }
-func (r *FingerprintRunner) Stop() { r.cancel(); <-r.done }
+func (r *FingerprintRunner) Stop() {
+	r.cancel()
+	if r.candyCancel != nil {
+		r.candyCancel()
+		<-r.candyDone
+	}
+	<-r.done
+}
 func (r *FingerprintRunner) loop(ctx context.Context) {
 	defer close(r.done)
 	const parallel = 16

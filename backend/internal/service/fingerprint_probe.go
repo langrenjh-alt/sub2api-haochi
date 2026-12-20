@@ -66,7 +66,11 @@ func (r *FingerprintRunner) sendChallenge(ctx context.Context, a *Account, token
 		return "", "request_error", 0
 	}
 	body.Body["instructions"] = "Follow the user's number-writing instructions. Do not use tools."
-	data, err := json.Marshal(body.Body)
+	return r.sendMonitorBody(ctx, a, token, body.Body)
+}
+
+func (r *FingerprintRunner) sendMonitorBody(ctx context.Context, a *Account, token string, body any) (string, string, time.Duration) {
+	data, err := json.Marshal(body)
 	if err != nil {
 		return "", "request_error", 0
 	}
