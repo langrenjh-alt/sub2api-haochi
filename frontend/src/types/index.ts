@@ -1516,6 +1516,18 @@ export interface AccountSchedulerGroupScore {
 }
 
 // Account Usage types
+export interface AccountErrorCounts {
+  failed: number
+  total: number
+}
+
+export interface AccountMetrics {
+  avg_tps?: number | null
+  cache_hit_pct?: number | null // Percentage (0–100)
+  errors_5m?: AccountErrorCounts | null
+  errors_today?: AccountErrorCounts | null
+}
+
 export interface WindowStats {
   requests: number
   tokens: number
@@ -1523,6 +1535,7 @@ export interface WindowStats {
   standard_cost?: number
   user_cost?: number
   upstream_errors?: number | null // Today stats only; absent when ops monitoring is disabled
+  metrics?: AccountMetrics | null
 }
 
 export interface UsageProgress {

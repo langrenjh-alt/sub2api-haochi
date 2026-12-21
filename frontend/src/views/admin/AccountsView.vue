@@ -318,6 +318,13 @@
               :error="todayStatsError"
             />
           </template>
+          <template #cell-account_metrics="{ row }">
+            <AccountMetricsCell
+              :metrics="todayStatsByAccountId[String(row.id)]?.metrics"
+              :loading="todayStatsLoading"
+              :error="todayStatsError"
+            />
+          </template>
           <template #cell-groups="{ row }">
             <AccountGroupsCell :groups="accountGroupsForRow(row)" :max-display="4" />
           </template>
@@ -505,7 +512,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted, toRaw, watch } from 'vue'
+import { ref, shallowRef, reactive, computed, onMounted, onUnmounted, toRaw, watch } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -541,6 +548,7 @@ import FingerprintUptime from '@/components/admin/FingerprintUptime.vue'
 import AccountStatusIndicator from '@/components/account/AccountStatusIndicator.vue'
 import AccountUsageCell from '@/components/account/AccountUsageCell.vue'
 import AccountTodayStatsCell from '@/components/account/AccountTodayStatsCell.vue'
+import AccountMetricsCell from '@/components/account/AccountMetricsCell.vue'
 import AccountGroupsCell from '@/components/account/AccountGroupsCell.vue'
 import AccountCapacityCell from '@/components/account/AccountCapacityCell.vue'
 import UpstreamBillingRateCell from '@/components/account/UpstreamBillingRateCell.vue'
@@ -791,9 +799,13 @@ const AUTO_REFRESH_SILENT_WINDOW_MS = 15000
 const autoRefreshSilentUntil = ref(0)
 const hasPendingListSync = ref(false)
 const todayStatsByAccountId = ref<Record<string, WindowStats>>({})
-const todayStatsLoading = ref(false)
+// The usage column also embeds today's totals for Key/Bedrock rows.
+const needsTodayStats = computed(() =>
+  ['today_stats', 'account_metrics', 'usage'].some(key => !hiddenColumns.has(key))
+)
+const todayStatsRequest = shallowRef<number[] | null>(null)
+const todayStatsLoading = computed(() => todayStatsRequest.value !== null)
 const todayStatsError = ref<string | null>(null)
-const todayStatsReqSeq = ref(0)
 const pendingTodayStatsRefresh = ref(false)
 const usageManualRefreshToken = ref(0)
 
@@ -814,14 +826,6 @@ const pendingUsageBatchIds = new Set<number>()
 let usageBatchFlushTimer: ReturnType<typeof setTimeout> | null = null
 let queuedUsageBatchForce = false
 let usageBatchRequestToken = 0
-
-const buildDefaultTodayStats = (): WindowStats => ({
-  requests: 0,
-  tokens: 0,
-  cost: 0,
-  standard_cost: 0,
-  user_cost: 0
-})
 
 const accountSupportsBatchUsage = (account: Account) => {
   if (account.platform === 'anthropic') {
@@ -957,46 +961,30 @@ const queueBatchedUsage = (account: Account, options?: { force?: boolean }) => {
 }
 
 const refreshTodayStatsBatch = async () => {
-  // Why this checks both columns:
-  // - today_stats column shows dedicated today's metrics.
-  // - usage column also embeds today's stats for Key/Bedrock rows.
-  // So we only skip fetching when BOTH columns are hidden.
-  if (hiddenColumns.has('today_stats') && hiddenColumns.has('usage')) {
-    todayStatsLoading.value = false
-    todayStatsError.value = null
-    return
-  }
-
-  const accountIDs = accounts.value.map(account => account.id)
-  const reqSeq = ++todayStatsReqSeq.value
-  if (accountIDs.length === 0) {
+  if (!needsTodayStats.value || !accounts.value.length) {
+    todayStatsRequest.value = null
     todayStatsByAccountId.value = {}
     todayStatsError.value = null
-    todayStatsLoading.value = false
     return
   }
 
-  todayStatsLoading.value = true
+  // Share a pending page request and ignore responses superseded by a different page.
+  const accountIDs = accounts.value.map(account => account.id)
+  if (todayStatsRequest.value && sameAccountIDOrder(todayStatsRequest.value, accountIDs)) return
+  todayStatsRequest.value = accountIDs
   todayStatsError.value = null
 
   try {
     const result = await adminAPI.accounts.getBatchTodayStats(accountIDs)
-    if (reqSeq !== todayStatsReqSeq.value) return
-    const serverStats = result.stats ?? {}
-    const nextStats: Record<string, WindowStats> = {}
-    for (const accountID of accountIDs) {
-      const key = String(accountID)
-      nextStats[key] = serverStats[key] ?? buildDefaultTodayStats()
-    }
-    todayStatsByAccountId.value = nextStats
+    if (todayStatsRequest.value !== accountIDs) return
+    todayStatsByAccountId.value = result.stats ?? {}
   } catch (error) {
-    if (reqSeq !== todayStatsReqSeq.value) return
-    todayStatsError.value = 'Failed'
+    if (todayStatsRequest.value !== accountIDs) return
+    todayStatsByAccountId.value = {}
+    todayStatsError.value = t('admin.accounts.stats.loadFailed')
     console.error('Failed to load account today stats:', error)
   } finally {
-    if (reqSeq === todayStatsReqSeq.value) {
-      todayStatsLoading.value = false
-    }
+    if (todayStatsRequest.value === accountIDs) todayStatsRequest.value = null
   }
 }
 
@@ -1130,14 +1118,14 @@ const setAutoRefreshInterval = (seconds: (typeof autoRefreshIntervals)[number]) 
 }
 
 const toggleColumn = (key: string) => {
-  const wasHidden = hiddenColumns.has(key)
+  const hadTodayStatsColumn = needsTodayStats.value
   if (hiddenColumns.has(key)) {
     hiddenColumns.delete(key)
   } else {
     hiddenColumns.add(key)
   }
   saveColumnsToStorage()
-  if ((key === 'today_stats' || key === 'usage') && wasHidden) {
+  if (!hadTodayStatsColumn && needsTodayStats.value && !loading.value) {
     refreshTodayStatsBatch().catch((error) => {
       console.error('Failed to load account today stats after showing column:', error)
     })
@@ -1898,7 +1886,8 @@ const allColumns = computed(() => {
     { key: 'status', label: t('admin.accounts.columns.status'), sortable: true },
     { key: 'rate_limit_monitor', label: t('admin.groups.rateLimitMonitor.column'), sortable: false },
     { key: 'schedulable', label: t('admin.accounts.columns.schedulable'), sortable: true },
-    { key: 'today_stats', label: t('admin.accounts.columns.todayStats'), sortable: false }
+    { key: 'today_stats', label: t('admin.accounts.columns.todayStats'), sortable: false },
+    { key: 'account_metrics', label: t('admin.accounts.columns.accountMetrics'), sortable: false }
   ]
   if (!authStore.isSimpleMode) {
     c.push({ key: 'groups', label: t('admin.accounts.columns.groups'), sortable: false })
