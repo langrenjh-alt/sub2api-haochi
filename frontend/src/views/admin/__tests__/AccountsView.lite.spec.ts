@@ -71,13 +71,14 @@ vi.mock('vue-i18n', async () => {
 })
 
 const DataTableStub = defineComponent({
-  props: { data: { type: Array, default: () => [] }, loading: Boolean },
+  props: { data: { type: Array, default: () => [] }, columns: Array, loading: Boolean },
   template: `
     <div>
       <template v-if="!loading"><div v-for="row in data" :key="row.id" :data-account-name="row.name">
         <slot name="cell-name" :row="row" :value="row.name" />
         <slot name="cell-groups" :row="row" />
         <slot name="cell-status" :row="row" />
+        <slot v-if="columns.some(col => col.key === 'account_metrics')" name="cell-account_metrics" :row="row" />
         <slot name="cell-usage" :row="row" />
         <slot name="cell-actions" :row="row" />
       </div></template>
@@ -188,6 +189,85 @@ describe('admin AccountsView lite account list', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+  })
+
+  it('shows metrics by default and shares a single batch when enabling the other stats columns', async () => {
+    getBatchTodayStats.mockResolvedValue({ stats: { '42': { metrics: { avg_tps: 27.4 } } } })
+    const wrapper = mountView()
+    await flushPromises()
+    const columnKeys = () => (wrapper.getComponent(DataTableStub).props('columns') as { key: string }[]).map(col => col.key)
+    expect(columnKeys()).toContain('account_metrics')
+    expect(columnKeys()).not.toContain('today_stats')
+    expect(wrapper.get('dd').text()).toBe('27.4 t/s')
+    await wrapper.get('button[title="admin.accounts.moreActions"]').trigger('click')
+    const toggle = (label: string) => wrapper.findAll('button')
+      .find(button => button.text() === 'admin.accounts.columns.' + label)!.trigger('click')
+    await toggle('todayStats')
+    expect(columnKeys()[columnKeys().indexOf('today_stats') + 1]).toBe('account_metrics')
+    await toggle('accountMetrics')
+    expect(columnKeys()).not.toContain('account_metrics')
+    expect(JSON.parse(localStorage.getItem('account-hidden-columns')!)).toContain('account_metrics')
+    await toggle('accountMetrics')
+    await flushPromises()
+    expect(getBatchTodayStats).toHaveBeenCalledTimes(1)
+    expect(getBatchTodayStats).toHaveBeenCalledWith([42])
+    wrapper.unmount()
+  })
+
+  it('loads only when the first column using today stats becomes visible', async () => {
+    localStorage.setItem('account-hidden-columns', JSON.stringify(['today_stats', 'usage', 'account_metrics']))
+    const wrapper = mountView()
+    await flushPromises()
+    expect(getBatchTodayStats).not.toHaveBeenCalled()
+    await wrapper.get('button[title="admin.accounts.moreActions"]').trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'admin.accounts.columns.accountMetrics')!.trigger('click')
+    await flushPromises()
+    expect(getBatchTodayStats).toHaveBeenCalledTimes(1)
+    expect(wrapper.findAll('dd').map(node => node.text())).toEqual(['—', '—', '—', '—'])
+    wrapper.unmount()
+  })
+
+  it('refreshes metrics even on a 304 list, then clears stale values on manual batch failure', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    localStorage.setItem('account-hidden-columns', JSON.stringify(['today_stats', 'usage']))
+    localStorage.setItem('account-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 5 }))
+    getBatchTodayStats
+      .mockResolvedValueOnce({ stats: { '42': { metrics: { avg_tps: 27.4 } } } })
+      .mockResolvedValueOnce({ stats: { '42': { metrics: { avg_tps: 35 } } } })
+      .mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.get('dd').text()).toBe('27.4 t/s')
+    await vi.advanceTimersByTimeAsync(6000)
+    await flushPromises()
+    expect(wrapper.get('dd').text()).toBe('35.0 t/s')
+    await wrapper.get('[data-test="manual-refresh"]').trigger('click')
+    await flushPromises()
+    expect(getBatchTodayStats).toHaveBeenCalledTimes(3)
+    expect(wrapper.get('dd').text()).toBe('—')
+    wrapper.unmount()
+  })
+
+  it('deduplicates pending requests and ignores late results from another page', async () => {
+    let finish!: (value: unknown) => void
+    getBatchTodayStats.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+      .mockResolvedValueOnce({ stats: { '77': { metrics: { avg_tps: 32 } } } })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.get('dl').attributes('aria-busy')).toBe('true')
+    await wrapper.get('[data-test="manual-refresh"]').trigger('click')
+    await flushPromises()
+    expect(getBatchTodayStats).toHaveBeenCalledTimes(1)
+    listAccounts.mockResolvedValueOnce({ items: [{ ...listRow, id: 77 }], total: 1, page: 1, page_size: 20, pages: 1 })
+    await wrapper.get('[data-test="manual-refresh"]').trigger('click')
+    await flushPromises()
+    expect(getBatchTodayStats).toHaveBeenLastCalledWith([77])
+    finish({ stats: { '42': { metrics: { avg_tps: 27.4 } } } })
+    await flushPromises()
+    expect(wrapper.get('dd').text()).toBe('32.0 t/s')
+    wrapper.unmount()
   })
 
   it('preserves uptime through partial account updates but accepts authoritative clears', async () => {

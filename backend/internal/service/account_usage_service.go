@@ -164,7 +164,8 @@ type WindowStats struct {
 	StandardCost float64 `json:"standard_cost"`
 	UserCost     float64 `json:"user_cost"`
 	// UpstreamErrors 仅今日统计填充；运维监控关闭时为 nil。
-	UpstreamErrors *int64 `json:"upstream_errors,omitempty"`
+	UpstreamErrors *int64          `json:"upstream_errors,omitempty"`
+	Metrics        *AccountMetrics `json:"metrics,omitempty"`
 }
 
 // UsageProgress 使用量进度
@@ -1643,7 +1644,19 @@ func (s *AccountUsageService) GetTodayStatsBatch(ctx context.Context, accountIDs
 		return result, nil
 	}
 
-	startTime := timezone.Today()
+	asOf := timezone.Now()
+	startTime := timezone.StartOfDay(asOf)
+	if reader, ok := s.usageLogRepo.(accountTodayMetricsReader); ok {
+		rows, err := s.todayStatsWithMetrics(ctx, reader, uniqueIDs, startTime, asOf)
+		if err == nil {
+			return rows, nil
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		// Preserve the original batch counters on older schemas.
+		slog.Warn("account_today_metrics_query_failed", "accounts", len(uniqueIDs), "error", err)
+	}
 	if batchReader, ok := s.usageLogRepo.(accountWindowStatsBatchReader); ok {
 		statsByAccount, err := batchReader.GetAccountWindowStatsBatch(ctx, uniqueIDs, startTime)
 		if err == nil {

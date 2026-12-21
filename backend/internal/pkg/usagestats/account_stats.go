@@ -12,3 +12,21 @@ type AccountStats struct {
 	StandardCost float64 `json:"standard_cost"`
 	UserCost     float64 `json:"user_cost"`
 }
+
+// AccountDayUsage is exclusive to the account list. Keep the additional
+// aggregates out of the scheduler's general-purpose window query.
+type AccountDayUsage struct {
+	AccountStats
+	AverageTPS     *float64
+	CacheHitPct    *float64
+	Successes5m    int64
+	SuccessesToday int64
+}
+
+// Upstream includes recovered errors for the existing "today" counter.
+// Failed5m and FailedToday count only terminal provider failures.
+type AccountDayErrors struct {
+	Upstream    int64
+	Failed5m    int64
+	FailedToday int64
+}

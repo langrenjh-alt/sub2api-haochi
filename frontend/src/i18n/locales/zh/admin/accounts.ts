@@ -118,6 +118,7 @@ export default {
         status: '状态',
         schedulable: '调度',
         todayStats: '今日统计',
+        accountMetrics: '账号指标',
         groups: '分组',
         usageWindows: '用量窗口',
         proxy: '代理',
@@ -125,6 +126,19 @@ export default {
         createdAt: '创建时间',
         expiresAt: '过期时间',
         actions: '操作'
+      },
+      metrics: {
+        avgTps: '平均 TPS',
+        avgTpsHint: '今日每次请求的输出 Token 数除以请求总耗时（秒），再取平均值。总耗时包含首个 Token 的等待时间。',
+        cacheHit: '平均缓存',
+        cacheHitHint: '今日缓存命中率 = 缓存读取量 ÷（输入量 + 缓存创建量 + 缓存读取量），均按 Token 数计算。',
+        errors5m: '5分错误率',
+        errorsToday: '总错误率',
+        errors5mHint: '最近 5 分钟滚动统计。',
+        errorsTodayHint: '按站点时区，从今日零点统计至今。',
+        errorRateHint: '最终上游失败数占总样本数的比例。已恢复的请求、客户端错误和本地排队不计为失败。',
+        samples: '{failed} / {total}（失败数 / 总样本数）',
+        unavailable: '暂无样本或监控数据不可用。'
       },
       schedulerScore: {
         baseShort: '普通',
@@ -1898,6 +1912,7 @@ export default {
       usageStatistics: '使用统计',
       last30DaysUsage: '近30天使用统计（日均基于实际使用天数）',
       stats: {
+        loadFailed: '统计加载失败',
         totalCost: '30天总费用',
         accumulatedCost: '累计成本',
         standardCost: '标准计费',

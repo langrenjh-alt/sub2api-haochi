@@ -274,6 +274,7 @@ export default {
         status: 'Status',
         schedulable: 'Schedulable',
         todayStats: 'Today Stats',
+        accountMetrics: 'Account Metrics',
         groups: 'Groups',
         usageWindows: 'Usage Windows',
         proxy: 'Proxy',
@@ -281,6 +282,19 @@ export default {
         createdAt: 'Created',
         expiresAt: 'Expires At',
         actions: 'Actions'
+      },
+      metrics: {
+        avgTps: 'Avg TPS',
+        avgTpsHint: 'For each request today, divide output tokens by total seconds, including the wait for the first token. The displayed rate is the average across requests.',
+        cacheHit: 'Cache hit rate',
+        cacheHitHint: 'Today’s cache hit rate is the number of tokens read from cache divided by the sum of input tokens, cache writes and cache reads.',
+        errors5m: '5m error rate',
+        errorsToday: 'Today’s error rate',
+        errors5mHint: 'Rolling five-minute window.',
+        errorsTodayHint: 'Since midnight today in the site’s time zone.',
+        errorRateHint: 'The rate is the share of requests that ended in an upstream failure. Recovered requests, client errors and local queuing do not count as failures.',
+        samples: '{failed} failed out of {total} requests.',
+        unavailable: 'No samples or monitoring data available.'
       },
       schedulerScore: {
         baseShort: 'Base',
@@ -1799,6 +1813,7 @@ export default {
       usageStatistics: 'Usage Statistics',
       last30DaysUsage: 'Last 30 days usage statistics (based on actual usage days)',
       stats: {
+        loadFailed: 'Failed to load stats',
         totalCost: '30-Day Total Cost',
         accumulatedCost: 'Accumulated cost',
         standardCost: 'Standard',
