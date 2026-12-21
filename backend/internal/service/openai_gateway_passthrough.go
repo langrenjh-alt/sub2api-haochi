@@ -2154,9 +2154,40 @@ func (s *OpenAIGatewayService) handleOpenAIStreamTerminalAccountSideEffects(
 	ctx := context.Background()
 	if c != nil && c.Request != nil {
 		ctx = c.Request.Context()
+		// A WS-to-HTTP bridge has a GET ingress and a distinct context per turn.
+		// It observes its own upstream frames before client-side error mapping.
+		if team5xBusinessRequest(c.Request) && team5xStreamErrorStatus(payload) == http.StatusTooManyRequests {
+			s.observeTeam5xResponse(ctx, account, http.StatusTooManyRequests)
+		}
 	}
 	return s.handleOpenAIStreamTerminalAccountSideEffectsContext(ctx, account, payload, message, headers, canonicalModel...)
 }
+
+// Only upstream error fields count. A free-form message may quote user input
+// or describe a different error that happens to mention rate limits.
+func team5xStreamErrorStatus(payload []byte) int {
+	if !gjson.ValidBytes(payload) {
+		return 0
+	}
+	if status := openAIStreamUpstreamErrorStatus(payload); status != 0 {
+		return status
+	}
+	// Some policy denials also use the generic rate_limit_error type.
+	// A more specific non-limit code takes priority over that type.
+	code := openAIStreamFailedEventErrorCode(payload)
+	if code == "" {
+		code = strings.ToLower(strings.TrimSpace(firstNonEmpty(
+			gjson.GetBytes(payload, "response.error.type").String(),
+			gjson.GetBytes(payload, "error.type").String(),
+		)))
+	}
+	switch code {
+	case "rate_limit_exceeded", "rate_limit_error":
+		return http.StatusTooManyRequests
+	}
+	return 0
+}
+
 func (s *OpenAIGatewayService) handleOpenAIStreamTerminalAccountSideEffectsContext(ctx context.Context, account *Account, payload []byte, message string, headers http.Header, canonicalModel ...string) (int, bool) {
 	statusCode := openAIStreamFailureStatus(payload, message)
 	model := firstNonEmpty(canonicalModel...)

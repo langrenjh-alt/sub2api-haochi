@@ -25,3 +25,30 @@ export async function getTeam5xSnapshot(signal: AbortSignal): Promise<Team5xSnap
   const { data } = await apiClient.get<Team5xSnapshot>('/admin/team5x', { signal, timeout: 10000 })
   return data
 }
+
+export interface Team5x429Guard {
+  enabled: boolean
+  burst_enabled: boolean
+  burst_seconds: number
+  burst_min_429: number
+  burst_percent: number
+  sustained_enabled: boolean
+  sustained_seconds: number
+  sustained_min_requests: number
+  sustained_percent: number
+  recent_seconds: number
+  pause_minutes: number
+  revision: number
+}
+
+const guardPath = '/admin/team5x/429-guard'
+
+export async function getTeam5x429Guard(signal: AbortSignal): Promise<Team5x429Guard> {
+  const { data } = await apiClient.get<Team5x429Guard>(guardPath, { signal, timeout: 10000 })
+  return data
+}
+
+export async function updateTeam5x429Guard(guard: Team5x429Guard, signal: AbortSignal): Promise<Team5x429Guard> {
+  const { data } = await apiClient.put<Team5x429Guard>(guardPath, guard, { signal, timeout: 10000 })
+  return data
+}

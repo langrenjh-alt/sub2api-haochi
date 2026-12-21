@@ -47,6 +47,32 @@ export default {
     disabled: 'Disabled',
     lastSent: 'Last accepted {time}',
     noAlert: 'No delivery recorded yet',
+    guard: {
+      until: 'Auto-pause until {time}',
+      title: 'Auto-pause on upstream 429s',
+      scope: 'Every 5 seconds, the system checks upstream requests for each account that belongs exclusively to Team 5x (group #2). If either enabled rule matches, that account stops receiving new requests.',
+      burst_enabled: 'Burst of 429s',
+      sustained_enabled: 'Sustained rate limiting',
+      burst_seconds: 'Window (seconds)',
+      burst_min_429: 'Minimum 429s',
+      burst_percent: '429 rate above (%)',
+      sustained_seconds: 'Window (seconds)',
+      sustained_min_requests: 'Minimum requests',
+      sustained_percent: '429 rate above (%)',
+      recent_seconds: 'Recent window (seconds)',
+      burstHint: 'Triggers when the account reaches the minimum number of 429s and the percentage of requests returning 429 exceeds the threshold.',
+      sustainedHint: 'Triggers when the request count reaches the minimum, the 429 rate exceeds the threshold and at least one 429 occurred in the recent window.',
+      pause_minutes: 'Pause (minutes)',
+      expiry: 'Both rules use this duration. Only this automatic pause expires. Manual pauses and upstream rate limits remain in effect.',
+      loadFailed: 'Could not load auto-pause settings.',
+      invalid: 'Enter a whole number from {min} to {max} for “{field}”.',
+      noRule: 'Enable at least one rule when auto-pause is on.',
+      unsaved: 'Unsaved changes',
+      save: 'Save rules',
+      saveFailed: 'Could not confirm that the rules were saved. Try again.',
+      conflict: 'Another administrator changed the rules. Reload to replace your unsaved edits with the latest settings.',
+      reload: 'Load latest settings'
+    },
     method: 'Slots cover ready accounts only. One seat equals one full 7-day quota. Forecasts use up to 15 minutes of usage per distinct account in the same cycle and exclude future resets.'
   }
 }

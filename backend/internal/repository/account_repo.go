@@ -542,7 +542,7 @@ func (r *accountRepository) updateLockedAccount(
 	if extra == nil {
 		extra = map[string]any{}
 	}
-	for _, key := range []string{service.Group429EpochKey, service.Group429PauseKey, service.FastDegradeCheckExtraKey} {
+	for _, key := range []string{service.Group429EpochKey, service.Group429PauseKey, service.FastDegradeCheckExtraKey, service.Team5xGuardExtraKey} {
 		delete(extra, key)
 		if v, ok := currentExtra[key]; ok {
 			extra[key] = v

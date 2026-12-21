@@ -113,6 +113,7 @@
         </section>
         <p class="text-xs leading-5 text-gray-500 dark:text-dark-300">{{ t('admin.team5x.method') }}</p>
       </template>
+      <Team5x429GuardSettings />
     </div>
   </AppLayout>
 </template>
@@ -122,6 +123,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
+import Team5x429GuardSettings from '@/components/admin/Team5x429GuardSettings.vue'
 import { getTeam5xSnapshot, type Team5xSnapshot } from '@/api/admin/team5x'
 
 const { t, locale } = useI18n()

@@ -1,6 +1,11 @@
 package service
 
-import "net/http"
+import (
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+)
 
 func (s *OpenAIGatewayService) SetPluginManager(manager *PluginManager) {
 	s.pluginManager = manager
@@ -8,7 +13,30 @@ func (s *OpenAIGatewayService) SetPluginManager(manager *PluginManager) {
 
 // doOpenAIUpstream 只在 OpenAI OAuth 能力绑定已启用时把真实请求交给插件。
 // 插件返回标准 http.Response，响应解析、错误映射、SSE 和计费仍由现有核心链处理。
-func (s *OpenAIGatewayService) doOpenAIUpstream(request *http.Request, proxyURL string, account *Account) (*http.Response, error) {
+func (s *OpenAIGatewayService) doOpenAIUpstream(request *http.Request, proxyURL string, account *Account) (resp *http.Response, err error) {
+	if s.team5xDispatchBlocked(request.Context(), account) {
+		return nil, errTeam5xDispatchBlocked
+	}
+	// The account-test and health-probe transports are separate. Token preflights
+	// share this transport with real inference, so exclude them here.
+	if s.team5xGuard != nil && isOpenAIOAuthAccount(account) && team5xBusinessRequest(request) {
+		defer func() {
+			if err != nil || resp == nil {
+				return
+			}
+			ctx := request.Context()
+			if resp.StatusCode == http.StatusOK && resp.Header.Get("X-Sub2-Upstream-Transport") == "websocket" {
+				// Smart WS synthesizes 200 on dispatch, before the provider replies.
+				if resp.Body != nil && team5xTraffic(ctx, account) {
+					resp.Body = &team5xSmartWSBody{ReadCloser: resp.Body, onData: func() {
+						s.observeTeam5xResponse(ctx, account, http.StatusOK)
+					}}
+				}
+				return
+			}
+			s.observeTeam5xResponse(ctx, account, resp.StatusCode)
+		}()
+	}
 	// Compact/model fallback loops may retry inside Forward. Once a WS message
 	// has been dispatched, even an internal retry must not generate it twice.
 	if attempt, _ := request.Context().Value(groupSmartWSAttemptKey{}).(*groupSmartWSAttempt); attempt != nil && attempt.sent.Load() {
@@ -41,6 +69,28 @@ func (s *OpenAIGatewayService) doOpenAIUpstream(request *http.Request, proxyURL 
 		return nil, err
 	}
 	return s.httpUpstream.Do(request, proxyURL, account.ID, account.Concurrency)
+}
+
+type team5xSmartWSBody struct {
+	io.ReadCloser
+	once   sync.Once
+	onData func()
+}
+
+func (b *team5xSmartWSBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if n > 0 {
+		b.once.Do(b.onData)
+	}
+	return n, err
+}
+
+func team5xBusinessRequest(req *http.Request) bool {
+	if req == nil || req.Method != http.MethodPost || req.URL == nil {
+		return false
+	}
+	path := strings.TrimRight(req.URL.Path, "/")
+	return !strings.HasSuffix(path, "/input_tokens") && !strings.HasSuffix(path, "/count_tokens")
 }
 
 // doOpenAIAccountTestUpstream 让 OpenAI OAuth 账号测试与真实转发使用同一插件路径。

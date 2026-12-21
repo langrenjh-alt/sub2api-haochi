@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
@@ -358,9 +360,50 @@ func (s *OpenAIGatewayService) handleOpenAIWSFailureAccountSideEffects(ctx conte
 	return true
 }
 
+// Only observe the business frame readers. Connection prewarming, keepalives
+// and local gateway errors never enter this observer.
+type team5xWSObservation struct {
+	turn    int
+	limited bool
+}
+
+func (o *team5xWSObservation) nextStatus(turn int, event string, payload []byte) int {
+	failed := event == "error" || event == "response.failed"
+	if o.turn == turn && (o.limited || !failed) {
+		return 0
+	}
+	status := http.StatusOK
+	if failed {
+		status = team5xStreamErrorStatus(payload)
+		if status != http.StatusTooManyRequests && (status < 500 || o.turn == turn) {
+			return 0
+		}
+	} else if !strings.HasPrefix(event, "response.") {
+		return 0
+	}
+	o.turn, o.limited = turn, status == http.StatusTooManyRequests
+	return status
+}
+
+// The transparent relay keeps a connection-level context. Match the per-turn
+// server IDs used by the native ingress and HTTP bridge for the same turn.
+func team5xRelayTurnContext(ctx context.Context, turn int) context.Context {
+	id, _ := ctx.Value(ctxkey.Group429RequestID).(string)
+	if id == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, ctxkey.Group429RequestID, fmt.Sprintf("%s:%d", id, turn))
+}
+
 func (s *OpenAIGatewayService) handleOpenAIWSDialTransientFailure(ctx context.Context, account *Account, canonicalModel string, err error) {
 	var dialErr *openAIWSDialError
-	if !errors.As(err, &dialErr) || dialErr == nil || !shouldCooldownOpenAITransientUpstreamError(dialErr.StatusCode, dialErr.ResponseBody) {
+	if !errors.As(err, &dialErr) || dialErr == nil {
+		return
+	}
+	if dialErr.StatusCode >= 400 {
+		s.observeTeam5xResponse(ctx, account, dialErr.StatusCode)
+	}
+	if !shouldCooldownOpenAITransientUpstreamError(dialErr.StatusCode, dialErr.ResponseBody) {
 		return
 	}
 	s.handleOpenAIAccountUpstreamError(ctx, account, dialErr.StatusCode, dialErr.ResponseHeaders, dialErr.ResponseBody, canonicalModel)

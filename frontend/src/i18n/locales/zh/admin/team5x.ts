@@ -47,6 +47,32 @@ export default {
     disabled: '未启用',
     lastSent: '最近推送获平台接收于 {time}',
     noAlert: '暂无推送记录',
+    guard: {
+      until: '自动暂停至 {time}',
+      title: '上游 429 自动暂停',
+      scope: '仅适用于只属于 Team 5x（分组 #2）的账号。系统每 5 秒按账号检查上游请求，任一已启用的规则触发时，该账号暂停接收新请求。',
+      burst_enabled: '短时突发',
+      sustained_enabled: '持续限流',
+      burst_seconds: '统计窗口（秒）',
+      burst_min_429: '最少 429 次数',
+      burst_percent: '429 占比超过（%）',
+      sustained_seconds: '统计窗口（秒）',
+      sustained_min_requests: '最少请求数',
+      sustained_percent: '429 占比超过（%）',
+      recent_seconds: '近期窗口（秒）',
+      burstHint: '窗口内的 429 次数达到下限，且 429 占该账号请求的比例超过所设百分比时触发。',
+      sustainedHint: '统计窗口内的请求数达到下限，429 占比超过所设百分比，且近期窗口内仍有 429 时触发。',
+      pause_minutes: '暂停时长（分钟）',
+      expiry: '两条规则共用此时长。到期只解除本次自动暂停，人工关闭和上游限流继续生效。',
+      loadFailed: '未能读取自动暂停设置。',
+      invalid: '请将“{field}”设为 {min} 到 {max} 之间的整数。',
+      noRule: '开启自动暂停时，请至少启用一条规则。',
+      unsaved: '有未保存的修改',
+      save: '保存规则',
+      saveFailed: '未能确认保存结果，请重试。',
+      conflict: '其他管理员已修改规则。请先重新读取，当前未保存的修改将被替换。',
+      reload: '读取最新设置'
+    },
     method: '并发槽只统计当前可调度的账号。剩余额度按账号去重，折算为满额账号数。系统按近 15 分钟内同一轮 7 天额度的消耗速度估算，不计下一轮重置。'
   }
 }

@@ -884,6 +884,10 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 		proxyURL = account.Proxy.URL()
 	}
 
+	// Only subsequent response.create frames run the handler's BeforeTurn hook.
+	if s.team5xDispatchBlocked(ctx, account) {
+		return NewOpenAIWSClientCloseError(coderws.StatusTryAgainLater, "account paused before dispatch", errTeam5xDispatchBlocked)
+	}
 	dialer := s.getOpenAIWSPassthroughDialer()
 	if dialer == nil {
 		return errors.New("openai ws passthrough dialer is nil")
@@ -924,7 +928,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			statusCode,
 			truncateOpenAIWSLogValue(err.Error(), openAIWSLogValueMaxLen),
 		)
-		s.handleOpenAIWSDialTransientFailure(ctx, account, capturedSessionModel, dialErr)
+		s.handleOpenAIWSDialTransientFailure(team5xRelayTurnContext(ctx, 1), account, capturedSessionModel, dialErr)
 		if statusCode == http.StatusTooManyRequests {
 			s.persistOpenAIWSRateLimitSignal(ctx, account, handshakeHeaders, nil, "rate_limit_exceeded", "rate_limit_error", strings.TrimSpace(err.Error()), capturedSessionModel)
 			return s.newOpenAIWSRateLimitFailoverError(account, handshakeHeaders, nil, err.Error())
@@ -1213,6 +1217,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 		firstTurnStartedAt = hooks.InitialTurnStartedAt
 	}
 	failureAccountSideEffectsApplied := false
+	var team5xFrames team5xWSObservation
 	relayResult, relayExit := openaiwsv2.RunEntry(openaiwsv2.EntryInput{
 		Ctx:                ctx,
 		ClientConn:         policyClientConn,
@@ -1327,6 +1332,10 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 					return nil
 				}
 				eventType, _, _ := parseOpenAIWSEventEnvelope(payload)
+				turn := int(completedTurns.Load()) + 1
+				if status := team5xFrames.nextStatus(turn, eventType, payload); status != 0 {
+					s.observeTeam5xResponse(team5xRelayTurnContext(ctx, turn), account, status)
+				}
 				if eventType == "response.created" {
 					failureAccountSideEffectsApplied = false
 				}

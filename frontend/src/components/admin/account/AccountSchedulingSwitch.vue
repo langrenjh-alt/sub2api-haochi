@@ -9,18 +9,40 @@
       <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out" :class="account.schedulable ? 'translate-x-4' : 'translate-x-0'" />
     </button>
     <template v-if="automatic">
-      <span class="text-xs text-amber-700 dark:text-amber-300">{{ t('admin.accounts.schedulingControl.automatic') }}</span>
+      <span class="text-xs text-amber-700 dark:text-amber-300">
+        {{ t('admin.accounts.schedulingControl.automatic') }}
+        <template v-if="guard">
+          <span class="block">Team 5x · 429 · {{ t('admin.team5x.guard.' + guard.rule + '_enabled') }}</span>
+          <time class="block" :datetime="guard.paused_until">
+            {{ t('admin.team5x.guard.until', { time: formatDateTime(guard.paused_until) }) }}
+          </time>
+        </template>
+      </span>
       <button type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="$emit('change', false)">{{ t('admin.accounts.schedulingControl.manualOff') }}</button>
     </template>
     <span v-else-if="!account.schedulable" class="text-xs text-gray-600 dark:text-dark-300">{{ t('admin.accounts.schedulingControl.manual') }}</span>
   </div>
 </template>
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, shallowRef, watchEffect } from 'vue'
+import { formatDateTime } from '@/utils/format'
 import { useI18n } from 'vue-i18n'
 import type { Account } from '@/types'
-const props = defineProps<{ account: Pick<Account, 'schedulable' | 'manual_schedulable'>; busy?: boolean }>()
+const props = defineProps<{ account: Pick<Account, 'schedulable' | 'manual_schedulable' | 'extra' | 'rate_limit_monitor_until'>; busy?: boolean }>()
 defineEmits<{ change: [value: boolean] }>()
 const { t } = useI18n()
 const automatic = computed(() => !props.account.schedulable && props.account.manual_schedulable === true)
+
+const guard = shallowRef<NonNullable<Account['extra']>['team5x_429_guard']>()
+watchEffect(onCleanup => {
+  guard.value = undefined
+  const hold = props.account.extra?.team5x_429_guard
+  if (!automatic.value || hold?.group_id !== 2 || !props.account.rate_limit_monitor_until ||
+    (hold.rule !== 'burst' && hold.rule !== 'sustained')) return
+  const remaining = Math.min(Date.parse(props.account.rate_limit_monitor_until), Date.parse(hold.paused_until)) - Date.now()
+  if (!(remaining > 0)) return
+  guard.value = hold
+  const expiry = window.setTimeout(() => { guard.value = undefined }, remaining)
+  onCleanup(() => window.clearTimeout(expiry))
+})
 </script>

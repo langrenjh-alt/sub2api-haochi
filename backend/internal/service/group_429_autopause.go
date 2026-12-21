@@ -150,6 +150,9 @@ func (s *RateLimitService) refreshGroup429Quota(a *Account) {
 
 // Existing WS connections must recheck permanent stop between turns.
 func (s *OpenAIGatewayService) Group429AccountStopped(ctx context.Context, a *Account) bool {
+	if s.team5xDispatchBlocked(ctx, a) {
+		return true
+	}
 	if s == nil || a == nil || s.schedulerSnapshot == nil {
 		return false
 	}

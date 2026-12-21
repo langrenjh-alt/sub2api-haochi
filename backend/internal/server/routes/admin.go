@@ -42,6 +42,8 @@ func RegisterAdminRoutes(
 		// Host and pool telemetry: authenticated full administrators only.
 		admin.GET("/network-traffic", handler.GetNetworkTraffic)
 		admin.GET("/team5x", handler.GetTeam5x)
+		admin.GET("/team5x/429-guard", h.Admin.Setting.Team5xGuard)
+		admin.PUT("/team5x/429-guard", h.Admin.Setting.Team5xGuard)
 
 		// 用户管理
 		registerUserManagementRoutes(admin, h)

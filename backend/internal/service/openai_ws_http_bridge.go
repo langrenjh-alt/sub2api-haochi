@@ -880,6 +880,9 @@ func (s *OpenAIGatewayService) proxyOpenAIWSHTTPBridgeTurn(
 		}
 		suppressClientMessage := officialOpenAIResponses && bareErrorPending && eventType != "response.failed"
 		if eventType == "error" || eventType == "response.failed" {
+			if team5xStreamErrorStatus(upstreamMessage) == http.StatusTooManyRequests {
+				s.observeTeam5xResponse(ctx, account, http.StatusTooManyRequests)
+			}
 			errMessage := extractOpenAISSEErrorMessage(upstreamMessage)
 			if errMessage == "" {
 				errMessage = "upstream error event"

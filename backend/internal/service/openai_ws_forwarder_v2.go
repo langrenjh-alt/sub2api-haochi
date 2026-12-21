@@ -38,6 +38,10 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 	if s == nil || account == nil {
 		return nil, wrapOpenAIWSFallback("invalid_state", errors.New("service or account is nil"))
 	}
+	// HTTP ingress using a native WS upstream has no BeforeTurn hook.
+	if s.team5xDispatchBlocked(ctx, account) {
+		return nil, errTeam5xDispatchBlocked
+	}
 	responseModelObserver := &upstreamResponseModelObserver{}
 
 	wsURL, err := s.buildOpenAIResponsesWSURL(account)
@@ -520,6 +524,7 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 	// Keep per-read timeouts unchanged for connected clients. Once a client
 	// disconnects, use the same timeout as a bounded total drain budget.
 	var pendingJSONDocuments [][]byte
+	var team5xFrames team5xWSObservation
 
 readLoop:
 	for {
@@ -615,6 +620,9 @@ readLoop:
 		eventType, eventResponseID, responseField := parseOpenAIWSEventEnvelope(message)
 		if eventType == "" {
 			continue
+		}
+		if status := team5xFrames.nextStatus(1, eventType, message); status != 0 {
+			s.observeTeam5xResponse(ctx, account, status)
 		}
 		responseModelObserver.ObserveOpenAI(message, eventType)
 		eventCount++
