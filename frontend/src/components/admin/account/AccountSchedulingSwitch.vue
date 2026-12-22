@@ -21,12 +21,23 @@
       </span>
       <button type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="$emit('change', false)">{{ t('admin.accounts.schedulingControl.manualOff') }}</button>
     </template>
-    <span v-else-if="stallGuard" :id="stallReasonId" class="text-xs text-red-700 dark:text-red-300">
-      {{ t('admin.accounts.schedulingControl.stallStopped') }}
+    <span v-else-if="!account.schedulable && (!stallGuard || deprioritized)" class="text-xs text-gray-600 dark:text-dark-300">{{ t('admin.accounts.schedulingControl.manual') }}</span>
+    <span
+      v-if="stallGuard" :id="stallReasonId" class="text-xs"
+      :class="deprioritized ? 'text-amber-700 dark:text-amber-300' : 'text-red-700 dark:text-red-300'"
+      :title="stallRuleHint"
+    >
+      {{ t(deprioritized ? 'admin.accounts.schedulingControl.stallDeprioritized' : 'admin.accounts.schedulingControl.stallStopped') }}
+      <span v-if="deprioritized && stallGuard.priority != null && stallGuard.concurrency != null" class="block tabular-nums">
+        {{ t('admin.accounts.schedulingControl.stallLimits', { priority: stallGuard.priority, concurrency: stallGuard.concurrency }) }}
+      </span>
       <span class="block tabular-nums">{{ stallGuard.rate }} · {{ stallGuard.hits }} / {{ stallGuard.total }}</span>
       <time class="block" :datetime="stallGuard.triggered_at">{{ formatDateTime(stallGuard.triggered_at) }}</time>
     </span>
-    <span v-else-if="!account.schedulable" class="text-xs text-gray-600 dark:text-dark-300">{{ t('admin.accounts.schedulingControl.manual') }}</span>
+    <button
+      v-if="deprioritized" type="button" class="btn btn-secondary btn-sm" :disabled="busy"
+      :aria-describedby="stallReasonId" :title="t('admin.accounts.schedulingControl.stallRestoreHint')" @click="$emit('restore')"
+    >{{ t('admin.accounts.schedulingControl.stallRestore') }}</button>
   </div>
 </template>
 <script setup lang="ts">
@@ -36,22 +47,34 @@ import { formatDateTime } from '@/utils/format'
 import { useI18n } from 'vue-i18n'
 import type { Account } from '@/types'
 const props = defineProps<{ account: Pick<Account, 'schedulable' | 'manual_schedulable' | 'extra' | 'rate_limit_monitor_until'>; busy?: boolean }>()
-defineEmits<{ change: [value: boolean] }>()
+defineEmits<{ change: [value: boolean]; restore: [] }>()
 const { t } = useI18n()
 const automatic = computed(() => !props.account.schedulable && props.account.manual_schedulable === true)
 const stallReasonId = useId()
 const stallGuard = computed(() => {
   const { schedulable, manual_schedulable, extra } = props.account
   const hold = extra?.team5x_stall_guard
-  if (schedulable !== false || manual_schedulable !== false || hold?.group_id !== 2 ||
-    hold.resumed_at != null || hold.manual_off_at != null ||
+  if (hold?.group_id !== 2 || hold.resumed_at != null || hold.hits <= 0 ||
     typeof hold.triggered_at !== 'string' || !Number.isFinite(Date.parse(hold.triggered_at))) return null
-  const rate = getStallRate(hold.hits, hold.total)
-  return rate?.critical ? { ...hold, rate: rate.value } : null
+  // An active priority reduction is independent of manual and temporary scheduling holds.
+  if (hold.action !== 'deprioritize' && (
+    (hold.action != null && hold.action !== 'pause') ||
+    schedulable !== false || manual_schedulable !== false || hold.manual_off_at != null
+  )) return null
+  const rate = getStallRate(hold.hits, hold.total, hold.threshold)
+  return rate && { ...hold, rate: rate.value }
+})
+const deprioritized = computed(() => stallGuard.value?.action === 'deprioritize')
+const stallRuleHint = computed(() => {
+  const hold = stallGuard.value
+  if (!hold || hold.threshold == null || hold.min_samples == null || hold.consecutive == null) return undefined
+  return t('admin.accounts.schedulingControl.stallRule', {
+    threshold: hold.threshold, minimum: hold.min_samples, checks: hold.consecutive
+  })
 })
 const switchTitle = computed(() => {
   if (automatic.value) return t('admin.accounts.schedulingControl.automaticHint')
-  if (stallGuard.value) return t('admin.accounts.schedulingControl.stallResumeHint')
+  if (stallGuard.value && !deprioritized.value) return t('admin.accounts.schedulingControl.stallResumeHint')
   return props.account.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')
 })
 

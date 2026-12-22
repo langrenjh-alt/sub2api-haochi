@@ -29,6 +29,13 @@
             <p class="whitespace-pre-line tabular-nums">{{ row.hint }}</p>
             <p class="mt-1 text-gray-200">{{ t('admin.accounts.metrics.stallDefinition') }}</p>
             <p class="mt-1 text-gray-200">{{ t('admin.accounts.metrics.stallGuard') }}</p>
+            <p v-if="stallGuard?.enabled" class="mt-1 text-gray-200">
+              {{ t('admin.accounts.metrics.stallRule', {
+                minimum: stallGuard.min_samples, threshold: stallGuard.threshold, checks: stallGuard.consecutive,
+                action: t('admin.accounts.metrics.' + stallGuard.action)
+              }) }}
+            </p>
+            <p v-else-if="stallGuard" class="mt-1 text-gray-200">{{ t('admin.accounts.metrics.stallDisabled') }}</p>
           </template>
         </HelpTooltip>
       </dt>
@@ -49,11 +56,13 @@ import { useI18n } from 'vue-i18n'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import Icon from '@/components/icons/Icon.vue'
 import type { AccountErrorCounts, AccountMetrics } from '@/types'
+import type { Team5xStallGuard } from '@/api/admin/team5x'
 import { getStallRate } from '@/utils/accountScheduling'
 
 const props = defineProps<{
   metrics?: AccountMetrics | null
   showStall?: boolean
+  stallGuard?: Team5xStallGuard | null
   loading?: boolean
   error?: string | null
 }>()
@@ -94,7 +103,8 @@ function errorRate(counts: AccountErrorCounts | null | undefined, period: string
 
 const stall = computed(() => {
   const stats = props.error ? null : props.metrics?.stall_10m
-  const rate = stats && getStallRate(stats.hits, stats.total)
+  const rule = props.stallGuard?.enabled ? props.stallGuard : null
+  const rate = stats && getStallRate(stats.hits, stats.total, rule?.threshold)
   if (!stats || !rate) {
     return { ...missing, titleColor: 'text-gray-300', hint: t('admin.accounts.metrics.unavailable') }
   }
@@ -110,11 +120,14 @@ const stall = computed(() => {
       lines.push(t('admin.accounts.metrics.stallMedian', { seconds: (median_tail_ms / 1000).toFixed(3) }))
     }
   }
-  if (rate.value === null) {
-    lines.push(t('admin.accounts.metrics.stallInsufficient'))
+  // Preserve the 20-sample display floor unless a rule can act on fewer samples.
+  const minimum = Math.min(20, rule?.min_samples ?? 20)
+  if (total < minimum) {
+    lines.push(t('admin.accounts.metrics.stallInsufficient', { minimum }))
     return { ...missing, titleColor: 'text-gray-300', hint: lines.join('\n') }
   }
-  const { value, warn, critical } = rate
+  const { value, warn } = rate
+  const critical = rule && total >= rule.min_samples && rate.aboveThreshold
   const badge = ' justify-self-end rounded px-1 -mr-1 font-semibold'
   return {
     value,

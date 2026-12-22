@@ -4,6 +4,7 @@ import { createI18n } from 'vue-i18n'
 import zh from '@/i18n/locales/zh/admin/accounts'
 import en from '@/i18n/locales/en/admin/accounts'
 import type { AccountMetrics } from '@/types'
+import type { Team5xStallGuard } from '@/api/admin/team5x'
 import AccountMetricsCell from '../AccountMetricsCell.vue'
 
 enableAutoUnmount(afterEach)
@@ -15,9 +16,12 @@ const example = {
   errors_today: { failed: 4, total: 23 }
 }
 
-function mountCell(metrics?: AccountMetrics | null, locale = 'zh') {
+const stallGuard: Team5xStallGuard = {
+  enabled: true, threshold: 40, min_samples: 50, consecutive: 3, action: 'deprioritize', priority: 2, concurrency: 50
+}
+function mountCell(metrics?: AccountMetrics | null, locale = 'zh', rule?: Team5xStallGuard) {
   const i18n = createI18n({ legacy: false, locale, messages: { zh: { admin: zh }, en: { admin: en } } })
-  return mount(AccountMetricsCell, { attachTo: document.body, props: { metrics }, global: { plugins: [i18n] } })
+  return mount(AccountMetricsCell, { attachTo: document.body, props: { metrics, stallGuard: rule }, global: { plugins: [i18n] } })
 }
 
 describe('AccountMetricsCell', () => {
@@ -91,7 +95,7 @@ describe('AccountMetricsCell', () => {
     const wrapper = mountCell({
       ...example,
       stall_10m: { total: 373, hits: 97, last_at: '2026-12-22T04:54:47Z', median_tail_ms: 152 }
-    })
+    }, 'zh', stallGuard)
     expect(wrapper.findAll('dt').map(node => node.text())).toEqual(['平均 TPS', '平均缓存', '5分错误率', '总错误率', '疑似憋字率'])
     expect(wrapper.findAll('dd').map(node => node.text())).toEqual(['27.4 t/s', '63.7%', '23.1%', '17.4%', '26.0%'])
     const button = wrapper.findAll('dt button')[4]
@@ -100,7 +104,7 @@ describe('AccountMetricsCell', () => {
     expect(tip.style.display).not.toBe('none')
     for (const detail of [
       '近 10 分钟', '26.0%', '97 / 373', '12:54:47', '北京时间 UTC+8', '0.152 秒',
-      '含保护期', '只属于 Team 5x（分组 #2）', '至少 20 条', '超过 30%', '停止分配新请求',
+      '含保护期', '只属于 Team 5x（分组 #2）', '至少 50 条', '超过 40%', '连续 3 次', '降低优先级并限制并发',
       '首次导入 9L9 后前 10 分钟', '手动恢复后只计新请求'
     ]) {
       expect(tip.textContent).toContain(detail)
@@ -122,21 +126,41 @@ describe('AccountMetricsCell', () => {
     [20, 7, '35.0%', 'red-600'],
     [20, 10, '50.0%', 'red-600']
   ] as const)('colors the stall rate for %i samples with %i hits', (total, hits, display, color) => {
-    const wrapper = mountCell({ stall_10m: { total, hits } })
+    const wrapper = mountCell({ stall_10m: { total, hits } }, 'zh', { ...stallGuard, threshold: 30, min_samples: 20 })
     const rate = wrapper.findAll('dd')[4]
     expect(rate.text()).toBe(display)
     expect(rate.classes()).toContain('text-' + color)
   })
 
+  it('uses the configured minimum and strict percentage, with no fixed red threshold when disabled or unavailable', async () => {
+    const wrapper = mountCell({ stall_10m: { total: 50, hits: 20 } }, 'zh', stallGuard)
+    const red = () => wrapper.findAll('dd')[4].classes().includes('text-red-600')
+    expect(red()).toBe(false)
+    await wrapper.setProps({ metrics: { stall_10m: { total: 50, hits: 21 } } })
+    expect(red()).toBe(true)
+    await wrapper.setProps({ metrics: { stall_10m: { total: 49, hits: 21 } } })
+    expect(red()).toBe(false)
+    await wrapper.setProps({ stallGuard: { ...stallGuard, enabled: false } })
+    expect(red()).toBe(false)
+    expect(document.body.textContent).toContain(zh.accounts.metrics.stallDisabled)
+    await wrapper.setProps({ stallGuard: null })
+    expect(red()).toBe(false)
+    expect(document.body.textContent).not.toContain('超过 30%')
+    await wrapper.setProps({ metrics: { stall_10m: { total: 5, hits: 1 } }, stallGuard: { ...stallGuard, min_samples: 5, threshold: 10 } })
+    expect(red()).toBe(true)
+    expect(wrapper.findAll('dd')[4].text()).toBe('20.0%')
+  })
+
   it('keeps small sample counts visible and omits invalid hit details', () => {
     const wrapper = mountCell({
       stall_10m: { total: 9, hits: 8, last_at: 'bad date', median_tail_ms: -1 }
-    }, 'en')
+    }, 'en', { ...stallGuard, action: 'pause' })
     expect(wrapper.findAll('dt')[4].text()).toBe('Suspected stalls')
     expect(document.body.textContent).toContain('8 / 9 requests matched')
     expect(document.body.textContent).toContain('At least 20 samples')
     expect(document.body.textContent).toContain('exclusively to Team 5x')
-    expect(document.body.textContent).toContain('more than 30%')
+    expect(document.body.textContent).toContain('above 40%')
+    expect(document.body.textContent).toContain('stop scheduling')
     expect(document.body.textContent).toContain('first import into 9L9')
     expect(document.body.textContent).toContain('only new requests count')
     expect(document.body.textContent).not.toContain('Last match')

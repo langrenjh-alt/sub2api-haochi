@@ -309,7 +309,10 @@
             <FingerprintUptime :tracks="row.fingerprint_tracks" />
           </template>
           <template #cell-schedulable="{ row }">
-            <AccountSchedulingSwitch :account="row" :busy="togglingSchedulable === row.id" @change="handleToggleSchedulable(row, $event)" />
+            <AccountSchedulingSwitch
+              :account="row" :busy="togglingSchedulable === row.id || restoringStalls.has(row.id)"
+              @change="handleToggleSchedulable(row, $event)" @restore="restoreStall(row.id)"
+            />
           </template>
           <template #cell-today_stats="{ row }">
             <AccountTodayStatsCell
@@ -322,6 +325,7 @@
             <AccountMetricsCell
               :metrics="todayStatsByAccountId[String(row.id)]?.metrics"
               :show-stall="row.platform === 'openai' && row.group_ids?.includes(2)"
+              :stall-guard="stallGuard"
               :loading="todayStatsLoading"
               :error="todayStatsError"
             />
@@ -519,6 +523,7 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { adminAPI } from '@/api/admin'
+import { getTeam5xStallGuard, restoreTeam5xStallGuard, type Team5xStallGuard } from '@/api/admin/team5x'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 import { useTableLoader } from '@/composables/useTableLoader'
 import { useSwipeSelect, type SwipeSelectVirtualContext } from '@/composables/useSwipeSelect'
@@ -800,6 +805,22 @@ const AUTO_REFRESH_SILENT_WINDOW_MS = 15000
 const autoRefreshSilentUntil = ref(0)
 const hasPendingListSync = ref(false)
 const todayStatsByAccountId = ref<Record<string, WindowStats>>({})
+const stallGuard = shallowRef<Team5xStallGuard | null>(null)
+// Share one lookup across the page. A failed lookup must not hide the raw metrics.
+watch([todayStatsByAccountId, () => hiddenColumns.has('account_metrics')], async ([stats, hidden], _, onCleanup) => {
+  if (hidden || !Object.values(stats).some(row => row.metrics?.stall_10m)) {
+    stallGuard.value = null
+    return
+  }
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  try {
+    const rule = await getTeam5xStallGuard(controller.signal)
+    if (!controller.signal.aborted) stallGuard.value = rule
+  } catch {
+    if (!controller.signal.aborted) stallGuard.value = null
+  }
+})
 // The usage column also embeds today's totals for Key/Bedrock rows.
 const needsTodayStats = computed(() =>
   ['today_stats', 'account_metrics', 'usage'].some(key => !hiddenColumns.has(key))
@@ -2592,6 +2613,21 @@ const confirmCreateSparkShadow = async () => {
 }
 const handleDelete = (a: Account) => { deletingAcc.value = a; showDeleteDialog.value = true }
 const confirmDelete = async () => { if(!deletingAcc.value) return; try { await adminAPI.accounts.delete(deletingAcc.value.id); showDeleteDialog.value = false; deletingAcc.value = null; reload() } catch (error) { console.error('Failed to delete account:', error) } }
+const restoringStalls = reactive(new Set<number>())
+const restoreStall = async (accountId: number) => {
+  if (restoringStalls.has(accountId)) return
+  restoringStalls.add(accountId)
+  try {
+    const restored = await restoreTeam5xStallGuard(accountId)
+    if (restored) appStore.showSuccess(t('admin.accounts.schedulingControl.stallRestored'))
+    else appStore.showInfo(t('admin.accounts.schedulingControl.stallNoChange'))
+    await load()
+  } catch {
+    appStore.showError(t('admin.accounts.schedulingControl.stallRestoreFailed'))
+  } finally {
+    restoringStalls.delete(accountId)
+  }
+}
 const handleToggleSchedulable = async (a: Account, desired?: boolean) => {
   const nextSchedulable = desired ?? !a.schedulable
   togglingSchedulable.value = a.id

@@ -2848,6 +2848,7 @@ func (r *accountRepository) UpdateSessionWindowEnd(ctx context.Context, id int64
 // reason, but only the first enable starts a new sampling window.
 func team5xStallSwitchPatchSQL(enabledParam string) string {
 	return `CASE WHEN jsonb_typeof(extra->'team5x_stall_guard') = 'object'
+ AND COALESCE(extra#>>'{team5x_stall_guard,action}','pause') <> 'deprioritize'
  AND NOT (extra->'team5x_stall_guard' ? 'resumed_at')
  THEN jsonb_build_object('team5x_stall_guard', (extra->'team5x_stall_guard') ||
    jsonb_build_object(CASE WHEN ` + enabledParam + ` THEN 'resumed_at' ELSE 'manual_off_at' END, clock_timestamp()))

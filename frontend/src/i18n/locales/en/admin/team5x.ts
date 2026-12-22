@@ -75,6 +75,26 @@ export default {
       conflict: 'Another administrator changed the rules. Reload to replace your unsaved edits with the latest settings.',
       reload: 'Load latest settings'
     },
+    stallGuard: {
+      title: 'Automatic action on suspected stalls',
+      scope: 'This rule applies only to accounts assigned exclusively to Team 5x (group #2). It runs independently of the 429 rules. Every 30 seconds, the system checks each account’s eligible requests over the last 10 minutes. Consecutive windows overlap.',
+      conditions: 'Trigger conditions',
+      threshold: 'Stall rate above (%)',
+      min_samples: 'Minimum eligible samples',
+      consecutive: 'Consecutive checks',
+      hint: 'Each consecutive check must reach the minimum sample count and strictly exceed the stall rate threshold. Requests in the first 10 minutes after the first import into 9L9 are excluded.',
+      unreachable: 'The rate cannot exceed 100%, so a threshold of 100% will never trigger this rule.',
+      action: 'Action when triggered',
+      pause: 'Stop scheduling',
+      deprioritize: 'Lower priority',
+      priority: 'Target priority',
+      concurrency: 'Concurrency cap',
+      pauseHint: 'Stop assigning new requests. In-flight requests continue. Turn scheduling back on in Accounts to resume.',
+      deprioritizeHint: 'Higher numbers mean lower priority. This action can only lower priority and reduce concurrency. In-flight requests continue. The cap does not guarantee a share of traffic. Select “Restore manually” in Accounts to restore the original settings.',
+      resume: 'Changes apply only to future triggers. Even if you disable the rule, affected accounts require manual recovery. After recovery, only new requests count.',
+      loadFailed: 'Could not load stall guard settings.',
+      save: 'Save stall rule'
+    },
     method: 'Slots cover ready accounts only. One seat equals one full 7-day quota. Forecasts use up to 15 minutes of usage per distinct account in the same cycle and exclude future resets.'
   }
 }

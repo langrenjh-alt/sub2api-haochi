@@ -1370,6 +1370,12 @@ export interface Account {
       group_id: 2
       hits: number
       total: number
+      threshold?: number
+      min_samples?: number
+      consecutive?: number
+      action?: 'pause' | 'deprioritize'
+      priority?: number
+      concurrency?: number
       triggered_at: string
       resumed_at?: string
       manual_off_at?: string

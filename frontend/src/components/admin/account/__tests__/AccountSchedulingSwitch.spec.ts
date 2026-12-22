@@ -51,11 +51,55 @@ describe('Team 5x stall stops', () => {
     w.unmount()
   })
 
-  it('ignores invalid, superseded and below-threshold stops', async () => {
+  it('shows recorded stop evidence below the old fixed cutoffs, even if a rounded rate equals its threshold', async () => {
+    const evidence = { ...marker, hits: 2, total: 10, threshold: 15, min_samples: 5, consecutive: 3, action: 'pause' as const }
+    const w = mount(AccountSchedulingSwitch, { props: { account: { ...account, extra: { team5x_stall_guard: evidence } } }, global })
+    expect(w.text()).toContain('20.0% · 2 / 10')
+    await w.setProps({ account: { ...account, extra: { team5x_stall_guard: { ...evidence, hits: 151, total: 1006 } } } })
+    expect(w.text()).toContain('>15% · 151 / 1006')
+    expect(w.findAll('button')).toHaveLength(1)
+    w.unmount()
+  })
+
+  it.each(['zh', 'en'] as const)('restores only the priority reduction without bypassing other holds in %s', async locale => {
+    const messages = { zh: { admin: zh }, en: { admin: en } }
+    const i18n = createI18n({ legacy: false, locale, messages })
+    const labels = messages[locale].admin.accounts.schedulingControl
+    const evidence = { ...marker, action: 'deprioritize' as const, priority: 3, concurrency: 18, threshold: 25, min_samples: 10, consecutive: 2 }
+    const extra = { team5x_stall_guard: evidence }
+    const active = { schedulable: true, manual_schedulable: true, extra }
+    const w = mount(AccountSchedulingSwitch, { props: { account: active }, global: { plugins: [i18n] } })
+    expect(w.text()).toContain(labels.stallDeprioritized)
+    expect(w.text()).toContain('18')
+    expect(w.get('span[title]').attributes('title')).toContain('25%')
+    const toggle = w.get('[role="switch"]')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+    expect(toggle.attributes('title')).toBe(messages[locale].admin.accounts.schedulableEnabled)
+    const restore = w.get('button.btn-secondary')
+    expect(restore.text()).toBe(labels.stallRestore)
+    await restore.trigger('click')
+    expect(w.emitted('restore')).toHaveLength(1)
+    expect(w.emitted('change')).toBeUndefined()
+    await w.setProps({ account: { ...active, schedulable: false } })
+    expect(w.text()).toContain(labels.automatic)
+    expect(w.text()).toContain(labels.stallRestore)
+    expect(toggle.attributes('disabled')).toBeDefined()
+    await w.setProps({ account: { ...account, extra } })
+    expect(w.text()).toContain(labels.manual)
+    expect(w.text()).toContain(labels.stallRestore)
+    await w.setProps({ busy: true })
+    expect(w.get('button.btn-secondary').attributes('disabled')).toBeDefined()
+    await w.setProps({ account: { ...active, extra: { team5x_stall_guard: { ...evidence, resumed_at: marker.triggered_at } } } })
+    expect(w.text()).not.toContain(labels.stallRestore)
+    expect(w.text()).not.toContain(labels.stallDeprioritized)
+    w.unmount()
+  })
+
+  it('ignores invalid and superseded stops', async () => {
     const w = mount(AccountSchedulingSwitch, { props: { account }, global })
     expect(w.find('time').exists()).toBe(true)
     for (const change of [
-      { hits: 6 }, { total: 19 }, { hits: 21 }, { hits: 7.5 }, { total: NaN }, { triggered_at: 'bad' },
+      { hits: 0 }, { total: 0 }, { hits: 21 }, { hits: 7.5 }, { total: NaN }, { triggered_at: 'bad' },
       { resumed_at: marker.triggered_at }, { manual_off_at: marker.triggered_at }
     ]) {
       await w.setProps({ account: { ...account, extra: { team5x_stall_guard: { ...marker, ...change } } } })

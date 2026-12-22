@@ -5,6 +5,11 @@ import { defineComponent } from 'vue'
 import AccountsView from '../AccountsView.vue'
 import AccountActionMenu from '@/components/admin/account/AccountActionMenu.vue'
 
+const { getTeam5xStallGuard, restoreTeam5xStallGuard } = vi.hoisted(() => ({
+  getTeam5xStallGuard: vi.fn(), restoreTeam5xStallGuard: vi.fn()
+}))
+vi.mock('@/api/admin/team5x', () => ({ getTeam5xStallGuard, restoreTeam5xStallGuard }))
+
 const {
   listAccounts,
   listWithEtag,
@@ -178,6 +183,10 @@ describe('admin AccountsView lite account list', () => {
     listWithEtag.mockReset().mockResolvedValue({ notModified: true, etag: 'compact-etag', data: null })
     getById.mockReset().mockResolvedValue(fullAccount)
     getBatchTodayStats.mockReset().mockResolvedValue({ stats: {} })
+    getTeam5xStallGuard.mockReset().mockResolvedValue({
+      enabled: true, threshold: 10, min_samples: 5, consecutive: 2, action: 'deprioritize', priority: 2, concurrency: 50
+    })
+    restoreTeam5xStallGuard.mockReset().mockResolvedValue(true)
     getBatchUsage.mockReset().mockResolvedValue({ usage: { '42': { five_hour: { utilization: 21 }, seven_day: { utilization: 31 } } }, errors: {} })
     getUpstreamBillingProbeSettings.mockReset().mockResolvedValue({ enabled: true })
     getAllProxies.mockReset().mockResolvedValue([])
@@ -227,6 +236,50 @@ describe('admin AccountsView lite account list', () => {
     expect(wrapper.get('[data-account-name="compact row"]').findAll('dd')).toHaveLength(4)
     expect(wrapper.get('[data-account-name="other"]').findAll('dd')).toHaveLength(4)
     expect(wrapper.get('[data-account-name="team"]').findAll('dd')[4].text()).toBe('—')
+    expect(getTeam5xStallGuard).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('loads the current stall rule once per batch and still shows raw metrics if the rule is unavailable', async () => {
+    const row = { ...listRow, group_ids: [2] }
+    const items = [row, { ...row, id: 43, name: 'another' }]
+    listAccounts.mockResolvedValue({ items, total: 2, page: 1, page_size: 20, pages: 1 })
+    const stats = { metrics: { stall_10m: { total: 20, hits: 3 } } }
+    getBatchTodayStats.mockImplementation(async () => ({ stats: { '42': stats, '43': stats } }))
+    const wrapper = mountView()
+    await flushPromises()
+    expect(getTeam5xStallGuard).toHaveBeenCalledTimes(1)
+    expect(wrapper.findAll('dd.text-red-600').map(cell => cell.text())).toEqual(['15.0%', '15.0%'])
+    getTeam5xStallGuard.mockRejectedValueOnce(new Error('offline'))
+    await wrapper.get('[data-test="manual-refresh"]').trigger('click')
+    await flushPromises()
+    expect(getTeam5xStallGuard).toHaveBeenCalledTimes(2)
+    expect(wrapper.findAll('dd.text-red-600')).toHaveLength(0)
+    expect(wrapper.findAll('dd')[4].text()).toBe('15.0%')
+    wrapper.unmount()
+  })
+
+  it('restores a priority reduction through its own endpoint, preserving the manual scheduling switch on failure', async () => {
+    const marker = {
+      group_id: 2, action: 'deprioritize', priority: 2, concurrency: 50,
+      hits: 23, total: 55, triggered_at: '2026-12-22T04:54:47Z'
+    }
+    const row = { ...listRow, group_ids: [2], manual_schedulable: true, extra: { team5x_stall_guard: marker } }
+    listAccounts.mockResolvedValueOnce({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+    const wrapper = mountView()
+    await flushPromises()
+    const restore = wrapper.get('button[title="admin.accounts.schedulingControl.stallRestoreHint"]')
+    restoreTeam5xStallGuard.mockRejectedValueOnce(new Error('timeout'))
+    await restore.trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('admin.accounts.schedulingControl.stallRestoreFailed')
+    expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe('true')
+    expect(listAccounts).toHaveBeenCalledTimes(1)
+    await restore.trigger('click')
+    await flushPromises()
+    expect(restoreTeam5xStallGuard).toHaveBeenCalledWith(42)
+    expect(listAccounts).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).not.toContain('schedulingControl.stallRestore')
     wrapper.unmount()
   })
 
