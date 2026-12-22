@@ -6,7 +6,29 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/lib/pq"
 )
+
+// Use the original 9L9 account record. Refreshing credentials, editing a group
+// or resuming scheduling must not restart the grace period.
+func (r *accountRepository) Team5xGuardCreatedAt(ctx context.Context, ids []int64) (map[int64]time.Time, error) {
+	rows, err := r.sql.QueryContext(ctx, `SELECT id, created_at FROM accounts
+		WHERE id = ANY($1) AND deleted_at IS NULL`, pq.Array(ids))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	created := make(map[int64]time.Time, len(ids))
+	for rows.Next() {
+		var id int64
+		var at time.Time
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, err
+		}
+		created[id] = at
+	}
+	return created, rows.Err()
+}
 
 // Recheck the rule at the write boundary. Percent is the configured threshold,
 // and an observation exactly on that threshold is not a hit.
@@ -66,7 +88,9 @@ WITH held AS (
    AND COALESCE(a.extra#>>'{team5x_429_guard,triggered_at}', '')=$9
    AND COALESCE((a.extra#>>'{team5x_429_guard,paused_until}')::timestamptz, '-infinity') < $3
    AND NOT EXISTS (SELECT 1 FROM account_groups x WHERE x.account_id=a.id AND x.group_id<>2)
-   AND CASE WHEN $6::boolean THEN cfg.key IS NULL ELSE cfg.value::jsonb=$7::jsonb END
+   AND (NOT $10::boolean OR $3::timestamptz >= a.created_at + make_interval(secs => $11))
+   AND CASE WHEN $6::boolean THEN cfg.key IS NULL
+            ELSE ('{"new_account_grace_enabled":false}'::jsonb || cfg.value::jsonb)=$7::jsonb END
  ON CONFLICT (account_id, group_id) DO UPDATE SET
    last_error_at=GREATEST(s.last_error_at, EXCLUDED.last_error_at),
    triggered_at=EXCLUDED.triggered_at, paused_until=EXCLUDED.paused_until
@@ -114,7 +138,8 @@ func (r *accountRepository) PauseTeam5xGuard(ctx context.Context, p service.Team
 		return false, err
 	}
 	result, err := client.ExecContext(ctx, pauseTeam5xGuardSQL, h.AccountID, h.Epoch, h.LastFailure,
-		p.PauseMinutes, service.Team5xGuardSettingKey, p.Revision == 0, string(policy), string(reason), h.TriggeredAt)
+		p.PauseMinutes, service.Team5xGuardSettingKey, p.Revision == 0, string(policy), string(reason), h.TriggeredAt,
+		p.NewAccountGraceEnabled, service.Team5xNewAccountGrace.Seconds())
 	if err != nil {
 		return false, err
 	}

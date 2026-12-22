@@ -72,7 +72,7 @@ func TestTeam5xGuardPostgres(t *testing.T) {
 	exec(`
 CREATE TABLE groups (id bigint PRIMARY KEY, name text, platform text DEFAULT 'openai', status text DEFAULT 'active', deleted_at timestamptz);
 CREATE TABLE accounts (id bigint PRIMARY KEY, platform text DEFAULT 'openai', type text DEFAULT 'oauth', status text DEFAULT 'active',
- parent_account_id bigint, deleted_at timestamptz, extra jsonb DEFAULT '{}', updated_at timestamptz,
+ parent_account_id bigint, deleted_at timestamptz, extra jsonb DEFAULT '{}', updated_at timestamptz, created_at timestamptz DEFAULT now(),
  schedulable bool DEFAULT true, auto_pause_on_expired bool DEFAULT false, expires_at timestamptz,
  fingerprint_hold_count int DEFAULT 0, rate_limit_reset_at timestamptz);
 CREATE TABLE account_groups (account_id bigint REFERENCES accounts(id), group_id bigint REFERENCES groups(id), PRIMARY KEY(account_id,group_id));
@@ -86,7 +86,7 @@ CREATE TABLE settings (key text PRIMARY KEY, value text);`)
 	}
 	exec(`
 INSERT INTO groups(id,name) VALUES (2,'Team5x'), (3,'other');
-INSERT INTO accounts(id) SELECT generate_series(1,16);
+INSERT INTO accounts(id) SELECT generate_series(1,19);
 INSERT INTO account_groups SELECT id,2 FROM accounts;
 INSERT INTO account_groups VALUES (2,3);
 UPDATE accounts SET parent_account_id=1 WHERE id=3;
@@ -197,4 +197,22 @@ UPDATE accounts SET rate_limit_reset_at=now()+interval '3 hours' WHERE id=1;`)
 	expect(12, false)
 	p = next
 	expect(12, true)
+	// A pre-upgrade document must continue to authorize an otherwise valid hold.
+	exec("UPDATE settings SET value=(value::jsonb - 'new_account_grace_enabled')::text")
+	expect(17, true)
+	p.NewAccountGraceEnabled = true
+	p.Revision++
+	raw, err = json.Marshal(p)
+	require.NoError(t, err)
+	exec("UPDATE settings SET value=$1", string(raw))
+	boundary := h.LastFailure.Add(-service.Team5xNewAccountGrace)
+	exec("UPDATE accounts SET created_at=$1 WHERE id=18", boundary.Add(time.Millisecond))
+	exec("UPDATE accounts SET created_at=$1 WHERE id=19", boundary)
+	created, err := repo.Team5xGuardCreatedAt(ctx, []int64{7, 18, 19})
+	require.NoError(t, err)
+	require.Len(t, created, 2)
+	require.True(t, created[19].Equal(boundary))
+	expect(18, false)
+	expect(19, true)
+	check("SELECT schedulable AND manual_schedulable AND extra='{}'::jsonb FROM accounts WHERE id=18")
 }

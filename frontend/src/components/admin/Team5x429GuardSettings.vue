@@ -34,6 +34,16 @@
         </div>
         <p class="text-xs leading-5 text-gray-500 dark:text-dark-300">{{ t('admin.team5x.guard.' + rule.hint) }}</p>
       </fieldset>
+      <div class="space-y-2 rounded-xl border border-gray-200 p-4 dark:border-dark-600">
+        <div class="flex items-center justify-between gap-3">
+          <h3 id="new_account_grace_enabled" class="text-sm font-semibold">{{ t('admin.team5x.guard.new_account_grace_enabled') }}</h3>
+          <Toggle
+            v-model="draft.new_account_grace_enabled" :disabled="locked"
+            aria-labelledby="new_account_grace_enabled" aria-describedby="guard-grace-hint"
+          />
+        </div>
+        <p id="guard-grace-hint" class="text-xs leading-5 text-gray-500 dark:text-dark-300">{{ t('admin.team5x.guard.graceHint') }}</p>
+      </div>
       <div class="flex flex-wrap items-center gap-4">
         <div>
           <label for="guard-pause_minutes" class="input-label">{{ t('admin.team5x.guard.pause_minutes') }}</label>
@@ -102,8 +112,8 @@ function missingRule(guard: Team5x429Guard) {
 }
 
 const controller = new AbortController()
-const draft = ref<Team5x429Guard | null>(null)
-const stored = ref<Team5x429Guard | null>(null)
+const draft = ref<Required<Team5x429Guard> | null>(null)
+const stored = ref<Required<Team5x429Guard> | null>(null)
 const phase = ref<'loading' | 'ready' | 'saving' | 'saved' | 'saveFailed' | 'conflict' | 'loadFailed'>('loading')
 const busy = computed(() => phase.value === 'loading' || phase.value === 'saving')
 const locked = computed(() => busy.value || phase.value === 'conflict')
@@ -113,12 +123,14 @@ const dirty = computed(() => JSON.stringify(draft.value) !== JSON.stringify(stor
 const canSave = computed(() => !locked.value && dirty.value && !invalidField.value && !noRule.value)
 
 function applySettings(value: Team5x429Guard) {
+  const grace = value?.new_account_grace_enabled
   if (!value || typeof value.enabled !== 'boolean' || rules.some(rule => typeof value[rule.toggle] !== 'boolean') ||
+    (grace !== undefined && typeof grace !== 'boolean') ||
     !Number.isSafeInteger(value.revision) || value.revision < 0 || firstInvalid(value) || missingRule(value)) {
     throw new Error('Invalid Team 5x guard settings')
   }
-  stored.value = value
-  draft.value = { ...value }
+  stored.value = { ...value, new_account_grace_enabled: grace ?? false }
+  draft.value = { ...stored.value }
 }
 
 async function load() {

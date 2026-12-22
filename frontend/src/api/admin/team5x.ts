@@ -37,6 +37,7 @@ export interface Team5x429Guard {
   sustained_min_requests: number
   sustained_percent: number
   recent_seconds: number
+  new_account_grace_enabled?: boolean
   pause_minutes: number
   revision: number
 }

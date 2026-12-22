@@ -40,6 +40,7 @@ func TestTeam5xRuleSettings(t *testing.T) {
 	p.SustainedMinRequests = 125
 	p.SustainedSeconds = 244
 	p.PauseMinutes = 7
+	p.NewAccountGraceEnabled = true
 	updated, e := s.UpdateTeam5xGuard(ctx, p)
 	if e != nil || updated.Revision != 1 {
 		t.Fatal(e, updated)
@@ -51,7 +52,7 @@ func TestTeam5xRuleSettings(t *testing.T) {
 		t.Fatal("read-back", e, got)
 	}
 	raw, _ := json.Marshal(updated)
-	for _, test := range []string{"enabled", "revision", "recent_seconds", "burst_percent", "burst_enabled"} {
+	for _, test := range []string{"enabled", "revision", "recent_seconds", "burst_percent", "burst_enabled", "new_account_grace_enabled"} {
 		var obj map[string]any
 		json.Unmarshal(raw, &obj)
 		obj[test] = nil
@@ -123,7 +124,100 @@ func TestTeam5xRuleWindows(t *testing.T) {
 	}
 }
 
-type guardTestStore struct{ hits []Team5xGuardHit }
+func TestTeam5xLegacySettings(t *testing.T) {
+	s, r := guardFixture()
+	raw := `{"enabled":false,"burst_enabled":false,"burst_seconds":60,"burst_min_429":30,"burst_percent":50,"sustained_enabled":false,"sustained_seconds":300,"sustained_min_requests":20,"sustained_percent":50,"recent_seconds":60,"pause_minutes":1,"revision":2}`
+	r.values[Team5xGuardSettingKey] = raw
+	p, err := s.GetTeam5xGuard(t.Context())
+	if err != nil || p.NewAccountGraceEnabled || p.Revision != 2 || p.Enabled || p.PauseMinutes != 1 {
+		t.Fatal(p, err)
+	}
+	if _, err := DecodeTeam5xGuardPolicy([]byte(raw)); err == nil {
+		t.Fatal("an old client must reload before saving")
+	}
+	p.NewAccountGraceEnabled = true
+	got, err := s.UpdateTeam5xGuard(t.Context(), p)
+	p.Revision++
+	if err != nil || got != p {
+		t.Fatal(got, err)
+	}
+}
+
+func TestTeam5xGraceBoundary(t *testing.T) {
+	cutoff := time.Unix(1770000000, 0)
+	at := cutoff.UnixMilli()
+	created := cutoff.Add(-10 * time.Minute)
+	if trimTeam5xGrace(nil, created, cutoff.Add(-time.Nanosecond)) ||
+		trimTeam5xGrace(nil, time.Time{}, cutoff) {
+		t.Fatal("new or missing account should not be watched")
+	}
+	m := map[string]Team5xSample{
+		"early": {at - 1, at - 1}, "ok": {at - 1, 0}, "retry": {at, at - 1}, "exact": {at, at},
+	}
+	if !trimTeam5xGrace(m, created, cutoff) || len(m) != 2 || m["retry"] != (Team5xSample{at, 0}) || m["exact"].FailureMS != at {
+		t.Fatal(m)
+	}
+	trimTeam5xGrace(m, created.Add(time.Microsecond), cutoff.Add(time.Second))
+	if len(m) != 0 {
+		t.Fatal("sub-millisecond boundary rounded down", m)
+	}
+}
+
+type guardTestStore struct {
+	hits    []Team5xGuardHit
+	created map[int64]time.Time
+	lookups int
+}
+
+func (f *guardTestStore) Team5xGuardCreatedAt(_ context.Context, _ []int64) (map[int64]time.Time, error) {
+	f.lookups++
+	return f.created, nil
+}
+
+func TestTeam5xGraceBothRules(t *testing.T) {
+	for _, rule := range []string{"burst", "sustained"} {
+		t.Run(rule, func(t *testing.T) {
+			s, _ := guardFixture()
+			p := DefaultTeam5xGuardPolicy()
+			p.BurstEnabled, p.SustainedEnabled = rule == "burst", rule == "sustained"
+			p.NewAccountGraceEnabled = true
+			saved, err := s.UpdateTeam5xGuard(t.Context(), p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			now := time.Now()
+			f := &guardTestStore{created: map[int64]time.Time{1: now, 2: now.Add(-11 * time.Minute), 3: now.Add(-601 * time.Second)}}
+			g := &team5xGuard{settings: s, counter: f, writer: f, watch: map[team5xBinding]time.Time{}, blocked: func(*Account, time.Time, string) {}}
+			send := func() {
+				g.batch = make(map[team5xBinding]map[string]Team5xSample)
+				for id := int64(1); id <= 3; id++ {
+					m := make(map[string]Team5xSample)
+					for i := range 35 {
+						at := now.UnixMilli()
+						if id == 3 && i > 0 {
+							at -= 2000
+						}
+						m[strconv.Itoa(i)] = Team5xSample{at, at}
+					}
+					g.batch[team5xBinding{id: id, epoch: "0"}] = m
+				}
+				g.flush(t.Context())
+			}
+			send()
+			if f.lookups != 1 || len(f.hits) != 1 || f.hits[0].AccountID != 2 || f.hits[0].Rule != rule {
+				t.Fatal(f)
+			}
+			saved.NewAccountGraceEnabled = false
+			if _, err := s.UpdateTeam5xGuard(t.Context(), saved); err != nil {
+				t.Fatal(err)
+			}
+			send()
+			if f.lookups != 1 || len(f.hits) != 4 {
+				t.Fatal(f)
+			}
+		})
+	}
+}
 
 func (f *guardTestStore) CountTeam5xGuard(_ context.Context, _ int64, _ string, _ Team5xGuardPolicy, m map[string]Team5xSample, _ time.Time) (Team5xCounts, error) {
 	c := Team5xCounts{}

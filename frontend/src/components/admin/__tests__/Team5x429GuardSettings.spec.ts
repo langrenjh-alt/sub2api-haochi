@@ -15,9 +15,10 @@ const endpoint = '/admin/team5x/429-guard'
 const initial: Team5x429Guard = {
   enabled: true, burst_enabled: true, burst_seconds: 60, burst_min_429: 30, burst_percent: 50,
   sustained_enabled: true, sustained_seconds: 300, sustained_min_requests: 20, sustained_percent: 50,
-  recent_seconds: 60, pause_minutes: 5, revision: 0
+  recent_seconds: 60, new_account_grace_enabled: false, pause_minutes: 5, revision: 0
 }
 const submit = 'button[type="submit"]'
+const grace = '[aria-labelledby="new_account_grace_enabled"][role="switch"]'
 function globalOptions(locale = 'zh') {
   return {
     plugins: [createI18n({ legacy: false, locale, messages: { zh: { admin: zh, ...zhCommon }, en: { admin: en, ...enCommon } } })],
@@ -38,6 +39,35 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('Team 5x account auto-pause rules', () => {
+  it('defaults a missing grace period to off and saves the switch with both rules', async () => {
+    const legacy = { ...initial }
+    delete legacy.new_account_grace_enabled
+    get.mockResolvedValueOnce({ data: legacy })
+    const view = await mountSettings()
+    expect(view.get(grace).attributes('aria-checked')).toBe('false')
+    expect(view.get('#guard-grace-hint').text()).toBe(zh.team5x.guard.graceHint)
+    expect(view.get(submit).attributes('disabled')).toBeDefined()
+    await view.get(grace).trigger('click')
+    expect(view.get(submit).attributes('disabled')).toBeUndefined()
+    await view.get('form').trigger('submit')
+    await flushPromises()
+    expect(put.mock.calls[0][1]).toEqual({ ...initial, new_account_grace_enabled: true })
+    expect(view.get(grace).attributes('aria-checked')).toBe('true')
+    expect(view.get(submit).attributes('disabled')).toBeDefined()
+    await view.get(grace).trigger('click')
+    await view.get('form').trigger('submit')
+    await flushPromises()
+    expect(put.mock.calls[1][1]).toEqual({ ...initial, revision: 1 })
+    expect(view.get(grace).attributes('aria-checked')).toBe('false')
+  })
+
+  it.each([null, 1, 'false'])('rejects a malformed grace period flag (%j)', async value => {
+    get.mockResolvedValueOnce({ data: { ...initial, new_account_grace_enabled: value } })
+    const view = await mountSettings()
+    expect(view.get('[role="alert"]').text()).toBe(zh.team5x.guard.loadFailed)
+    expect(view.find('form').exists()).toBe(false)
+  })
+
   it('uses the admin endpoint, saves both rules together and uses the returned revision on the next edit', async () => {
     const view = await mountSettings()
     expect(get).toHaveBeenCalledWith(endpoint, expect.objectContaining({ timeout: 10000 }))
@@ -81,7 +111,10 @@ describe('Team 5x account auto-pause rules', () => {
   })
 
   it('requires a rule only while the master switch is on', async () => {
+    get.mockResolvedValueOnce({ data: { ...initial, new_account_grace_enabled: true } })
     const view = await mountSettings('en')
+    expect(view.get(grace).attributes('aria-checked')).toBe('true')
+    expect(view.get('#guard-grace-hint').text()).toBe(en.team5x.guard.graceHint)
     const [master, burst, sustained] = view.findAll('[role="switch"]')
     await burst.trigger('click')
     await sustained.trigger('click')
@@ -90,7 +123,9 @@ describe('Team 5x account auto-pause rules', () => {
     expect(put).not.toHaveBeenCalled()
     await master.trigger('click')
     await view.get('form').trigger('submit')
-    expect(put.mock.calls[0][1]).toEqual({ ...initial, enabled: false, burst_enabled: false, sustained_enabled: false })
+    expect(put.mock.calls[0][1]).toEqual({
+      ...initial, enabled: false, burst_enabled: false, sustained_enabled: false, new_account_grace_enabled: true
+    })
   })
 
   it('locks stale edits on a conflict until the administrator reloads the current settings', async () => {
@@ -100,6 +135,7 @@ describe('Team 5x account auto-pause rules', () => {
     await view.get('form').trigger('submit')
     await flushPromises()
     expect(view.get('[role="alert"]').text()).toBe(zh.team5x.guard.conflict)
+    expect(view.get(grace).attributes('disabled')).toBeDefined()
     await view.get('form').trigger('submit')
     expect(put).toHaveBeenCalledTimes(1)
     get.mockResolvedValueOnce({ data: { ...initial, pause_minutes: 11, revision: 4 } })

@@ -15,18 +15,19 @@ const team5xGuardGroupID int64 = 2
 const Team5xGuardExtraKey = "team5x_429_guard"
 
 type Team5xGuardPolicy struct {
-	Enabled              bool  `json:"enabled"`
-	BurstEnabled         bool  `json:"burst_enabled"`
-	BurstSeconds         int   `json:"burst_seconds"`
-	BurstMin429          int   `json:"burst_min_429"`
-	BurstPercent         int   `json:"burst_percent"`
-	SustainedEnabled     bool  `json:"sustained_enabled"`
-	SustainedSeconds     int   `json:"sustained_seconds"`
-	SustainedMinRequests int   `json:"sustained_min_requests"`
-	SustainedPercent     int   `json:"sustained_percent"`
-	RecentSeconds        int   `json:"recent_seconds"`
-	PauseMinutes         int   `json:"pause_minutes"`
-	Revision             int64 `json:"revision"`
+	Enabled                bool  `json:"enabled"`
+	NewAccountGraceEnabled bool  `json:"new_account_grace_enabled"`
+	BurstEnabled           bool  `json:"burst_enabled"`
+	BurstSeconds           int   `json:"burst_seconds"`
+	BurstMin429            int   `json:"burst_min_429"`
+	BurstPercent           int   `json:"burst_percent"`
+	SustainedEnabled       bool  `json:"sustained_enabled"`
+	SustainedSeconds       int   `json:"sustained_seconds"`
+	SustainedMinRequests   int   `json:"sustained_min_requests"`
+	SustainedPercent       int   `json:"sustained_percent"`
+	RecentSeconds          int   `json:"recent_seconds"`
+	PauseMinutes           int   `json:"pause_minutes"`
+	Revision               int64 `json:"revision"`
 }
 
 func DefaultTeam5xGuardPolicy() Team5xGuardPolicy {
@@ -72,11 +73,20 @@ func (p Team5xGuardPolicy) Validate() error {
 // Require every field, including switches and revision. A partial update or
 // corrupted document must never turn a protection on or off by accident.
 func DecodeTeam5xGuardPolicy(raw []byte) (Team5xGuardPolicy, error) {
+	return decodeTeam5xGuardPolicy(raw, false)
+}
+
+func decodeTeam5xGuardPolicy(raw []byte, stored bool) (Team5xGuardPolicy, error) {
 	var p Team5xGuardPolicy
 	var fields map[string]json.RawMessage
 	bad := infraerrors.BadRequest("TEAM5X_429_FORMAT", "请重新加载并提交完整的 Team5x 限流设置")
-	if len(raw) > 2048 || json.Unmarshal(raw, &fields) != nil || len(fields) != 12 {
+	if len(raw) > 2048 || json.Unmarshal(raw, &fields) != nil || fields == nil {
 		return p, bad
+	}
+	// Only persisted pre-upgrade policies may omit this switch. A stale
+	// browser must reload before it can overwrite a newer administrator's choice.
+	if _, ok := fields["new_account_grace_enabled"]; stored && !ok {
+		fields["new_account_grace_enabled"] = json.RawMessage("false")
 	}
 	for _, v := range fields {
 		if bytes.Equal(v, []byte("null")) {
@@ -91,7 +101,7 @@ func DecodeTeam5xGuardPolicy(raw []byte) (Team5xGuardPolicy, error) {
 	// Reject case aliases which encoding/json would otherwise merge.
 	var required map[string]json.RawMessage
 	keys, _ := json.Marshal(p)
-	if json.Unmarshal(keys, &required) != nil {
+	if json.Unmarshal(keys, &required) != nil || len(fields) != len(required) {
 		return p, bad
 	}
 	for k := range required {
@@ -113,7 +123,7 @@ func (s *SettingService) readTeam5xGuard(ctx context.Context) (Team5xGuardPolicy
 	if err != nil {
 		return Team5xGuardPolicy{}, nil, ErrGroup429AutoPauseUnavailable
 	}
-	p, err := DecodeTeam5xGuardPolicy([]byte(raw))
+	p, err := decodeTeam5xGuardPolicy([]byte(raw), true)
 	if err != nil || p.Revision < 1 {
 		return Team5xGuardPolicy{}, nil, ErrGroup429AutoPauseUnavailable
 	}

@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	team5xTick     = 5 * time.Second
-	team5xMaxBatch = 65536
+	team5xTick            = 5 * time.Second
+	team5xMaxBatch        = 65536
+	Team5xNewAccountGrace = 10 * time.Minute
 )
 
 type Team5xGuardHit struct {
@@ -31,6 +32,7 @@ type Team5xCounts struct {
 }
 
 type team5xPauseWriter interface {
+	Team5xGuardCreatedAt(context.Context, []int64) (map[int64]time.Time, error)
 	PauseTeam5xGuard(context.Context, Team5xGuardPolicy, Team5xGuardHit) (bool, error)
 }
 type team5xCounter interface {
@@ -173,6 +175,30 @@ func (g *team5xGuard) add(k team5xBinding, id string, failed bool) {
 	m[id] = sample
 }
 
+// Samples are timestamped at millisecond resolution. Start counting on the
+// first whole millisecond at or after expiry. A successful retry can cross the
+// boundary without its earlier 429 becoming eligible.
+func trimTeam5xGrace(m map[string]Team5xSample, created, now time.Time) bool {
+	until := created.Add(Team5xNewAccountGrace)
+	if created.IsZero() || now.Before(until) {
+		return false
+	}
+	if now.Sub(until) >= 10*time.Minute {
+		// Both rolling windows are bounded to 600 seconds.
+		return true
+	}
+	cutoff := until.Add(time.Millisecond - 1).UnixMilli()
+	for id, s := range m {
+		if s.SeenMS < cutoff {
+			delete(m, id)
+		} else if s.FailureMS > 0 && s.FailureMS < cutoff {
+			s.FailureMS = 0
+			m[id] = s
+		}
+	}
+	return true
+}
+
 func (g *team5xGuard) flush(ctx context.Context) {
 	g.mu.Lock()
 	batch, overflow, now := g.batch, g.overflow, time.Now()
@@ -210,6 +236,25 @@ func (g *team5xGuard) flush(ctx context.Context) {
 	if !p.Enabled {
 		clear(g.watch)
 		return
+	}
+	if p.NewAccountGraceEnabled {
+		// One indexed read per active tick, including watch-only accounts.
+		// Cached scheduling projections can omit account creation timestamps.
+		ids := make([]int64, 0, len(batch))
+		for k := range batch {
+			ids = append(ids, k.id)
+		}
+		created, err := g.writer.Team5xGuardCreatedAt(ctx, ids)
+		if err != nil {
+			slog.Warn("team5x.guard_creation_times_unavailable")
+			return
+		}
+		for k, m := range batch {
+			if !trimTeam5xGrace(m, created[k.id], now) {
+				delete(g.watch, k)
+				delete(batch, k)
+			}
+		}
 	}
 	requests, observed := 0, 0
 	for k, m := range batch {

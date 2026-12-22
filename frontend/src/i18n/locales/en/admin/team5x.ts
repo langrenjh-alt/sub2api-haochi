@@ -62,6 +62,8 @@ export default {
       recent_seconds: 'Recent window (seconds)',
       burstHint: 'Triggers when the account reaches the minimum number of 429s and the percentage of requests returning 429 exceeds the threshold.',
       sustainedHint: 'Triggers when the request count reaches the minimum, the 429 rate exceeds the threshold and at least one 429 occurred in the recent window.',
+      new_account_grace_enabled: 'New account grace period (10 minutes)',
+      graceHint: 'For 10 minutes after the first import into 9L9, neither the burst nor the sustained 429 rule pauses the account. Both rules ignore requests from this period even after it ends. Upstream limits and manual scheduling settings still apply.',
       pause_minutes: 'Pause (minutes)',
       expiry: 'Both rules use this duration. Only this automatic pause expires. Manual pauses and upstream rate limits remain in effect.',
       loadFailed: 'Could not load auto-pause settings.',
