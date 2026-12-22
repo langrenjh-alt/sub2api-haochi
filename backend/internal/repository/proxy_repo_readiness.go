@@ -32,7 +32,8 @@ func (r *proxyRepository) ClaimLocalIPv6Readiness(ctx context.Context, now time.
 		return nil, err
 	}
 	rows, err := c.QueryContext(ctx, `SELECT count(*) FROM proxies
- WHERE readiness_status='pending' AND readiness_last_error='checking'
+ WHERE deleted_at IS NULL AND kind='local_ipv6' AND status='active'
+ AND readiness_status='pending' AND readiness_last_error='checking'
  AND readiness_next_check_at > $1`, now)
 	if err != nil {
 		return nil, err

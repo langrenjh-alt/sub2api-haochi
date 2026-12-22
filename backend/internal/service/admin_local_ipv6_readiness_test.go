@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -64,6 +65,8 @@ func TestLocalIPv6ReadinessDualTLSAndExactAddress(t *testing.T) {
 		case 1:
 			fmt.Fprint(w, "2001:db8::9999")
 		case 2:
+			// Status alone is conclusive even if the error body is truncated.
+			w.Header().Set("Content-Length", "25")
 			w.WriteHeader(503)
 		default:
 			fmt.Fprint(w, ip)
@@ -117,14 +120,18 @@ type readinessMemoryRepo struct {
 	completed []Proxy
 	failures  []string
 	ready     []bool
-	limit     int
+	limits    []int
+	claimErr  error
 	lease     time.Duration
 }
 
 func (r *readinessMemoryRepo) ClaimLocalIPv6Readiness(_ context.Context, _ time.Time, n int, lease time.Duration) ([]Proxy, error) {
-	r.limit = n
+	r.limits = append(r.limits, n)
 	r.lease = lease
-	return r.claimed, nil
+	n = min(n, len(r.claimed))
+	rows := r.claimed[:n]
+	r.claimed = r.claimed[n:]
+	return rows, r.claimErr
 }
 func (r *readinessMemoryRepo) CompleteLocalIPv6Readiness(_ context.Context, p *Proxy, ready bool, failure string, _ time.Time) (bool, error) {
 	r.mu.Lock()
@@ -136,47 +143,83 @@ func (r *readinessMemoryRepo) CompleteLocalIPv6Readiness(_ context.Context, p *P
 }
 
 func TestLocalIPv6ReadinessWorkerBoundedAndLegacyExcluded(t *testing.T) {
-	r := &readinessMemoryRepo{}
-	next := time.Now().Add(time.Minute)
-	for i := 0; i < 8; i++ {
-		r.claimed = append(r.claimed, Proxy{ID: int64(i + 1), Kind: ProxyKindLocalIPv6, Status: StatusActive, ReadinessStatus: ProxyReadinessPending, ReadinessNextCheckAt: &next})
-	}
-	r.claimed = append(r.claimed, Proxy{ID: 99, Kind: ProxyKindLocalIPv6, Status: StatusActive})
-	var active, maxActive atomic.Int32
-	probe := func(_ context.Context, p *Proxy) (*ProxyExitInfo, int64, error) {
-		n := active.Add(1)
-		defer active.Add(-1)
-		for {
-			old := maxActive.Load()
-			if n <= old || maxActive.CompareAndSwap(old, n) {
-				break
+	synctest.Test(t, func(t *testing.T) {
+		const capacity = LocalIPv6ReadinessConcurrency
+		r := &readinessMemoryRepo{}
+		next := time.Now().Add(time.Minute)
+		for i := 1; i <= 2*capacity-1; i++ {
+			r.claimed = append(r.claimed, Proxy{ID: int64(i), Kind: ProxyKindLocalIPv6, Status: StatusActive, ReadinessStatus: ProxyReadinessPending, ReadinessNextCheckAt: &next})
+		}
+		r.claimed = append(r.claimed,
+			Proxy{ID: -1, Kind: ProxyKindLocalIPv6, Status: StatusActive},
+			Proxy{ID: -2, Kind: ProxyKindLocalIPv6, Status: "inactive", ReadinessStatus: ProxyReadinessPending},
+			Proxy{ID: -3, Kind: ProxyKindExternal, Status: StatusActive, ReadinessStatus: ProxyReadinessPending},
+		)
+
+		probe := func(ctx context.Context, p *Proxy) (*ProxyExitInfo, int64, error) {
+			if p.ID == 1 {
+				<-ctx.Done()
+				return nil, 0, localIPv6TransportError(ctx.Err())
+			}
+			time.Sleep(localIPv6ReadinessRefill / 4)
+			if p.ID%2 == 0 {
+				return nil, 0, errors.New("Get https://user:password@example.invalid: connection refused")
+			}
+			return nil, 1, nil
+		}
+
+		// One stuck probe must not hold the rest of the queue until its deadline.
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		go runLocalIPv6ReadinessWorker(ctx, r, probe)
+		time.Sleep(3 * localIPv6ReadinessRefill / 2)
+		synctest.Wait()
+		require.Equal(t, []int{capacity, capacity - 1}, r.limits)
+		require.Equal(t, time.Minute, r.lease)
+		require.Len(t, r.completed, 2*capacity-2)
+
+		time.Sleep(localIPv6ReadinessProbeTimeout)
+		cancel()
+		synctest.Wait()
+		require.Len(t, r.completed, 2*capacity-1)
+		seen := map[int64]bool{}
+		for i, p := range r.completed {
+			require.Positive(t, p.ID)
+			require.False(t, seen[p.ID])
+			seen[p.ID] = true
+			switch {
+			case p.ID == 1:
+				require.False(t, r.ready[i])
+				require.Equal(t, "timeout", r.failures[i])
+			case p.ID%2 == 0:
+				require.False(t, r.ready[i])
+				require.Equal(t, "probe_failed", r.failures[i])
+			default:
+				require.True(t, r.ready[i])
+				require.Empty(t, r.failures[i])
 			}
 		}
-		time.Sleep(5 * time.Millisecond)
-		if p.ID%2 == 0 {
-			return nil, 0, errors.New("timeout")
-		}
-		return nil, 0, errors.New("Get https://user:password@example.invalid: connection refused")
-	}
-	require.NoError(t, runLocalIPv6ReadinessBatch(context.Background(), r, time.Now(), probe))
-	require.Equal(t, 4, r.limit)
-	require.Equal(t, time.Minute, r.lease)
-	require.LessOrEqual(t, maxActive.Load(), int32(4))
-	require.Len(t, r.completed, 8)
-	for _, p := range r.completed {
-		require.NotEqualValues(t, 99, p.ID)
-	}
-	for _, e := range r.failures {
-		require.Contains(t, []string{"timeout", "probe_failed"}, e)
-		require.NotContains(t, e, "password")
+	})
+}
+
+func TestLocalIPv6ReadinessIdleAndClaimFailureBackoff(t *testing.T) {
+	for _, err := range []error{nil, errors.New("database unavailable")} {
+		synctest.Test(t, func(t *testing.T) {
+			r := &readinessMemoryRepo{claimErr: err}
+			ctx, cancel := context.WithTimeout(context.Background(), localIPv6ReadinessIdle+time.Millisecond)
+			defer cancel()
+			runLocalIPv6ReadinessWorker(ctx, r, nil)
+			require.Len(t, r.limits, 2)
+			require.Empty(t, r.completed)
+		})
 	}
 }
 
 func TestLocalIPv6ReadinessBackoffAndSafeErrors(t *testing.T) {
-	for i, want := range []time.Duration{15, 30, 60, 120, 300, 300, 300} {
+	for i, want := range []time.Duration{5, 15, 30, 60, 120, 300, 300} {
 		require.Equal(t, want*time.Second, LocalIPv6ReadinessBackoff(i+1))
 	}
-	require.Equal(t, 15*time.Second, LocalIPv6ReadinessBackoff(0))
+	require.Equal(t, 5*time.Second, LocalIPv6ReadinessBackoff(0))
 	require.Equal(t, "probe_failed", SafeLocalIPv6ReadinessError(strings.Repeat("credential", 100)))
 	require.EqualError(t, localIPv6TransportError(context.DeadlineExceeded), "timeout")
 }

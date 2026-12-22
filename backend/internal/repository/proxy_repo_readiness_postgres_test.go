@@ -67,13 +67,14 @@ func readinessPostgres(t *testing.T) (*sql.DB, *proxyRepository) {
 func TestLocalIPv6ReadinessPostgresClaimsAndCAS(t *testing.T) {
 	db, repo := readinessPostgres(t)
 	ctx := context.Background()
-	for i := 0; i < 12; i++ {
+	const capacity = service.LocalIPv6ReadinessConcurrency
+	for i := 0; i < capacity+8; i++ {
 		_, err := db.Exec(`INSERT INTO proxies(kind,local_ipv6_address,local_ipv6_id,readiness_status) VALUES('local_ipv6',$1,$2,'ready')`, fmt.Sprintf("2001:db8::%x", i+10), fmt.Sprintf("id%d", i))
 		require.NoError(t, err)
 	}
 	var pending int
 	require.NoError(t, db.QueryRow(`SELECT count(*) FROM proxies WHERE readiness_status='pending'`).Scan(&pending))
-	require.Equal(t, 12, pending, "new insert cannot bypass pending even when caller requests ready")
+	require.Equal(t, capacity+8, pending, "new insert cannot bypass pending even when caller requests ready")
 	var mu sync.Mutex
 	var all []service.Proxy
 	var failures []error
@@ -83,7 +84,7 @@ func TestLocalIPv6ReadinessPostgresClaimsAndCAS(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			rows, err := repo.ClaimLocalIPv6Readiness(ctx, now, 4, time.Minute)
+			rows, err := repo.ClaimLocalIPv6Readiness(ctx, now, capacity/2+1, time.Minute)
 			mu.Lock()
 			all = append(all, rows...)
 			if err != nil {
@@ -94,7 +95,7 @@ func TestLocalIPv6ReadinessPostgresClaimsAndCAS(t *testing.T) {
 	}
 	wg.Wait()
 	require.Empty(t, failures)
-	require.Len(t, all, 4, "persisted global lease cap across concurrent claimers")
+	require.Len(t, all, capacity, "persisted global lease cap across concurrent claimers")
 	seen := map[int64]bool{}
 	for _, p := range all {
 		require.False(t, seen[p.ID])
@@ -102,8 +103,18 @@ func TestLocalIPv6ReadinessPostgresClaimsAndCAS(t *testing.T) {
 		require.NotEqualValues(t, 1, p.ID)
 		require.Equal(t, "checking", p.ReadinessLastError)
 	}
+	// A deleted checking row must free its slot immediately, not after the lease.
+	_, err := db.Exec(`UPDATE proxies SET deleted_at=now() WHERE id=$1`, all[3].ID)
+	require.NoError(t, err)
+	refill, err := repo.ClaimLocalIPv6Readiness(ctx, now.Add(time.Second), capacity, time.Minute)
+	require.NoError(t, err)
+	require.Len(t, refill, 1)
+	require.False(t, seen[refill[0].ID])
+	ok, err := repo.CompleteLocalIPv6Readiness(ctx, &all[3], true, "", now.Add(time.Second))
+	require.NoError(t, err)
+	require.False(t, ok)
 	// Successful two-target result becomes ready. The same completion is idempotently stale.
-	ok, err := repo.CompleteLocalIPv6Readiness(ctx, &all[0], true, "", now.Add(time.Second))
+	ok, err = repo.CompleteLocalIPv6Readiness(ctx, &all[0], true, "", now.Add(time.Second))
 	require.NoError(t, err)
 	require.True(t, ok)
 	ok, err = repo.CompleteLocalIPv6Readiness(ctx, &all[0], true, "", now.Add(2*time.Second))
@@ -120,7 +131,7 @@ func TestLocalIPv6ReadinessPostgresClaimsAndCAS(t *testing.T) {
 	require.Equal(t, "pending", failed.ReadinessStatus)
 	require.Equal(t, "active", failed.Status)
 	require.Equal(t, "probe_failed", failed.ReadinessLastError)
-	require.WithinDuration(t, now.Add(16*time.Second), *failed.ReadinessNextCheckAt, time.Millisecond)
+	require.WithinDuration(t, now.Add(6*time.Second), *failed.ReadinessNextCheckAt, time.Millisecond)
 	// Disable/re-enable invalidates the lease and cannot accept its late result.
 	_, err = db.Exec(`UPDATE proxies SET status='inactive' WHERE id=$1`, all[2].ID)
 	require.NoError(t, err)
@@ -129,26 +140,26 @@ func TestLocalIPv6ReadinessPostgresClaimsAndCAS(t *testing.T) {
 	ok, err = repo.CompleteLocalIPv6Readiness(ctx, &all[2], true, "", now.Add(time.Second))
 	require.NoError(t, err)
 	require.False(t, ok)
-	// Deletion cannot be undone by a late successful probe.
-	_, err = db.Exec(`UPDATE proxies SET deleted_at=now() WHERE id=$1`, all[3].ID)
+	// Leave one checking row to exercise recovery of the exact same lease
+	// after a restart, rather than picking other rows earlier in the queue.
+	previous := refill[0]
+	_, err = db.Exec(`UPDATE proxies SET status='inactive' WHERE readiness_status='pending' AND id<>$1`, previous.ID)
 	require.NoError(t, err)
-	ok, err = repo.CompleteLocalIPv6Readiness(ctx, &all[3], true, "", now.Add(time.Second))
+	early, err := repo.ClaimLocalIPv6Readiness(ctx, now.Add(30*time.Second), capacity, time.Minute)
 	require.NoError(t, err)
-	require.False(t, ok)
-	// Expired persisted leases are reclaimed after a process restart; old token loses CAS.
-	claimed, err := repo.ClaimLocalIPv6Readiness(ctx, now.Add(2*time.Minute), 4, time.Minute)
+	require.Empty(t, early)
+	reclaimed, err := repo.ClaimLocalIPv6Readiness(ctx, now.Add(2*time.Minute), capacity, time.Minute)
 	require.NoError(t, err)
-	require.Len(t, claimed, 4)
-	reclaimed, err := repo.ClaimLocalIPv6Readiness(ctx, now.Add(4*time.Minute), 4, time.Minute)
-	require.NoError(t, err)
-	require.Len(t, reclaimed, 4)
-	ok, err = repo.CompleteLocalIPv6Readiness(ctx, &claimed[0], true, "", now.Add(4*time.Minute+time.Second))
+	require.Len(t, reclaimed, 1)
+	require.Equal(t, previous.ID, reclaimed[0].ID)
+	require.Equal(t, previous.ReadinessAttempts+1, reclaimed[0].ReadinessAttempts)
+	ok, err = repo.CompleteLocalIPv6Readiness(ctx, &previous, true, "", now.Add(2*time.Minute+time.Second))
 	require.NoError(t, err)
 	require.False(t, ok)
 	// Address changes invalidate even an otherwise matching claimed identity.
 	_, err = db.Exec(`UPDATE proxies SET local_ipv6_address='2001:db8::ffff' WHERE id=$1`, reclaimed[0].ID)
 	require.NoError(t, err)
-	ok, err = repo.CompleteLocalIPv6Readiness(ctx, &reclaimed[0], true, "", now.Add(4*time.Minute+time.Second))
+	ok, err = repo.CompleteLocalIPv6Readiness(ctx, &reclaimed[0], true, "", now.Add(2*time.Minute+time.Second))
 	require.NoError(t, err)
 	require.False(t, ok)
 }
