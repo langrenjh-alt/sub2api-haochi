@@ -28,6 +28,7 @@
             </p>
             <p class="whitespace-pre-line tabular-nums">{{ row.hint }}</p>
             <p class="mt-1 text-gray-200">{{ t('admin.accounts.metrics.stallDefinition') }}</p>
+            <p class="mt-1 text-gray-200">{{ t('admin.accounts.metrics.stallGuard') }}</p>
           </template>
         </HelpTooltip>
       </dt>
@@ -48,6 +49,7 @@ import { useI18n } from 'vue-i18n'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import Icon from '@/components/icons/Icon.vue'
 import type { AccountErrorCounts, AccountMetrics } from '@/types'
+import { getStallRate } from '@/utils/accountScheduling'
 
 const props = defineProps<{
   metrics?: AccountMetrics | null
@@ -92,10 +94,8 @@ function errorRate(counts: AccountErrorCounts | null | undefined, period: string
 
 const stall = computed(() => {
   const stats = props.error ? null : props.metrics?.stall_10m
-  if (
-    !stats || !Number.isSafeInteger(stats.total) || !Number.isSafeInteger(stats.hits) ||
-    stats.total < 0 || stats.hits < 0 || stats.hits > stats.total
-  ) {
+  const rate = stats && getStallRate(stats.hits, stats.total)
+  if (!stats || !rate) {
     return { ...missing, titleColor: 'text-gray-300', hint: t('admin.accounts.metrics.unavailable') }
   }
   const { hits, total, last_at, median_tail_ms } = stats
@@ -110,16 +110,14 @@ const stall = computed(() => {
       lines.push(t('admin.accounts.metrics.stallMedian', { seconds: (median_tail_ms / 1000).toFixed(3) }))
     }
   }
-  if (total < 20) {
+  if (rate.value === null) {
     lines.push(t('admin.accounts.metrics.stallInsufficient'))
     return { ...missing, titleColor: 'text-gray-300', hint: lines.join('\n') }
   }
-  const rate = (hits / total) * 100
-  const warn = hits >= 5 && rate >= 20
-  const critical = warn && rate >= 50
+  const { value, warn, critical } = rate
   const badge = ' justify-self-end rounded px-1 -mr-1 font-semibold'
   return {
-    value: rate.toFixed(1) + '%',
+    value,
     color: critical ? red + badge + ' bg-red-50 dark:bg-red-900/30'
       : warn ? amber + badge + ' bg-amber-50 dark:bg-amber-900/30' : green,
     titleColor: critical ? 'text-red-300' : warn ? 'text-amber-300' : 'text-emerald-300',

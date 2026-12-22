@@ -2,7 +2,8 @@
   <div class="flex flex-wrap items-center gap-2">
     <button type="button" role="switch" :aria-checked="account.schedulable"
       :aria-label="t('admin.accounts.schedulable')" :disabled="busy || automatic"
-      :title="automatic ? t('admin.accounts.schedulingControl.automaticHint') : account.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')"
+      :aria-describedby="stallGuard ? stallReasonId : undefined"
+      :title="switchTitle"
       class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-dark-800"
       :class="account.schedulable ? 'bg-primary-500 hover:bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'"
       @click="$emit('change', !account.schedulable)">
@@ -20,11 +21,17 @@
       </span>
       <button type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="$emit('change', false)">{{ t('admin.accounts.schedulingControl.manualOff') }}</button>
     </template>
+    <span v-else-if="stallGuard" :id="stallReasonId" class="text-xs text-red-700 dark:text-red-300">
+      {{ t('admin.accounts.schedulingControl.stallStopped') }}
+      <span class="block tabular-nums">{{ stallGuard.rate }} · {{ stallGuard.hits }} / {{ stallGuard.total }}</span>
+      <time class="block" :datetime="stallGuard.triggered_at">{{ formatDateTime(stallGuard.triggered_at) }}</time>
+    </span>
     <span v-else-if="!account.schedulable" class="text-xs text-gray-600 dark:text-dark-300">{{ t('admin.accounts.schedulingControl.manual') }}</span>
   </div>
 </template>
 <script setup lang="ts">
-import { computed, shallowRef, watchEffect } from 'vue'
+import { computed, shallowRef, useId, watchEffect } from 'vue'
+import { getStallRate } from '@/utils/accountScheduling'
 import { formatDateTime } from '@/utils/format'
 import { useI18n } from 'vue-i18n'
 import type { Account } from '@/types'
@@ -32,6 +39,21 @@ const props = defineProps<{ account: Pick<Account, 'schedulable' | 'manual_sched
 defineEmits<{ change: [value: boolean] }>()
 const { t } = useI18n()
 const automatic = computed(() => !props.account.schedulable && props.account.manual_schedulable === true)
+const stallReasonId = useId()
+const stallGuard = computed(() => {
+  const { schedulable, manual_schedulable, extra } = props.account
+  const hold = extra?.team5x_stall_guard
+  if (schedulable !== false || manual_schedulable !== false || hold?.group_id !== 2 ||
+    hold.resumed_at != null || hold.manual_off_at != null ||
+    typeof hold.triggered_at !== 'string' || !Number.isFinite(Date.parse(hold.triggered_at))) return null
+  const rate = getStallRate(hold.hits, hold.total)
+  return rate?.critical ? { ...hold, rate: rate.value } : null
+})
+const switchTitle = computed(() => {
+  if (automatic.value) return t('admin.accounts.schedulingControl.automaticHint')
+  if (stallGuard.value) return t('admin.accounts.schedulingControl.stallResumeHint')
+  return props.account.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')
+})
 
 const guard = shallowRef<NonNullable<Account['extra']>['team5x_429_guard']>()
 watchEffect(onCleanup => {

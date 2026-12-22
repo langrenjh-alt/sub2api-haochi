@@ -98,7 +98,11 @@ describe('AccountMetricsCell', () => {
     const tip = document.getElementById(button.attributes('aria-describedby'))!
     await wrapper.findAll('dt .group')[4].trigger('mouseenter')
     expect(tip.style.display).not.toBe('none')
-    for (const detail of ['近 10 分钟', '26.0%', '97 / 373', '12:54:47', '北京时间 UTC+8', '0.152 秒', '不影响调度']) {
+    for (const detail of [
+      '近 10 分钟', '26.0%', '97 / 373', '12:54:47', '北京时间 UTC+8', '0.152 秒',
+      '含保护期', '只属于 Team 5x（分组 #2）', '至少 20 条', '超过 30%', '停止分配新请求',
+      '首次导入 9L9 后前 10 分钟', '手动恢复后只计新请求'
+    ]) {
       expect(tip.textContent).toContain(detail)
     }
     await wrapper.findAll('dt .group')[4].trigger('mouseleave')
@@ -113,6 +117,9 @@ describe('AccountMetricsCell', () => {
     [20, 4, '20.0%', 'emerald-600'],
     [26, 5, '19.2%', 'emerald-600'],
     [25, 5, '20.0%', 'amber-600'],
+    [20, 6, '30.0%', 'amber-600'],
+    [1003, 301, '>30%', 'red-600'],
+    [20, 7, '35.0%', 'red-600'],
     [20, 10, '50.0%', 'red-600']
   ] as const)('colors the stall rate for %i samples with %i hits', (total, hits, display, color) => {
     const wrapper = mountCell({ stall_10m: { total, hits } })
@@ -128,6 +135,10 @@ describe('AccountMetricsCell', () => {
     expect(wrapper.findAll('dt')[4].text()).toBe('Suspected stalls')
     expect(document.body.textContent).toContain('8 / 9 requests matched')
     expect(document.body.textContent).toContain('At least 20 samples')
+    expect(document.body.textContent).toContain('exclusively to Team 5x')
+    expect(document.body.textContent).toContain('more than 30%')
+    expect(document.body.textContent).toContain('first import into 9L9')
+    expect(document.body.textContent).toContain('only new requests count')
     expect(document.body.textContent).not.toContain('Last match')
     expect(document.body.textContent).not.toContain('Median time')
   })

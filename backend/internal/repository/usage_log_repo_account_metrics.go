@@ -9,6 +9,20 @@ import (
 	"github.com/lib/pq"
 )
 
+// Shared by the rolling dashboard and the independent hold decision. Keep the
+// usage fields unqualified so each caller can constrain its own time window.
+const stallCandidateSQL = `image_count = 0 AND image_output_tokens = 0
+             AND output_tokens >= 200 AND COALESCE(billing_mode, '') <> 'image' AND model LIKE 'gpt-%'`
+const stallDurationSQL = `CASE usage_settlement->>'status'
+               WHEN 'pending' THEN NULL
+               WHEN 'aggregate' THEN CASE WHEN usage_settlement->>'duration_ms' ~ '^[0-9]{1,18}$'
+                   THEN (usage_settlement->>'duration_ms')::float8 END
+               ELSE duration_ms
+           END`
+const stallValidSQL = `first_token_ms > 0 AND first_token_ms <= elapsed_ms`
+const stallHitSQL = `first_token_ms >= 10000 AND first_token_ms >= elapsed_ms * 0.90
+             AND elapsed_ms - first_token_ms BETWEEN 0 AND 1000`
+
 // The two rolling windows can extend into yesterday, but billing must not.
 // Keep one indexed usage scan. Only aggregate the small set of matching
 // tails before computing its median, to avoid sorting a full day of traffic.
@@ -19,21 +33,14 @@ WITH samples AS (
            account_stats_cost, total_cost, account_rate_multiplier, actual_cost,
            image_count, image_output_tokens, billing_mode, first_token_ms,
            created_at >= $9 AND group_id = 2 AND request_type IN ($6,$7)
-             AND output_tokens >= 200 AND image_count = 0 AND image_output_tokens = 0
-             AND COALESCE(billing_mode, '') <> 'image' AND model LIKE 'gpt-%' AS candidate,
-           CASE usage_settlement->>'status'
-               WHEN 'pending' THEN NULL
-               WHEN 'aggregate' THEN CASE WHEN usage_settlement->>'duration_ms' ~ '^[0-9]{1,18}$'
-                   THEN (usage_settlement->>'duration_ms')::float8 END
-               ELSE duration_ms
-           END AS elapsed_ms
+             AND ` + stallCandidateSQL + ` AS candidate,
+           ` + stallDurationSQL + ` AS elapsed_ms
     FROM usage_logs
     WHERE account_id = ANY($1) AND created_at >= LEAST($2::timestamptz, $9::timestamptz)
       AND created_at < $4
 ), classified AS (
-    SELECT *, candidate AND first_token_ms > 0 AND first_token_ms <= elapsed_ms AS eligible,
-           candidate AND first_token_ms >= 10000 AND first_token_ms >= elapsed_ms * 0.90
-             AND elapsed_ms - first_token_ms BETWEEN 0 AND 1000 AS stalled
+    SELECT *, candidate AND ` + stallValidSQL + ` AS eligible,
+           candidate AND ` + stallHitSQL + ` AS stalled
     FROM samples
 ), per_account AS (
 SELECT account_id,

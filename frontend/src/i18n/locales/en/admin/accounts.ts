@@ -91,7 +91,14 @@ export default {
       setupToken: 'Setup Token',
       apiKey: 'API Key',
       // Schedulable toggle
-      schedulingControl: {"automatic": "Automatically paused", "automaticHint": "Fingerprint and 429 monitor pauses allow scheduled checks. Switch to manual off to stop checking.", "manual": "Manually disabled", "manualOff": "Keep manually off"},
+      schedulingControl: {
+        automatic: 'Automatically paused',
+        automaticHint: 'Fingerprint and 429 monitor pauses allow scheduled checks. Switch to manual off to stop checking.',
+        manual: 'Manually disabled',
+        manualOff: 'Keep manually off',
+        stallStopped: 'Team 5x · Stopped for suspected stalls',
+        stallResumeHint: 'New requests have stopped. Turn scheduling back on to resume. Only new requests count toward the next stop.'
+      },
       schedulable: 'Schedulable',
       schedulableHint: 'Enable to include this account in API request scheduling',
       schedulableEnabled: 'Scheduling enabled',
@@ -300,7 +307,8 @@ export default {
         stallLast: 'Last match at {time} (Beijing time, UTC+8)',
         stallMedian: 'Median time after the first token for matches · {seconds} s',
         stallInsufficient: 'At least 20 samples are needed to show the rate.',
-        stallDefinition: 'Only group #2 GPT streaming or WebSocket requests with at least 200 output tokens count. A match requires a first-token wait of at least 10 seconds and 90% of the total duration, with the request finishing within 1 second of the first token. This indicator does not affect scheduling.',
+        stallDefinition: 'Only group #2 GPT streaming or WebSocket requests with at least 200 output tokens count. A match requires a first-token wait of at least 10 seconds and 90% of the total duration, with the request finishing within 1 second of the first token.',
+        stallGuard: 'The rate includes all samples from the last 10 minutes, even during the grace period. When enabled, the rule applies only to accounts assigned exclusively to Team 5x (group #2). New requests stop when more than 30% of at least 20 eligible requests stall in 10 minutes. The rule excludes the first 10 minutes after the first import into 9L9. After a manual restart, only new requests count.',
         unavailable: 'No samples or monitoring data available.'
       },
       schedulerScore: {

@@ -102,8 +102,17 @@ func startTeam5xGuard(s *RateLimitService) *team5xGuard {
 	ctx, cancel := context.WithCancel(context.Background())
 	g := &team5xGuard{counter: c, writer: w, settings: s.settingService, blocked: s.notifyAccountSchedulingBlocked,
 		cancel: cancel, done: make(chan struct{}), batch: make(map[team5xBinding]map[string]Team5xSample), watch: make(map[team5xBinding]time.Time)}
+	var workers sync.WaitGroup
+	if sw, ok := w.(team5xStallWriter); ok {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			g.watchStalls(ctx, sw)
+		}()
+	}
 	go func() {
 		defer close(g.done)
+		defer workers.Wait()
 		tick := time.NewTicker(team5xTick)
 		defer tick.Stop()
 		for {

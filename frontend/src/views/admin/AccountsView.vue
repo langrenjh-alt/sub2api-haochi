@@ -1485,6 +1485,7 @@ const shouldReplaceAutoRefreshRow = (current: Account, next: Account) => {
     JSON.stringify(current.rate_limit_monitor_states) !== JSON.stringify(next.rate_limit_monitor_states) ||
     current.rate_limit_monitor_until !== next.rate_limit_monitor_until ||
     JSON.stringify(current.extra?.team5x_429_guard) !== JSON.stringify(next.extra?.team5x_429_guard) ||
+    JSON.stringify(current.extra?.team5x_stall_guard) !== JSON.stringify(next.extra?.team5x_stall_guard) ||
     current.rate_limit_monitor_permanent !== next.rate_limit_monitor_permanent ||
     current.manual_schedulable !== next.manual_schedulable ||
     JSON.stringify(current.fingerprint_tracks) !== JSON.stringify(next.fingerprint_tracks) ||

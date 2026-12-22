@@ -89,7 +89,14 @@ export default {
       ungroupedGroup: '未分配分组',
       oauthType: 'OAuth',
       // Schedulable toggle
-      schedulingControl: {"automatic": "自动暂停", "automaticHint": "降智或 429 监测暂停期间仍按周期检测；可点击“人工关闭”停止检测。", "manual": "人工关闭", "manualOff": "人工关闭"},
+      schedulingControl: {
+        automatic: '自动暂停',
+        automaticHint: '降智或 429 监测暂停期间仍按周期检测。可点击“人工关闭”停止检测。',
+        manual: '人工关闭',
+        manualOff: '人工关闭',
+        stallStopped: 'Team 5x · 疑似憋字，已停止调度',
+        stallResumeHint: '系统已自动停止分配新请求。打开开关可手动恢复调度，恢复后只用新请求判断是否再次停用。'
+      },
       schedulable: '参与调度',
       schedulableHint: '开启后账号参与API请求调度',
       schedulableEnabled: '调度已开启',
@@ -144,7 +151,8 @@ export default {
         stallLast: '最近命中 {time}（北京时间 UTC+8）',
         stallMedian: '命中请求的首字后耗时中位数 {seconds} 秒',
         stallInsufficient: '样本不足 20 条，暂不显示比例。',
-        stallDefinition: '仅统计分组 #2 中输出 ≥ 200 个 Token 的 GPT 流式或 WebSocket 请求。首字等待 ≥ 10 秒且占总耗时 ≥ 90%，首字后 1 秒内结束即为命中。仅作提示，不影响调度。',
+        stallDefinition: '仅统计分组 #2 中输出 ≥ 200 个 Token 的 GPT 流式或 WebSocket 请求。首字等待 ≥ 10 秒且占总耗时 ≥ 90%，首字后 1 秒内结束即为命中。',
+        stallGuard: '显示近 10 分钟的全部样本，含保护期。自动停止调度规则启用后，仅对只属于 Team 5x（分组 #2）的账号生效。近 10 分钟有效样本至少 20 条且命中率超过 30% 时，系统会停止分配新请求。判断时排除首次导入 9L9 后前 10 分钟的样本，手动恢复后只计新请求。',
         unavailable: '暂无样本或监控数据不可用。'
       },
       schedulerScore: {

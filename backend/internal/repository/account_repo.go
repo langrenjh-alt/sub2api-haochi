@@ -91,21 +91,19 @@ func ensureCodexFingerprintSeedSQL(extraExpr string) string {
 		"ELSE " + extraExpr + " END"
 }
 
-func stripCodexFingerprintSeedFromExtraUpdate(extra map[string]any) map[string]any {
-	if extra == nil {
-		return nil
-	}
-	if _, exists := extra["codex_fingerprint_seed"]; !exists {
-		return extra
-	}
-	stripped := make(map[string]any, len(extra)-1)
-	for key, value := range extra {
-		if key == "codex_fingerprint_seed" {
+func stripAccountExtraKeys(extra map[string]any, keys ...string) map[string]any {
+	copied := false
+	for _, key := range keys {
+		if _, exists := extra[key]; !exists {
 			continue
 		}
-		stripped[key] = value
+		if !copied {
+			extra = copyJSONMap(extra)
+			copied = true
+		}
+		delete(extra, key)
 	}
-	return stripped
+	return extra
 }
 
 // NewAccountRepository 创建账户仓储实例。
@@ -144,6 +142,8 @@ func createAccountRecord(ctx context.Context, client *dbent.Client, account *ser
 		return service.ErrAccountNilInput
 	}
 
+	// An imported or duplicated account has no stall history of its own.
+	account.Extra = stripAccountExtraKeys(account.Extra, service.Team5xStallGuardExtraKey)
 	builder := client.Account.Create().
 		SetName(account.Name).
 		SetNillableNotes(account.Notes).
@@ -542,7 +542,7 @@ func (r *accountRepository) updateLockedAccount(
 	if extra == nil {
 		extra = map[string]any{}
 	}
-	for _, key := range []string{service.Group429EpochKey, service.Group429PauseKey, service.FastDegradeCheckExtraKey, service.Team5xGuardExtraKey} {
+	for _, key := range []string{service.Group429EpochKey, service.Group429PauseKey, service.FastDegradeCheckExtraKey, service.Team5xGuardExtraKey, service.Team5xStallGuardExtraKey} {
 		delete(extra, key)
 		if v, ok := currentExtra[key]; ok {
 			extra[key] = v
@@ -561,7 +561,11 @@ func (r *accountRepository) updateLockedAccount(
 		SetErrorMessage(account.ErrorMessage).
 		SetAutoPauseOnExpired(account.AutoPauseOnExpired)
 
-	if value, explicit := account.ManualSchedulingIntent(); explicit {
+	// CRS synchronization can carry an upstream scheduling flag. Only the
+	// dedicated single and bulk scheduling switches release a local stall hold.
+	stall, _ := currentExtra[service.Team5xStallGuardExtraKey].(map[string]any)
+	_, resumed := stall["resumed_at"]
+	if value, explicit := account.ManualSchedulingIntent(); explicit && (stall == nil || resumed) {
 		builder.SetManualSchedulable(value)
 		if value && !current.Schedulable {
 			delete(extra, service.Group429PauseKey)
@@ -2840,6 +2844,16 @@ func (r *accountRepository) UpdateSessionWindowEnd(ctx context.Context, id int64
 	return nil
 }
 
+// Merge into the locked row's marker. An explicit off supersedes the displayed
+// reason, but only the first enable starts a new sampling window.
+func team5xStallSwitchPatchSQL(enabledParam string) string {
+	return `CASE WHEN jsonb_typeof(extra->'team5x_stall_guard') = 'object'
+ AND NOT (extra->'team5x_stall_guard' ? 'resumed_at')
+ THEN jsonb_build_object('team5x_stall_guard', (extra->'team5x_stall_guard') ||
+   jsonb_build_object(CASE WHEN ` + enabledParam + ` THEN 'resumed_at' ELSE 'manual_off_at' END, clock_timestamp()))
+ ELSE '{}'::jsonb END`
+}
+
 func (r *accountRepository) SetSchedulable(ctx context.Context, id int64, schedulable bool) error {
 	if scoped := r.accountTransactionScope(ctx); scoped != r {
 		return scoped.SetSchedulable(ctx, id, schedulable)
@@ -2852,7 +2866,7 @@ func (r *accountRepository) SetSchedulable(ctx context.Context, id int64, schedu
   ELSE
    (COALESCE(extra,'{}'::jsonb)-'group_429_auto_pause')||jsonb_build_object('group_429_epoch',extract(epoch FROM clock_timestamp())::text)
   END
- ELSE extra END WHERE id=$1 AND deleted_at IS NULL`, id, schedulable)
+ ELSE extra END || `+team5xStallSwitchPatchSQL("$2")+` WHERE id=$1 AND deleted_at IS NULL`, id, schedulable)
 	if err != nil {
 		return err
 	}
@@ -2913,7 +2927,7 @@ func (r *accountRepository) UpdateExtra(ctx context.Context, id int64, updates m
 	if scoped := r.accountTransactionScope(ctx); scoped != r {
 		return scoped.UpdateExtra(ctx, id, updates)
 	}
-	updates = stripCodexFingerprintSeedFromExtraUpdate(updates)
+	updates = stripAccountExtraKeys(updates, "codex_fingerprint_seed", service.Team5xStallGuardExtraKey)
 	if len(updates) == 0 {
 		return nil
 	}
@@ -3207,7 +3221,7 @@ func (r *accountRepository) BulkUpdate(ctx context.Context, ids []int64, updates
 	if len(ids) == 0 {
 		return 0, nil
 	}
-	updates.Extra = stripCodexFingerprintSeedFromExtraUpdate(updates.Extra)
+	updates.Extra = stripAccountExtraKeys(updates.Extra, "codex_fingerprint_seed", service.Team5xStallGuardExtraKey)
 
 	setClauses := make([]string, 0, 8)
 	args := make([]any, 0, 8)
@@ -3261,8 +3275,10 @@ func (r *accountRepository) BulkUpdate(ctx context.Context, ids []int64, updates
 		args = append(args, *updates.Status)
 		idx++
 	}
+	var schedulableParam string
 	if updates.Schedulable != nil {
-		setClauses = append(setClauses, "manual_schedulable = $"+itoa(idx))
+		schedulableParam = "$" + itoa(idx)
+		setClauses = append(setClauses, "manual_schedulable = "+schedulableParam)
 		args = append(args, *updates.Schedulable)
 		idx++
 	}
@@ -3338,7 +3354,7 @@ func (r *accountRepository) BulkUpdate(ctx context.Context, ids []int64, updates
 	_, changesBaseURL := updates.Credentials["base_url"]
 	_, explicitTier := updates.Extra[service.OpenAIIgnoreDefaultServiceTierDowngradeExtraKey]
 	resetTier := changesBaseURL && !explicitTier
-	if (updates.Schedulable != nil && *updates.Schedulable) || resetTier || len(updates.Extra) > 0 || len(ollamaGroupIdentityChanges) > 0 || len(opencodeGroupIdentityChanges) > 0 || ollamaProxyIdentityChanged != "" || updates.EnsureCodexFingerprintSeed {
+	if updates.Schedulable != nil || resetTier || len(updates.Extra) > 0 || len(ollamaGroupIdentityChanges) > 0 || len(opencodeGroupIdentityChanges) > 0 || ollamaProxyIdentityChanged != "" || updates.EnsureCodexFingerprintSeed {
 		extraExpression := "COALESCE(extra, '{}'::jsonb)"
 		if resetTier {
 			extraExpression = "(CASE WHEN platform = 'openai' AND (credentials ->> 'base_url') IS DISTINCT FROM (" + credentialPlaceholder + "::jsonb ->> 'base_url') THEN " + extraExpression + " - '" + service.OpenAIIgnoreDefaultServiceTierDowngradeExtraKey + "' ELSE " + extraExpression + " END)"
@@ -3434,6 +3450,9 @@ func (r *accountRepository) BulkUpdate(ctx context.Context, ids []int64, updates
 		if updates.Schedulable != nil && *updates.Schedulable {
 			extraExpression = "CASE WHEN NOT schedulable THEN (" + extraExpression + ") - 'group_429_auto_pause' || jsonb_build_object('group_429_epoch',extract(epoch FROM clock_timestamp())::text) ELSE " + extraExpression + " END"
 			extraExpression = "(" + extraExpression + ") || CASE WHEN NOT schedulable AND jsonb_typeof(extra->'fast_degrade_check') = 'object' THEN jsonb_build_object('fast_degrade_check', (extra->'fast_degrade_check') || jsonb_build_object('auto_paused', false)) ELSE '{}'::jsonb END"
+		}
+		if updates.Schedulable != nil {
+			extraExpression = "(" + extraExpression + ") || " + team5xStallSwitchPatchSQL(schedulableParam)
 		}
 		setClauses = append(setClauses, "extra = "+extraExpression)
 	}

@@ -78,6 +78,7 @@ const DataTableStub = defineComponent({
         <slot name="cell-name" :row="row" :value="row.name" />
         <slot name="cell-groups" :row="row" />
         <slot name="cell-status" :row="row" />
+        <slot name="cell-schedulable" :row="row" />
         <slot v-if="columns.some(col => col.key === 'account_metrics')" name="cell-account_metrics" :row="row" />
         <slot name="cell-usage" :row="row" />
         <slot name="cell-actions" :row="row" />
@@ -542,6 +543,25 @@ describe('admin AccountsView lite account list', () => {
     wrapper.getComponent(DataTableStub).element.dispatchEvent(new Event('scroll'))
     await flushPromises()
     expect(wrapper.findComponent(AccountActionMenu).props('show')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('refreshes a stall stop when only the saved reason changes', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    localStorage.setItem('account-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 5 }))
+    const marker = { group_id: 2, hits: 7, total: 20, triggered_at: '2026-12-22T04:54:47Z' }
+    const row = { ...listRow, group_ids: [2], schedulable: false, manual_schedulable: false }
+    listAccounts.mockResolvedValueOnce({ items: [{ ...row, extra: { team5x_stall_guard: marker } }], total: 1, page: 1, page_size: 20, pages: 1 })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.text()).toContain('35.0% · 7 / 20')
+    const next = { ...row, extra: { team5x_stall_guard: { ...marker, manual_off_at: '2026-12-22T04:55:00Z' } } }
+    listWithEtag.mockResolvedValueOnce({ notModified: false, etag: 'new', data: { items: [next], total: 1, pages: 1 } })
+    await vi.advanceTimersByTimeAsync(6000)
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('35.0% · 7 / 20')
+    expect(wrapper.text()).toContain('schedulingControl.manual')
     wrapper.unmount()
   })
 

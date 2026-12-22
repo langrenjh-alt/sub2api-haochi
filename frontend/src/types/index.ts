@@ -1366,6 +1366,14 @@ export interface Account {
   opencode_go_usage?: OpenCodeGoUsageState
   // Extra fields including Codex usage, OpenAI compact capability, and model-level rate limits.
   extra?: (CodexUsageSnapshot & OpenAICompactState & {
+    team5x_stall_guard?: {
+      group_id: 2
+      hits: number
+      total: number
+      triggered_at: string
+      resumed_at?: string
+      manual_off_at?: string
+    }
     team5x_429_guard?: {
       group_id: 2
       rule: 'burst' | 'sustained'
