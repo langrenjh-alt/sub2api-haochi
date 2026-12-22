@@ -1,5 +1,7 @@
 package usagestats
 
+import "time"
+
 // AccountStats 账号使用统计
 //
 // cost: 账号口径费用（使用 total_cost * account_rate_multiplier）
@@ -17,10 +19,14 @@ type AccountStats struct {
 // aggregates out of the scheduler's general-purpose window query.
 type AccountDayUsage struct {
 	AccountStats
-	AverageTPS     *float64
-	CacheHitPct    *float64
-	Successes5m    int64
-	SuccessesToday int64
+	AverageTPS        *float64
+	CacheHitPct       *float64
+	Successes5m       int64
+	SuccessesToday    int64
+	StallTotal10m     int64
+	StallHits10m      int64
+	StallLastAt       *time.Time
+	StallMedianTailMs *float64
 }
 
 // Upstream includes recovered errors for the existing "today" counter.

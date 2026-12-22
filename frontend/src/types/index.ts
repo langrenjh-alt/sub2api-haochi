@@ -1536,6 +1536,12 @@ export interface AccountMetrics {
   cache_hit_pct?: number | null // Percentage (0–100)
   errors_5m?: AccountErrorCounts | null
   errors_today?: AccountErrorCounts | null
+  stall_10m?: {
+    total: number
+    hits: number
+    last_at?: string | null
+    median_tail_ms?: number | null
+  } | null
 }
 
 export interface WindowStats {

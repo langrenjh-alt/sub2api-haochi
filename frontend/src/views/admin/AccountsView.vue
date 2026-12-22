@@ -321,6 +321,7 @@
           <template #cell-account_metrics="{ row }">
             <AccountMetricsCell
               :metrics="todayStatsByAccountId[String(row.id)]?.metrics"
+              :show-stall="row.platform === 'openai' && row.group_ids?.includes(2)"
               :loading="todayStatsLoading"
               :error="todayStatsError"
             />

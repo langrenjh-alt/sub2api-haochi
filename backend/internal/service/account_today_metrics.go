@@ -20,6 +20,16 @@ type AccountMetrics struct {
 	CacheHitPct *float64            `json:"cache_hit_pct,omitempty"`
 	Errors5m    *AccountErrorSample `json:"errors_5m,omitempty"`
 	ErrorsToday *AccountErrorSample `json:"errors_today,omitempty"`
+	Stall10m    *AccountStallSample `json:"stall_10m,omitempty"`
+}
+
+// Historical display TTFT is a proxy for visible text. These indicators are
+// only for the admin list and never participate in account scheduling.
+type AccountStallSample struct {
+	Total        int64      `json:"total"`
+	Hits         int64      `json:"hits"`
+	LastAt       *time.Time `json:"last_at,omitempty"`
+	MedianTailMs *float64   `json:"median_tail_ms,omitempty"`
 }
 
 type AccountErrorSample struct {
@@ -54,6 +64,11 @@ func (s *AccountUsageService) todayStatsWithMetrics(ctx context.Context, reader 
 		u := usage[id]
 		row := windowStatsFromAccountStats(&u.AccountStats)
 		row.Metrics = &AccountMetrics{AverageTPS: u.AverageTPS, CacheHitPct: u.CacheHitPct}
+		if u.StallTotal10m > 0 {
+			row.Metrics.Stall10m = &AccountStallSample{
+				Total: u.StallTotal10m, Hits: u.StallHits10m, LastAt: u.StallLastAt, MedianTailMs: u.StallMedianTailMs,
+			}
+		}
 		if errorsByID != nil {
 			e := errorsByID[id]
 			row.UpstreamErrors = &e.Upstream

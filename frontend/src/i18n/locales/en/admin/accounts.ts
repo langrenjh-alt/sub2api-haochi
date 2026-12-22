@@ -294,6 +294,13 @@ export default {
         errorsTodayHint: 'Since midnight today in the site’s time zone.',
         errorRateHint: 'The rate is the share of requests that ended in an upstream failure. Recovered requests, client errors and local queuing do not count as failures.',
         samples: '{failed} failed out of {total} requests.',
+        stallRate: 'Suspected stalls',
+        stallTitle: 'Suspected stall rate (last 10 min) · {rate}',
+        stallSamples: '{hits} / {total} requests matched',
+        stallLast: 'Last match at {time} (Beijing time, UTC+8)',
+        stallMedian: 'Median time after the first token for matches · {seconds} s',
+        stallInsufficient: 'At least 20 samples are needed to show the rate.',
+        stallDefinition: 'Only group #2 GPT streaming or WebSocket requests with at least 200 output tokens count. A match requires a first-token wait of at least 10 seconds and 90% of the total duration, with the request finishing within 1 second of the first token. This indicator does not affect scheduling.',
         unavailable: 'No samples or monitoring data available.'
       },
       schedulerScore: {

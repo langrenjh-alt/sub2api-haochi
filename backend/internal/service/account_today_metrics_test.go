@@ -23,9 +23,11 @@ func (r *accountMetricsStub) GetAccountDayUsageBatch(_ context.Context, ids []in
 	r.ids, r.day, r.cutoff = ids, day, cutoff
 	r.reads++
 	tps, cache := 27.4, 0.0
+	last, tail := cutoff.Add(-time.Second), 152.5
 	return map[int64]usagestats.AccountDayUsage{
 		1: {AccountStats: usagestats.AccountStats{Requests: 8, Tokens: 163, Cost: 1.25},
-			AverageTPS: &tps, CacheHitPct: &cache, SuccessesToday: 7, Successes5m: 2},
+			AverageTPS: &tps, CacheHitPct: &cache, SuccessesToday: 7, Successes5m: 2,
+			StallTotal10m: 6, StallHits10m: 2, StallLastAt: &last, StallMedianTailMs: &tail},
 		2: {AccountStats: usagestats.AccountStats{Requests: 2}, SuccessesToday: 2},
 	}, r.usageErr
 }
@@ -56,6 +58,13 @@ func TestAccountTodayMetricsBatch(t *testing.T) {
 	require.Equal(t, 1.25, out[1].Cost)
 	require.Equal(t, int64(5), *out[1].UpstreamErrors)
 	require.Equal(t, 27.4, *out[1].Metrics.AverageTPS)
+	sample := out[1].Metrics.Stall10m
+	require.NotNil(t, sample)
+	require.Equal(t, int64(6), sample.Total)
+	require.Equal(t, int64(2), sample.Hits)
+	require.Equal(t, 152.5, *sample.MedianTailMs)
+	require.Equal(t, repo.cutoff.Add(-time.Second), *sample.LastAt)
+	require.Nil(t, out[2].Metrics.Stall10m)
 	require.Zero(t, *out[1].Metrics.CacheHitPct)
 	require.Equal(t, &AccountErrorSample{Failed: 1, Total: 3}, out[1].Metrics.Errors5m)
 	require.Equal(t, &AccountErrorSample{Failed: 3, Total: 10}, out[1].Metrics.ErrorsToday)

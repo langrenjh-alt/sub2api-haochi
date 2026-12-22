@@ -214,6 +214,21 @@ describe('admin AccountsView lite account list', () => {
     wrapper.unmount()
   })
 
+  it('reserves the fifth metric for OpenAI accounts in group 2 before samples arrive', async () => {
+    const items = [
+      listRow,
+      { ...listRow, id: 43, name: 'team', group_ids: [7, 2] },
+      { ...listRow, id: 44, name: 'other', group_ids: [2], platform: 'anthropic' }
+    ]
+    listAccounts.mockResolvedValueOnce({ items, total: 3, page: 1, page_size: 20, pages: 1 })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.get('[data-account-name="compact row"]').findAll('dd')).toHaveLength(4)
+    expect(wrapper.get('[data-account-name="other"]').findAll('dd')).toHaveLength(4)
+    expect(wrapper.get('[data-account-name="team"]').findAll('dd')[4].text()).toBe('—')
+    wrapper.unmount()
+  })
+
   it('loads only when the first column using today stats becomes visible', async () => {
     localStorage.setItem('account-hidden-columns', JSON.stringify(['today_stats', 'usage', 'account_metrics']))
     const wrapper = mountView()

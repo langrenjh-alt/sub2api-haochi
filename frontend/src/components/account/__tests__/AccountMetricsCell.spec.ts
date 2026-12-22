@@ -86,4 +86,61 @@ describe('AccountMetricsCell', () => {
     expect(wrapper.get('dd.text-red-600').text()).toBe('20.0%')
     expect(document.body.textContent).toContain('1 failed out of 20')
   })
+
+  it('appends the 10-minute stall rate with match details on hover and click', async () => {
+    const wrapper = mountCell({
+      ...example,
+      stall_10m: { total: 373, hits: 97, last_at: '2026-12-22T04:54:47Z', median_tail_ms: 152 }
+    })
+    expect(wrapper.findAll('dt').map(node => node.text())).toEqual(['平均 TPS', '平均缓存', '5分错误率', '总错误率', '疑似憋字率'])
+    expect(wrapper.findAll('dd').map(node => node.text())).toEqual(['27.4 t/s', '63.7%', '23.1%', '17.4%', '26.0%'])
+    const button = wrapper.findAll('dt button')[4]
+    const tip = document.getElementById(button.attributes('aria-describedby'))!
+    await wrapper.findAll('dt .group')[4].trigger('mouseenter')
+    expect(tip.style.display).not.toBe('none')
+    for (const detail of ['近 10 分钟', '26.0%', '97 / 373', '12:54:47', '北京时间 UTC+8', '0.152 秒', '不影响调度']) {
+      expect(tip.textContent).toContain(detail)
+    }
+    await wrapper.findAll('dt .group')[4].trigger('mouseleave')
+    expect(tip.style.display).toBe('none')
+    await button.trigger('click')
+    expect(tip.style.display).not.toBe('none')
+  })
+
+  it.each([
+    [19, 19, '—', 'gray-400'],
+    [20, 0, '0.0%', 'emerald-600'],
+    [20, 4, '20.0%', 'emerald-600'],
+    [26, 5, '19.2%', 'emerald-600'],
+    [25, 5, '20.0%', 'amber-600'],
+    [20, 10, '50.0%', 'red-600']
+  ] as const)('colors the stall rate for %i samples with %i hits', (total, hits, display, color) => {
+    const wrapper = mountCell({ stall_10m: { total, hits } })
+    const rate = wrapper.findAll('dd')[4]
+    expect(rate.text()).toBe(display)
+    expect(rate.classes()).toContain('text-' + color)
+  })
+
+  it('keeps small sample counts visible and omits invalid hit details', () => {
+    const wrapper = mountCell({
+      stall_10m: { total: 9, hits: 8, last_at: 'bad date', median_tail_ms: -1 }
+    }, 'en')
+    expect(wrapper.findAll('dt')[4].text()).toBe('Suspected stalls')
+    expect(document.body.textContent).toContain('8 / 9 requests matched')
+    expect(document.body.textContent).toContain('At least 20 samples')
+    expect(document.body.textContent).not.toContain('Last match')
+    expect(document.body.textContent).not.toContain('Median time')
+  })
+
+  it('shows a placeholder on eligible accounts when stall metrics are absent or invalid', async () => {
+    const wrapper = mountCell({ stall_10m: null })
+    expect(wrapper.findAll('dd')).toHaveLength(4)
+    await wrapper.setProps({ showStall: true })
+    expect(wrapper.findAll('dd')[4].text()).toBe('—')
+    await wrapper.setProps({ metrics: { stall_10m: { total: 20, hits: 21 } } })
+    expect(wrapper.findAll('dd')[4].text()).toBe('—')
+    await wrapper.setProps({ metrics: { stall_10m: { total: 20, hits: 9 } }, error: 'Failed' })
+    expect(wrapper.findAll('dd')[4].text()).toBe('—')
+    expect(document.body.textContent).not.toContain('9 / 20')
+  })
 })

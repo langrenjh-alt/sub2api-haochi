@@ -138,6 +138,13 @@ export default {
         errorsTodayHint: '按站点时区，从今日零点统计至今。',
         errorRateHint: '最终上游失败数占总样本数的比例。已恢复的请求、客户端错误和本地排队不计为失败。',
         samples: '{failed} / {total}（失败数 / 总样本数）',
+        stallRate: '疑似憋字率',
+        stallTitle: '近 10 分钟疑似憋字率　{rate}',
+        stallSamples: '命中 {hits} / {total} 条',
+        stallLast: '最近命中 {time}（北京时间 UTC+8）',
+        stallMedian: '命中请求的首字后耗时中位数 {seconds} 秒',
+        stallInsufficient: '样本不足 20 条，暂不显示比例。',
+        stallDefinition: '仅统计分组 #2 中输出 ≥ 200 个 Token 的 GPT 流式或 WebSocket 请求。首字等待 ≥ 10 秒且占总耗时 ≥ 90%，首字后 1 秒内结束即为命中。仅作提示，不影响调度。',
         unavailable: '暂无样本或监控数据不可用。'
       },
       schedulerScore: {

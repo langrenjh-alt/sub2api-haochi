@@ -5,7 +5,10 @@
   >
     <template v-for="row in rows" :key="row.key">
       <dt class="text-left text-gray-500 dark:text-gray-400">
-        <HelpTooltip class="!ml-0" :content="error || row.hint">
+        <HelpTooltip
+          class="!ml-0" :content="error || row.hint"
+          :width-class="row.key === 'stall' ? 'w-80 max-w-[calc(100vw-1rem)]' : undefined"
+        >
           <template #trigger="{ id, open, close }">
             <button
               type="button"
@@ -18,6 +21,13 @@
               {{ row.label }}
               <Icon v-if="row.key !== 'tps'" name="infoCircle" size="xs" aria-hidden="true" />
             </button>
+          </template>
+          <template v-if="row.key === 'stall' && !error" #default>
+            <p class="mb-1 font-semibold" :class="stall.titleColor">
+              {{ t('admin.accounts.metrics.stallTitle', { rate: row.value }) }}
+            </p>
+            <p class="whitespace-pre-line tabular-nums">{{ row.hint }}</p>
+            <p class="mt-1 text-gray-200">{{ t('admin.accounts.metrics.stallDefinition') }}</p>
           </template>
         </HelpTooltip>
       </dt>
@@ -41,6 +51,7 @@ import type { AccountErrorCounts, AccountMetrics } from '@/types'
 
 const props = defineProps<{
   metrics?: AccountMetrics | null
+  showStall?: boolean
   loading?: boolean
   error?: string | null
 }>()
@@ -79,9 +90,46 @@ function errorRate(counts: AccountErrorCounts | null | undefined, period: string
   }
 }
 
+const stall = computed(() => {
+  const stats = props.error ? null : props.metrics?.stall_10m
+  if (
+    !stats || !Number.isSafeInteger(stats.total) || !Number.isSafeInteger(stats.hits) ||
+    stats.total < 0 || stats.hits < 0 || stats.hits > stats.total
+  ) {
+    return { ...missing, titleColor: 'text-gray-300', hint: t('admin.accounts.metrics.unavailable') }
+  }
+  const { hits, total, last_at, median_tail_ms } = stats
+  const lines = [t('admin.accounts.metrics.stallSamples', { hits, total })]
+  if (hits > 0) {
+    const last = last_at ? Date.parse(last_at) : NaN
+    if (Number.isFinite(last)) {
+      const time = new Date(last).toLocaleTimeString('en-GB', { timeZone: 'Asia/Shanghai', hourCycle: 'h23' })
+      lines.push(t('admin.accounts.metrics.stallLast', { time }))
+    }
+    if (median_tail_ms != null && Number.isFinite(median_tail_ms) && median_tail_ms >= 0) {
+      lines.push(t('admin.accounts.metrics.stallMedian', { seconds: (median_tail_ms / 1000).toFixed(3) }))
+    }
+  }
+  if (total < 20) {
+    lines.push(t('admin.accounts.metrics.stallInsufficient'))
+    return { ...missing, titleColor: 'text-gray-300', hint: lines.join('\n') }
+  }
+  const rate = (hits / total) * 100
+  const warn = hits >= 5 && rate >= 20
+  const critical = warn && rate >= 50
+  const badge = ' justify-self-end rounded px-1 -mr-1 font-semibold'
+  return {
+    value: rate.toFixed(1) + '%',
+    color: critical ? red + badge + ' bg-red-50 dark:bg-red-900/30'
+      : warn ? amber + badge + ' bg-amber-50 dark:bg-amber-900/30' : green,
+    titleColor: critical ? 'text-red-300' : warn ? 'text-amber-300' : 'text-emerald-300',
+    hint: lines.join('\n')
+  }
+})
+
 const rows = computed(() => {
   const metrics = props.error ? null : props.metrics
-  return [
+  const result = [
     {
       key: 'tps',
       label: t('admin.accounts.metrics.avgTps'),
@@ -105,5 +153,9 @@ const rows = computed(() => {
       ...errorRate(metrics?.errors_today, t('admin.accounts.metrics.errorsTodayHint'))
     }
   ]
+  if (props.showStall || props.metrics?.stall_10m != null) {
+    result.push({ key: 'stall', label: t('admin.accounts.metrics.stallRate'), ...stall.value })
+  }
+  return result
 })
 </script>
