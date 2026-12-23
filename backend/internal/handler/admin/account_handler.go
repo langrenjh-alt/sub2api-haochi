@@ -29,6 +29,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/typesafe"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -2832,7 +2833,8 @@ func (h *AccountHandler) GetBatchUsage(c *gin.Context) {
 
 // SetSchedulableRequest represents the request body for setting schedulable status
 type SetSchedulableRequest struct {
-	Schedulable bool `json:"schedulable"`
+	Schedulable  bool `json:"schedulable"`
+	ManualResume bool `json:"manual_resume"`
 }
 
 // SetSchedulable handles toggling account schedulable status
@@ -2850,7 +2852,26 @@ func (h *AccountHandler) SetSchedulable(c *gin.Context) {
 		return
 	}
 
-	account, err := h.adminService.SetAccountSchedulable(c.Request.Context(), accountID, req.Schedulable)
+	var account *service.Account
+	if req.ManualResume {
+		if !req.Schedulable {
+			response.BadRequest(c, "Manual resume requires schedulable=true")
+			return
+		}
+		role, ok := middleware.GetUserRoleFromContext(c)
+		if !ok || role != service.RoleAdmin || c.GetString("auth_method") != service.AuditAuthMethodJWT {
+			response.Error(c, http.StatusForbidden, "Manual resume requires an administrator session")
+			return
+		}
+		resumer, ok := h.adminService.(service.ManualSchedulingResumer)
+		if !ok {
+			response.Error(c, http.StatusServiceUnavailable, "Manual resume unavailable")
+			return
+		}
+		account, err = resumer.ResumeAccountScheduling(c.Request.Context(), accountID)
+	} else {
+		account, err = h.adminService.SetAccountSchedulable(c.Request.Context(), accountID, req.Schedulable)
+	}
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

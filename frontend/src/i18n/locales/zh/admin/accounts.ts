@@ -91,7 +91,8 @@ export default {
       // Schedulable toggle
       schedulingControl: {
         automatic: '自动暂停',
-        automaticHint: '降智或 429 监测暂停期间仍按周期检测。可点击“人工关闭”停止检测。',
+        automaticHint: '打开开关可解除本次指纹或 429 监测暂停，后续仍会检测。点击“人工关闭”可停止检测。',
+        resumeBlocked: '账号仍无法接单，请在状态栏查看剩余限制。',
         manual: '人工关闭',
         manualOff: '人工关闭',
         stallStopped: 'Team 5x · 疑似憋字，已停止调度',

@@ -6,13 +6,19 @@ import en from '@/i18n/locales/en/admin/accounts'
 import AccountSchedulingSwitch from '../AccountSchedulingSwitch.vue'
 const global = { plugins: [createI18n({ legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false, messages: { en: {} } })] }
 describe('manual scheduling intent and effective switch', () => {
- it('shows automatic off and permits explicit manual close', async () => {
+ it('allows manual resume or explicit manual close while automatically paused, unless busy', async () => {
   const w = mount(AccountSchedulingSwitch, { props: { account: { schedulable: false, manual_schedulable: true } }, global })
-  expect(w.get('[role="switch"]').attributes('aria-checked')).toBe('false')
-  expect(w.get<HTMLButtonElement>('[role="switch"]').element.disabled).toBe(true)
+  const toggle = w.get<HTMLButtonElement>('[role="switch"]')
+  expect(toggle.attributes('aria-checked')).toBe('false')
+  expect(toggle.element.disabled).toBe(false)
   expect(w.text()).toContain('automatic')
+  await toggle.trigger('click')
   await w.findAll('button')[1].trigger('click')
-  expect(w.emitted('change')?.[0]).toEqual([false])
+  expect(w.emitted('change')).toEqual([[true], [false]])
+  await w.setProps({ busy: true })
+  expect(toggle.element.disabled).toBe(true)
+  expect(w.get<HTMLButtonElement>('button.btn-secondary').element.disabled).toBe(true)
+  w.unmount()
  })
  it('keeps manual off distinguishable and can re-allow monitoring', async () => {
   const w = mount(AccountSchedulingSwitch, { props: { account: { schedulable: false, manual_schedulable: false } }, global })
@@ -83,7 +89,8 @@ describe('Team 5x stall stops', () => {
     await w.setProps({ account: { ...active, schedulable: false } })
     expect(w.text()).toContain(labels.automatic)
     expect(w.text()).toContain(labels.stallRestore)
-    expect(toggle.attributes('disabled')).toBeDefined()
+    expect(toggle.attributes('disabled')).toBeUndefined()
+    expect(toggle.attributes('title')).toBe(labels.automaticHint)
     await w.setProps({ account: { ...account, extra } })
     expect(w.text()).toContain(labels.manual)
     expect(w.text()).toContain(labels.stallRestore)
@@ -131,8 +138,8 @@ describe('Team 5x pause details', () => {
     try {
       expect(w.text()).toContain('admin.team5x.guard.' + rule + '_enabled')
       expect(w.get('time').attributes('datetime')).toBe(until)
-      await w.findAll('button')[1].trigger('click')
-      expect(w.emitted('change')).toEqual([[false]])
+      await w.get('[role="switch"]').trigger('click')
+      expect(w.emitted('change')).toEqual([[true]])
       for (const change of [{ manual_schedulable: false }, { rate_limit_monitor_until: null }, { schedulable: true }]) {
         await w.setProps({ account: { ...account, ...change } })
         expect(w.find('time').exists()).toBe(false)
@@ -141,8 +148,8 @@ describe('Team 5x pause details', () => {
       expect(w.find('time').exists()).toBe(true)
       await vi.advanceTimersByTimeAsync(5000)
       expect(w.find('time').exists()).toBe(false)
-      expect(w.get<HTMLButtonElement>('[role="switch"]').element.disabled).toBe(true)
-      expect(w.emitted('change')).toEqual([[false]])
+      expect(w.get<HTMLButtonElement>('[role="switch"]').element.disabled).toBe(false)
+      expect(w.emitted('change')).toEqual([[true]])
     } finally {
       w.unmount()
       vi.useRealTimers()

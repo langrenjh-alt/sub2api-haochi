@@ -93,7 +93,8 @@ export default {
       // Schedulable toggle
       schedulingControl: {
         automatic: 'Automatically paused',
-        automaticHint: 'Fingerprint and 429 monitor pauses allow scheduled checks. Switch to manual off to stop checking.',
+        automaticHint: 'Turn on to clear current fingerprint and 429 monitor pauses. Scheduled checks continue. Choose “Keep manually off” to stop checks.',
+        resumeBlocked: 'This account still cannot accept requests. Check the status column for remaining restrictions.',
         manual: 'Manually disabled',
         manualOff: 'Keep manually off',
         stallStopped: 'Team 5x · Stopped for suspected stalls',

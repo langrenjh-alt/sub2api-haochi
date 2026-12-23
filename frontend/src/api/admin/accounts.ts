@@ -591,11 +591,13 @@ export async function getBatchTodayStats(accountIds: number[]): Promise<BatchTod
  * Set account schedulable status
  * @param id - Account ID
  * @param schedulable - Whether the account should participate in scheduling
+ * @param options - Only an explicit resume from the account row may clear monitor pauses.
  * @returns Updated account
  */
-export async function setSchedulable(id: number, schedulable: boolean): Promise<Account> {
+export async function setSchedulable(id: number, schedulable: boolean, options?: { manualResume?: boolean }): Promise<Account> {
   const { data } = await apiClient.post<Account>(`/admin/accounts/${id}/schedulable`, {
-    schedulable
+    schedulable,
+    ...(schedulable && options?.manualResume ? { manual_resume: true } : {})
   })
   return data
 }

@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-wrap items-center gap-2">
     <button type="button" role="switch" :aria-checked="account.schedulable"
-      :aria-label="t('admin.accounts.schedulable')" :disabled="busy || automatic"
+      :aria-label="t('admin.accounts.schedulable')" :disabled="busy"
       :aria-describedby="stallGuard ? stallReasonId : undefined"
       :title="switchTitle"
       class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-dark-800"

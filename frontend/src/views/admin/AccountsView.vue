@@ -2065,11 +2065,6 @@ const handleBulkProbeUpstreamBilling = async () => {
     accountIDs.forEach(id => probingUpstreamBilling.delete(id))
   }
 }
-const updateSchedulableInList = (accountIds: number[], schedulable: boolean) => {
-  if (accountIds.length === 0) return
-  const idSet = new Set(accountIds)
-  accounts.value = accounts.value.map((account) => (idSet.has(account.id) ? { ...account, schedulable } : account))
-}
 const normalizeBulkSchedulableResult = (
   result: {
     success?: number
@@ -2628,13 +2623,22 @@ const restoreStall = async (accountId: number) => {
     restoringStalls.delete(accountId)
   }
 }
-const handleToggleSchedulable = async (a: Account, desired?: boolean) => {
-  const nextSchedulable = desired ?? !a.schedulable
+const handleToggleSchedulable = async (a: Account, desired: boolean) => {
   togglingSchedulable.value = a.id
   try {
-    const updated = await adminAPI.accounts.setSchedulable(a.id, nextSchedulable)
-    if (updated) patchAccountInList(mergeSchedulingUpdate(a, updated))
-    else updateSchedulableInList([a.id], nextSchedulable)
+    const updated = desired
+      ? await adminAPI.accounts.setSchedulable(a.id, true, { manualResume: true })
+      : await adminAPI.accounts.setSchedulable(a.id, false)
+    if (typeof updated?.schedulable !== 'boolean') {
+      await baseReload()
+      return
+    }
+    const row = mergeSchedulingUpdate(a, updated)
+    patchAccountInList(row)
+    if (desired && (!row.schedulable || [row.rate_limit_reset_at, row.overload_until, row.temp_unschedulable_until]
+      .some(until => until && Date.parse(until) > Date.now()))) {
+      appStore.showWarning(t('admin.accounts.schedulingControl.resumeBlocked'))
+    }
     enterAutoRefreshSilentWindow()
   } catch (error) {
     console.error('Failed to toggle schedulable:', error)

@@ -22,6 +22,7 @@ const {
   refreshCredentials,
   previewUpstreamGroup,
   updateAccount,
+  setSchedulable,
   showError,
   showWarning
 } = vi.hoisted(() => ({
@@ -36,6 +37,7 @@ const {
   refreshCredentials: vi.fn(),
   previewUpstreamGroup: vi.fn(),
   updateAccount: vi.fn(),
+  setSchedulable: vi.fn(),
   showError: vi.fn(),
   showWarning: vi.fn()
 }))
@@ -52,7 +54,7 @@ vi.mock('@/api/admin', () => ({
       delete: vi.fn(),
       batchClearError: vi.fn(),
       batchRefresh: vi.fn(),
-      toggleSchedulable: vi.fn(),
+      setSchedulable,
       refreshCredentials,
       previewUpstreamGroup,
       update: updateAccount
@@ -192,6 +194,7 @@ describe('admin AccountsView lite account list', () => {
     getAllProxies.mockReset().mockResolvedValue([])
     getAllGroups.mockReset().mockResolvedValue([{ id: 7, name: 'codex', platform: 'openai' }])
     refreshCredentials.mockReset()
+    setSchedulable.mockReset()
     showError.mockReset()
     showWarning.mockReset()
   })
@@ -256,6 +259,43 @@ describe('admin AccountsView lite account list', () => {
     expect(getTeam5xStallGuard).toHaveBeenCalledTimes(2)
     expect(wrapper.findAll('dd.text-red-600')).toHaveLength(0)
     expect(wrapper.findAll('dd')[4].text()).toBe('15.0%')
+    wrapper.unmount()
+  })
+
+  it('requests manual resume only when turning a row on and removes its stale hold without losing history', async () => {
+    const track = { group_id: 7, held: true, history: [{ status: 'unknown', reason: 'upstream_error' }] }
+    const row = { ...listRow, schedulable: false, manual_schedulable: true, fingerprint_tracks: [track] }
+    listAccounts.mockResolvedValueOnce({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+    setSchedulable.mockResolvedValueOnce({ ...listRow, manual_schedulable: true })
+      .mockResolvedValueOnce({ ...listRow, schedulable: false, manual_schedulable: false })
+    const wrapper = mountView()
+    await flushPromises()
+    const toggle = wrapper.get('[data-account-name] [role="switch"]')
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(setSchedulable).toHaveBeenNthCalledWith(1, 42, true, { manualResume: true })
+    expect(toggle.attributes('aria-checked')).toBe('true')
+    expect(JSON.parse(wrapper.get('[data-test="uptime"]').text())).toEqual([{ ...track, held: false }])
+    expect(showWarning).not.toHaveBeenCalled()
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(setSchedulable).toHaveBeenNthCalledWith(2, 42, false)
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    wrapper.unmount()
+  })
+
+  it('keeps a blocked account off and explains that it cannot accept requests', async () => {
+    const row = { ...listRow, schedulable: false, manual_schedulable: false }
+    listAccounts.mockResolvedValueOnce({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+    setSchedulable.mockResolvedValueOnce({ ...row, manual_schedulable: true, status: 'error' })
+    const wrapper = mountView()
+    await flushPromises()
+    const toggle = wrapper.get('[data-account-name] [role="switch"]')
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(setSchedulable).toHaveBeenCalledWith(42, true, { manualResume: true })
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    expect(showWarning).toHaveBeenCalledWith('admin.accounts.schedulingControl.resumeBlocked')
     wrapper.unmount()
   })
 

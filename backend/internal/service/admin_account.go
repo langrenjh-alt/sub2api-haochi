@@ -1665,7 +1665,21 @@ func (s *adminServiceImpl) SetAccountError(ctx context.Context, id int64, errorM
 	return nil
 }
 
+// ManualSchedulingResumer is reserved for the individual admin switch. Inventory
+// automation and bulk edits must continue to respect existing monitoring holds.
+type ManualSchedulingResumer interface {
+	ResumeAccountScheduling(context.Context, int64) (*Account, error)
+}
+
+func (s *adminServiceImpl) ResumeAccountScheduling(ctx context.Context, id int64) (*Account, error) {
+	return s.setAccountSchedulable(ctx, id, true, true)
+}
+
 func (s *adminServiceImpl) SetAccountSchedulable(ctx context.Context, id int64, schedulable bool) (*Account, error) {
+	return s.setAccountSchedulable(ctx, id, schedulable, false)
+}
+
+func (s *adminServiceImpl) setAccountSchedulable(ctx context.Context, id int64, schedulable, manualResume bool) (*Account, error) {
 	// B2-③ 保存期无价门禁：手动启用调度（false→true）与保存路径的「启用」是同一
 	// 调度准入开关，ollama_cloud 账号必须先过门禁，否则存量不合规账号可被一键放量
 	// （评审收口）。判定复用 ollamaCloudSchedulableBySave（active + Schedulable），
@@ -1681,7 +1695,17 @@ func (s *adminServiceImpl) SetAccountSchedulable(ctx context.Context, id int64, 
 			}
 		}
 	}
-	if err := s.accountRepo.SetSchedulable(ctx, id, schedulable); err != nil {
+	if manualResume {
+		resumer, ok := s.accountRepo.(interface {
+			ResumeScheduling(context.Context, int64) error
+		})
+		if !ok {
+			return nil, errors.New("manual account resume unavailable")
+		}
+		if err := resumer.ResumeScheduling(ctx, id); err != nil {
+			return nil, err
+		}
+	} else if err := s.accountRepo.SetSchedulable(ctx, id, schedulable); err != nil {
 		return nil, err
 	}
 	updated, err := s.accountRepo.GetByID(ctx, id)
