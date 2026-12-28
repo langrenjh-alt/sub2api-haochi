@@ -161,11 +161,5 @@ func (s *fingerprintStore) History(ctx context.Context, ids []int64) (map[int64]
 		}
 		out[id] = append(out[id], t)
 	}
-	if err := rows.Err(); err != nil {
-		return out, err
-	}
-	if service.CandyCompareEnabled() {
-		s.appendCandyHistory(ctx, out)
-	}
-	return out, nil
+	return out, rows.Err()
 }
