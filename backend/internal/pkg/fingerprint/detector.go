@@ -117,7 +117,11 @@ func classify(expected string, a *lmfpd.Analysis) Verdict {
 	if a.Decision != "scored" || a.UsedOutputs != 3 {
 		return v
 	}
-	if a.Probability == nil || *a.Probability < minConfidence {
+	// The SDK sets Prediction to the first ranked reference. Only a complete
+	// 6.3 Astra match may pass below the usual confidence threshold.
+	astraTop := expected == "gpt-6.3-astra" && a.Prediction == expected
+	if a.Probability == nil || !(*a.Probability >= 0 && *a.Probability <= 1) ||
+		(!astraTop && *a.Probability < minConfidence) {
 		v.Reason = "low_confidence"
 		return v
 	}

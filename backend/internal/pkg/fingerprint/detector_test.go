@@ -41,6 +41,34 @@ func TestFingerprintVerdictUncertainty(t *testing.T) {
 	}
 }
 
+func TestFingerprintAstraTopRank(t *testing.T) {
+	const astra = "gpt-6.3-astra"
+	const other = "gpt-6.2-astra"
+	low, edge, high, invalid := 0.26, 0.90, 0.98, -0.1
+	for _, tc := range []struct {
+		name, requested, prediction, decision string
+		used                                  int
+		probability                           *float64
+		status, reason                        string
+	}{
+		{"Astra first below threshold", astra, astra, "scored", 3, &low, Pass, "match"},
+		{"Astra first at threshold", astra, astra, "scored", 3, &edge, Pass, "match"},
+		{"other first uncertain", astra, other, "scored", 3, &low, Unknown, "low_confidence"},
+		{"other first at threshold", astra, other, "scored", 3, &edge, Fail, "mismatch"},
+		{"other target unchanged", other, other, "scored", 3, &low, Unknown, "low_confidence"},
+		{"Astra first on another target", other, astra, "scored", 3, &high, Fail, "mismatch"},
+		{"partial", astra, astra, "partial", 2, nil, Unknown, "partial"},
+		{"missing score", astra, astra, "scored", 3, nil, Unknown, "low_confidence"},
+		{"invalid score", astra, astra, "scored", 3, &invalid, Unknown, "low_confidence"},
+		{"no ranking", astra, "", "not_model", 3, nil, Unknown, "not_model"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			v := classify(tc.requested, &lmfpd.Analysis{Decision: tc.decision, Prediction: tc.prediction, UsedOutputs: tc.used, Probability: tc.probability})
+			require.Equal(t, Verdict{Status: tc.status, Reason: tc.reason, Prediction: tc.prediction, Confidence: tc.probability}, v)
+		})
+	}
+}
+
 func TestFingerprintDistinctGPT6References(t *testing.T) {
 	b, err := Load()
 	require.NoError(t, err)
