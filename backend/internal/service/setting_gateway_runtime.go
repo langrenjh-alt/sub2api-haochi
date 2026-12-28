@@ -54,6 +54,7 @@ const backendModeDBTimeout = 5 * time.Second
 
 // cachedGatewayForwardingSettings 缓存网关转发行为设置（进程内缓存，60s TTL）
 type cachedGatewayForwardingSettings struct {
+	happyFirstToken                  happyFirstTokenRules
 	earlyStream                      openAIEarlyStreamConfig
 	openAITTFTMode                   string
 	fingerprintUnification           bool
@@ -864,6 +865,7 @@ func (s *SettingService) IsBackendModeEnabled(ctx context.Context) bool {
 }
 
 type gatewayForwardingSettingsResult struct {
+	happyFirstToken                                                                       happyFirstTokenRules
 	earlyStream                                                                           openAIEarlyStreamConfig
 	openAITTFTMode                                                                        string
 	fp, mp, cch, claudeOAuthSystemPromptInjection, cacheTTL1h, rewriteMessageCacheControl bool
@@ -875,6 +877,7 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 	if cached, ok := gatewayForwardingCache.Load().(*cachedGatewayForwardingSettings); ok && cached != nil {
 		if time.Now().UnixNano() < cached.expiresAt {
 			return gatewayForwardingSettingsResult{
+				happyFirstToken:                  cached.happyFirstToken,
 				earlyStream:                      cached.earlyStream,
 				openAITTFTMode:                   cached.openAITTFTMode,
 				fp:                               cached.fingerprintUnification,
@@ -893,6 +896,7 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 		if cached, ok := gatewayForwardingCache.Load().(*cachedGatewayForwardingSettings); ok && cached != nil {
 			if time.Now().UnixNano() < cached.expiresAt {
 				return gatewayForwardingSettingsResult{
+					happyFirstToken:                  cached.happyFirstToken,
 					earlyStream:                      cached.earlyStream,
 					openAITTFTMode:                   cached.openAITTFTMode,
 					fp:                               cached.fingerprintUnification,
@@ -910,6 +914,7 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 		dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gatewayForwardingDBTimeout)
 		defer cancel()
 		values, err := s.settingRepo.GetMultiple(dbCtx, []string{
+			SettingKeyHappyFirstTokenSettings,
 			SettingKeyOpenAITTFTMode, SettingKeyOpenAIEarlyStreamEnabled, SettingKeyOpenAIEarlyStreamMode, SettingKeyOpenAIEarlyStreamDelayMS,
 			SettingKeyEnableFingerprintUnification,
 			SettingKeyEnableMetadataPassthrough,
@@ -936,6 +941,7 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 			})
 			return gatewayForwardingSettingsResult{openAITTFTMode: OpenAITTFTModeSemantic, fp: true, claudeOAuthSystemPromptInjection: true, rewriteMessageCacheControl: s.defaultRewriteMessageCacheControl(), clientDatelineNormalization: true}, nil
 		}
+		happyFirstToken := parseHappyFirstTokenSettings(values[SettingKeyHappyFirstTokenSettings]).rules()
 		ttftMode := normalizeOpenAITTFTMode(values[SettingKeyOpenAITTFTMode])
 		fp := true
 		if v, ok := values[SettingKeyEnableFingerprintUnification]; ok && v != "" {
@@ -959,6 +965,7 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 			clientDatelineNormalization = v == "true"
 		}
 		gatewayForwardingCache.Store(&cachedGatewayForwardingSettings{
+			happyFirstToken:                  happyFirstToken,
 			earlyStream:                      parseOpenAIEarlyStreamConfig(values),
 			openAITTFTMode:                   ttftMode,
 			fingerprintUnification:           fp,
@@ -973,6 +980,7 @@ func (s *SettingService) getGatewayForwardingSettingsCached(ctx context.Context)
 			expiresAt:                        time.Now().Add(gatewayForwardingCacheTTL).UnixNano(),
 		})
 		return gatewayForwardingSettingsResult{
+			happyFirstToken:                  happyFirstToken,
 			earlyStream:                      parseOpenAIEarlyStreamConfig(values),
 			openAITTFTMode:                   ttftMode,
 			fp:                               fp,

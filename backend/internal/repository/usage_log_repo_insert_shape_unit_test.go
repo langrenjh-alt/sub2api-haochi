@@ -43,6 +43,7 @@ func requireStaticInsertMatchesArgTypes(t *testing.T, query string) {
 	require.Len(t, m, 3, "unrecognised INSERT shape:\n%s", query)
 
 	want := len(usageLogInsertArgTypes)
+	require.Equal(t, strings.TrimPrefix(usageLogSelectColumns, "id, "), strings.Join(strings.Fields(m[1]), " "))
 	columns := 0
 	for _, col := range strings.Split(m[1], ",") {
 		if strings.TrimSpace(col) != "" {
@@ -129,7 +130,7 @@ func TestPrepareUsageLogInsert_UpstreamRequestIDArgWiring(t *testing.T) {
 	})
 	require.Len(t, prepared.args, len(usageLogInsertArgTypes))
 
-	idx := len(prepared.args) - 7
+	idx := usageLogInsertArgIndex(t, "upstream_request_id")
 	arg, ok := prepared.args[idx].(sql.NullString)
 	require.True(t, ok, "upstream_request_id arg should be sql.NullString, got %T", prepared.args[idx])
 	require.True(t, arg.Valid)
@@ -142,4 +143,27 @@ func TestPrepareUsageLogInsert_UpstreamRequestIDArgWiring(t *testing.T) {
 	require.False(t, nullArg.Valid, "absent upstream request id must be NULL")
 
 	require.Contains(t, usageLogSelectColumns, "upstream_request_id")
+}
+
+func TestUsageLogTimingBatchInsertOrder(t *testing.T) {
+	responseMs, textMs := 0, 713
+	prepared := prepareUsageLogInsert(&service.UsageLog{
+		FirstResponseMs: &responseMs, FirstTextMs: &textMs,
+	})
+	columns := strings.TrimPrefix(usageLogSelectColumns, "id, ")
+	require.True(t, strings.HasSuffix(columns, ", first_response_ms, first_text_ms"))
+	n := len(usageLogInsertArgTypes)
+	require.Equal(t, []string{"integer", "integer"}, usageLogInsertArgTypes[n-2:])
+	batch, args := buildUsageLogBatchInsertQuery([]string{"key"}, map[string]usageLogInsertPrepared{"key": prepared})
+	best, bestArgs := buildUsageLogBestEffortInsertQuery([]usageLogInsertPrepared{prepared})
+	require.Len(t, args, n+1)
+	require.Len(t, bestArgs, n)
+	for _, q := range []string{batch, best} {
+		// Input CTE, INSERT and SELECT must agree on the entire column order.
+		require.Equal(t, 3, strings.Count(strings.Join(strings.Fields(q), " "), columns))
+	}
+	for _, values := range [][]any{args, bestArgs} {
+		require.Equal(t, sql.NullInt64{Valid: true}, values[len(values)-2])
+		require.Equal(t, sql.NullInt64{Int64: 713, Valid: true}, values[len(values)-1])
+	}
 }

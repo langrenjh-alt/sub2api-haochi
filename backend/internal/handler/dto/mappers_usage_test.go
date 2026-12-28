@@ -398,3 +398,25 @@ func TestUsageLogApplyResponseModel(t *testing.T) {
 		})
 	}
 }
+
+func TestUsageLogFromService_ResponseAndTextTiming(t *testing.T) {
+	t.Parallel()
+	token, response, text := 419, 0, 713
+	log := &service.UsageLog{FirstTokenMs: &token, FirstResponseMs: &response, FirstTextMs: &text}
+	for _, dto := range []any{UsageLogFromService(log), UsageLogFromServiceAdmin(log)} {
+		data, err := json.Marshal(dto)
+		require.NoError(t, err)
+		var fields map[string]json.RawMessage
+		require.NoError(t, json.Unmarshal(data, &fields))
+		require.Equal(t, "419", string(fields["first_token_ms"]))
+		require.Equal(t, "0", string(fields["first_response_ms"]))
+		require.Equal(t, "713", string(fields["first_text_ms"]))
+	}
+	log.FirstResponseMs, log.FirstTextMs = nil, nil
+	for _, dto := range []any{UsageLogFromService(log), UsageLogFromServiceAdmin(log)} {
+		data, err := json.Marshal(dto)
+		require.NoError(t, err)
+		require.NotContains(t, string(data), "first_response_ms")
+		require.NotContains(t, string(data), "first_text_ms")
+	}
+}

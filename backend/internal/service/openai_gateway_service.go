@@ -296,6 +296,8 @@ type OpenAIForwardResult struct {
 	ResponseHeaders       http.Header
 	Duration              time.Duration
 	FirstTokenMs          *int
+	FirstResponseMs       *int
+	FirstTextMs           *int
 	// Reference-event timing is for display only, separate from scheduling TTFT.
 	DisplayFirstTokenMs *int
 	ClientDisconnect    bool

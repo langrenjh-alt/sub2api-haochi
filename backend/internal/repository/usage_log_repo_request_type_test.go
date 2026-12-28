@@ -6,6 +6,7 @@ import (
 	"database/sql/driver"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,27 +17,44 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// usageLogSelectColumns includes the generated id before the INSERT arguments.
+func usageLogInsertArgIndex(t *testing.T, name string) int {
+	t.Helper()
+	columns := strings.Split(usageLogSelectColumns, ",")
+	require.Len(t, columns, len(usageLogInsertArgTypes)+1)
+	for i, col := range columns[1:] {
+		if strings.TrimSpace(col) == name {
+			return i
+		}
+	}
+	t.Fatalf("missing usage log column %s", name)
+	return -1
+}
+
 func TestUsageLogRepositoryCreateSyncRequestTypeAndLegacyFields(t *testing.T) {
 	db, mock := newSQLMock(t)
 	repo := &usageLogRepository{sql: db}
 
 	createdAt := time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC)
+	responseMs, textMs := 0, 713
 	log := &service.UsageLog{
-		UserID:         1,
-		APIKeyID:       2,
-		AccountID:      3,
-		RequestID:      "req-1",
-		Model:          "gpt-5",
-		RequestedModel: "gpt-5",
-		InputTokens:    10,
-		OutputTokens:   20,
-		TotalCost:      1,
-		ActualCost:     1,
-		BillingType:    service.BillingTypeBalance,
-		RequestType:    service.RequestTypeWSV2,
-		Stream:         false,
-		OpenAIWSMode:   false,
-		CreatedAt:      createdAt,
+		UserID:          1,
+		APIKeyID:        2,
+		AccountID:       3,
+		RequestID:       "req-1",
+		FirstResponseMs: &responseMs,
+		FirstTextMs:     &textMs,
+		Model:           "gpt-5",
+		RequestedModel:  "gpt-5",
+		InputTokens:     10,
+		OutputTokens:    20,
+		TotalCost:       1,
+		ActualCost:      1,
+		BillingType:     service.BillingTypeBalance,
+		RequestType:     service.RequestTypeWSV2,
+		Stream:          false,
+		OpenAIWSMode:    false,
+		CreatedAt:       createdAt,
 	}
 
 	mock.ExpectQuery("INSERT INTO usage_logs").
@@ -105,7 +123,8 @@ func TestUsageLogRepositoryCreateSyncRequestTypeAndLegacyFields(t *testing.T) {
 			log.CacheCreation30mTokens,
 			log.CacheCreation12hTokens,
 			createdAt,
- nil, // usage_settlement
+			nil,                // usage_settlement
+			responseMs, textMs, // first_response_ms, first_text_ms
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(int64(99), createdAt))
 
@@ -203,7 +222,8 @@ func TestUsageLogRepositoryCreate_PersistsServiceTier(t *testing.T) {
 			log.CacheCreation30mTokens,
 			log.CacheCreation12hTokens,
 			createdAt,
- nil, // usage_settlement
+			nil,      // usage_settlement
+			nil, nil, // first_response_ms, first_text_ms
 		).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow(int64(100), createdAt))
 
@@ -284,8 +304,9 @@ func TestPrepareUsageLogInsert_PersistsNativeCompactionV2WithoutChangingRequestT
 	prepared := prepareUsageLogInsert(log)
 
 	require.Len(t, prepared.args, len(usageLogInsertArgTypes))
-	require.Equal(t, "boolean", usageLogInsertArgTypes[len(usageLogInsertArgTypes)-5])
-	require.Equal(t, true, prepared.args[len(prepared.args)-5])
+	idx := usageLogInsertArgIndex(t, "native_compaction_v2")
+	require.Equal(t, "boolean", usageLogInsertArgTypes[idx])
+	require.Equal(t, true, prepared.args[idx])
 	require.Equal(t, int16(service.RequestTypeStream), prepared.args[30])
 	require.Equal(t, service.RequestTypeStream, log.RequestType)
 	require.True(t, log.Stream)
@@ -969,9 +990,15 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			0,     // cache_creation_30m_tokens
 			0,     // cache_creation_12h_tokens
 			now,
- sql.NullString{}, // usage_settlement
+			sql.NullString{},                                                   // usage_settlement
+			sql.NullInt64{Valid: true}, sql.NullInt64{Int64: 713, Valid: true}, // first_response_ms, first_text_ms
 		}})
 		require.NoError(t, err)
+		require.NotNil(t, log.FirstResponseMs)
+		require.Zero(t, *log.FirstResponseMs)
+		require.NotNil(t, log.FirstTextMs)
+		require.Equal(t, 713, *log.FirstTextMs)
+		require.Nil(t, log.FirstTokenMs)
 		require.Equal(t, 2, log.ImageCount)
 		require.NotNil(t, log.ImageSize)
 		require.Equal(t, "4K", *log.ImageSize)
@@ -1052,11 +1079,15 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			0,                 // cache_creation_30m_tokens
 			0,                 // cache_creation_12h_tokens
 			now,
- sql.NullString{}, // usage_settlement
+			sql.NullString{},                                       // usage_settlement
+			sql.NullInt64{Int64: 27, Valid: true}, sql.NullInt64{}, // first_response_ms, first_text_ms
 		}})
 		require.NoError(t, err)
 		require.NotNil(t, log.ServiceTier)
 		require.Equal(t, "priority", *log.ServiceTier)
+		require.NotNil(t, log.FirstResponseMs)
+		require.Equal(t, 27, *log.FirstResponseMs)
+		require.Nil(t, log.FirstTextMs)
 		require.Equal(t, service.RequestTypeWSV2, log.RequestType)
 		require.True(t, log.Stream)
 		require.True(t, log.OpenAIWSMode)
@@ -1118,10 +1149,13 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			0,                 // cache_creation_30m_tokens
 			0,                 // cache_creation_12h_tokens
 			now,
- sql.NullString{}, // usage_settlement
+			sql.NullString{},                 // usage_settlement
+			sql.NullInt64{}, sql.NullInt64{}, // first_response_ms, first_text_ms
 		}})
 		require.NoError(t, err)
 		require.NotNil(t, log.ServiceTier)
+		require.Nil(t, log.FirstResponseMs)
+		require.Nil(t, log.FirstTextMs)
 		require.Equal(t, "flex", *log.ServiceTier)
 		require.Equal(t, service.RequestTypeStream, log.RequestType)
 		require.True(t, log.Stream)
@@ -1185,7 +1219,8 @@ func TestScanUsageLogRequestTypeAndLegacyFallback(t *testing.T) {
 			0,                 // cache_creation_30m_tokens
 			0,                 // cache_creation_12h_tokens
 			now,
- sql.NullString{}, // usage_settlement
+			sql.NullString{},                 // usage_settlement
+			sql.NullInt64{}, sql.NullInt64{}, // first_response_ms, first_text_ms
 		}})
 		require.NoError(t, err)
 		require.NotNil(t, log.ServiceTier)

@@ -676,6 +676,8 @@ type UsageLog struct {
 	NativeCompactionV2 bool `json:"native_compaction_v2"`
 	DurationMs         *int `json:"duration_ms"`
 	FirstTokenMs       *int `json:"first_token_ms"`
+	FirstResponseMs    *int `json:"first_response_ms,omitempty"`
+	FirstTextMs        *int `json:"first_text_ms,omitempty"`
 
 	// 图片生成字段
 	ImageCount         int            `json:"image_count"`

@@ -236,6 +236,7 @@ type SystemSettings struct {
 	BackendModeEnabled bool
 
 	// Gateway forwarding behavior
+	HappyFirstTokenSettings                HappyFirstTokenSettings
 	OpenAITTFTMode                         string // Responses first_token_ms 统计口径（默认 semantic）
 	OpenAIEarlyStreamEnabled               bool
 	OpenAIEarlyStreamMode                  string

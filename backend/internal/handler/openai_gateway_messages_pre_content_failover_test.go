@@ -84,6 +84,7 @@ type preContentFailoverScenario struct {
 	respond     func(call int) (*http.Response, error)
 	passthrough *service.ErrorPassthroughService
 	requestBody string
+	settings    *service.SettingService
 }
 
 func preContentAccounts(count int) []service.Account {
@@ -113,6 +114,11 @@ func servePreContentFailoverMessages(t *testing.T, accountCount int) (*httptest.
 
 func serveMessagesScenario(t *testing.T, sc preContentFailoverScenario) (*httptest.ResponseRecorder, *preContentFailoverUpstream) {
 	t.Helper()
+	return servePreContentScenario(t, "/v1/messages", sc)
+}
+
+func servePreContentScenario(t *testing.T, path string, sc preContentFailoverScenario) (*httptest.ResponseRecorder, *preContentFailoverUpstream) {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	groupID := int64(9101)
 	repo := &grokCredentialHandlerRepo{accounts: sc.accounts, missingOnGet: map[int64]bool{}}
@@ -126,7 +132,7 @@ func serveMessagesScenario(t *testing.T, sc preContentFailoverScenario) (*httpte
 	gateway := service.NewOpenAIGatewayService(
 		repo, nil, nil, nil, nil, nil, nil, cfg, nil, nil,
 		service.NewBillingService(cfg, nil), nil, billingCache, upstream,
-		&service.DeferredService{}, nil, nil, nil, nil, nil, nil, nil,
+		&service.DeferredService{}, nil, nil, nil, nil, nil, sc.settings, nil,
 	)
 	cache := &concurrencyCacheMock{
 		acquireUserSlotFn:    func(context.Context, int64, int, string) (bool, error) { return true, nil },
@@ -146,13 +152,14 @@ func serveMessagesScenario(t *testing.T, sc preContentFailoverScenario) (*httpte
 		c.Next()
 	})
 	router.POST("/v1/messages", h.Messages)
+	router.POST("/v1/responses", h.Responses)
 
 	rec := httptest.NewRecorder()
 	requestBody := sc.requestBody
 	if requestBody == "" {
 		requestBody = `{"model":"gpt-5.4","max_tokens":32,"messages":[{"role":"user","content":"hello"}],"stream":true}`
 	}
-	req := httptest.NewRequest(http.MethodPost, "/v1/messages", bytes.NewBufferString(requestBody))
+	req := httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(requestBody))
 	req.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(rec, req)
 	return rec, upstream

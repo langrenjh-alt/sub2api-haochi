@@ -860,6 +860,7 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 
 	// Gateway forwarding behavior (defaults: fingerprint=true, metadata_passthrough=false,
 	// cch_signing=false, claude_oauth_system_prompt_injection=true)
+	result.HappyFirstTokenSettings = parseHappyFirstTokenSettings(settings[SettingKeyHappyFirstTokenSettings])
 	early := parseOpenAIEarlyStreamConfig(settings)
 	result.OpenAIEarlyStreamEnabled = early.Enabled
 	result.OpenAIEarlyStreamMode = early.Mode

@@ -578,6 +578,8 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	usageLog.OpenAIWSMode = result.OpenAIWSMode
 	usageLog.DurationMs = &durationMs
 	usageLog.FirstTokenMs = result.FirstTokenMs
+	usageLog.FirstResponseMs = result.FirstResponseMs
+	usageLog.FirstTextMs = result.FirstTextMs
 	if result.DisplayFirstTokenMs != nil {
 		usageLog.FirstTokenMs = result.DisplayFirstTokenMs
 	}

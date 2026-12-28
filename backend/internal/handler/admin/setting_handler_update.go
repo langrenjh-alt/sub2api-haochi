@@ -242,6 +242,8 @@ type UpdateSettingsRequest struct {
 	// Backend Mode
 	BackendModeEnabled bool `json:"backend_mode_enabled"`
 
+	HappyFirstTokenSettings *service.HappyFirstTokenSettings `json:"happy_first_token_settings"`
+
 	// Gateway forwarding behavior
 	OpenAITTFTMode                         *string `json:"openai_ttft_mode"`
 	OpenAIEarlyStreamEnabled               *bool   `json:"openai_early_stream_enabled"`
@@ -519,6 +521,10 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
+	}
+	if req.HappyFirstTokenSettings == nil {
+		omitted[service.SettingKeyHappyFirstTokenSettings] = struct{}{}
+		req.HappyFirstTokenSettings = &previousSettings.HappyFirstTokenSettings
 	}
 	previousAuthSourceDefaults, err := h.settingService.GetAuthSourceDefaultSettings(c.Request.Context())
 	if err != nil {
@@ -1722,6 +1728,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.EnableFingerprintUnification
 		}(),
+		HappyFirstTokenSettings: *req.HappyFirstTokenSettings,
 		OpenAIEarlyStreamEnabled: func() bool {
 			if req.OpenAIEarlyStreamEnabled != nil {
 				return *req.OpenAIEarlyStreamEnabled
@@ -2372,6 +2379,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		MaxClaudeCodeVersion:                                   updatedSettings.MaxClaudeCodeVersion,
 		AllowUngroupedKeyScheduling:                            updatedSettings.AllowUngroupedKeyScheduling,
 		BackendModeEnabled:                                     updatedSettings.BackendModeEnabled,
+		HappyFirstTokenSettings:                                updatedSettings.HappyFirstTokenSettings,
 		EnableFingerprintUnification:                           updatedSettings.EnableFingerprintUnification,
 		EnableMetadataPassthrough:                              updatedSettings.EnableMetadataPassthrough,
 		EnableCCHSigning:                                       updatedSettings.EnableCCHSigning,

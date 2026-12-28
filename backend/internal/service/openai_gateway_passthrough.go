@@ -407,7 +407,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		}
 
 		upstreamStart := time.Now()
-		resp, err = s.doOpenAIUpstream(upstreamReq, proxyURL, account)
+		resp, err = s.doHappyUpstream(c, upstreamReq, proxyURL, account)
 		SetOpsLatencyMs(c, OpsUpstreamLatencyMsKey, time.Since(upstreamStart).Milliseconds())
 		if err != nil {
 			if resp != nil && resp.Body != nil {
@@ -518,6 +518,10 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		if reqStream {
 			result, handleErr := s.handleStreamingResponsePassthrough(ctx, resp, c, account, startTime, reqModel, actualModel)
 			if handleErr != nil {
+				if HappyReplayBlocked(c) {
+					_ = resp.Body.Close()
+					return nil, handleErr
+				}
 				if _, matched := openAIAuthBackendFailure(handleErr); matched {
 					_ = resp.Body.Close()
 					retry, waitErr := retryOpenAIAuthBackendOverload(ctx, c, &authBackendRetried)
@@ -2478,9 +2482,10 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 	if observer == nil {
 		observer = beginUpstreamResponseModelObservation(c)
 	}
+	ack := happyFor(c, account)
 	earlyControlFilter := s.newOpenAIEarlyControlFilter(c, account)
 	responseHeaders := c.Writer.Header()
-	if earlyControlFilter != nil {
+	if earlyControlFilter != nil || ack != nil {
 		// A leading status event may outlive this account attempt. Do not commit
 		// attempt-specific HTTP headers before the attempt produces output.
 		responseHeaders = make(http.Header)
@@ -2490,7 +2495,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 		responseHeaders.Set("x-request-id", v)
 	}
 	applyAttemptResponseHeaders := func() {
-		if earlyControlFilter == nil || c.Writer.Written() {
+		if (earlyControlFilter == nil && ack == nil) || c.Writer.Written() {
 			return
 		}
 		for key, values := range responseHeaders {
@@ -2643,8 +2648,29 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 	scanner.Buffer(scanBuf[:0], maxLineSize)
 	scanner.Split(newBoundedSSESplit(s.cfg, maxLineSize, nil))
 	defer putSSEScannerBuf64K(scanBuf)
+	var source openAIEarlyScanner = newOpenAISSEJSONDocumentScanner(scanner)
+	notice := ack.streamTimer(c, resp)
+	if ack != nil && ack.writeErr != nil {
+		clientDisconnected = true
+	}
+	if notice.enabled() {
+		// Only read ahead on the raw scanner. The control filter and the
+		// acknowledgement callback both run on the original writer goroutine.
+		// Continue draining metered output if the client disconnects.
+		notice.ctx = context.WithoutCancel(notice.ctx)
+		timed := newOpenAITimedScanner(source, resp.Body, notice, func() {
+			if !clientDisconnected && !clientOutputStarted && !sawTerminalEvent && !sawFailedEvent && !sawBareError {
+				ack.emit(c, false)
+				if ack.writeErr != nil {
+					clientDisconnected = true
+				}
+			}
+		})
+		defer timed.Close()
+		source = timed
+	}
 	documentScanner := &openAIEarlyControlScanner{
-		source: newOpenAISSEJSONDocumentScanner(scanner),
+		source: source,
 		filter: earlyControlFilter,
 		emit: func(frame string) {
 			if displayFirstTokenMs == nil && ttftMode == OpenAITTFTModeSemantic {
@@ -2716,6 +2742,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 				}
 			}
 			eventType := effectiveOpenAISSEEventType(dataBytes, rawEventType)
+			ack.observe(c, dataBytes, eventType)
 			createdAtTracker.Observe(dataBytes, eventType)
 			if codexFailureTerminal && sawBareError && !sawResponseFailed && eventType != "response.failed" {
 				suppressCurrentEvent = true
@@ -2728,7 +2755,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 				capacityFailoverSuppressedLogged = true
 			}
 			cyberHit := false
-			if (eventType == "response.failed" || eventType == "error") && isOpenAIAuthBackendOverloadForAccount(account, 0, dataBytes) {
+			if (eventType == "response.failed" || eventType == "error") && !HappyReplayBlocked(c) && isOpenAIAuthBackendOverloadForAccount(account, 0, dataBytes) {
 				return resultWithUsage(), newOpenAIAuthBackendFailure(c, account, resp.StatusCode, resp.Header, dataBytes)
 			}
 			if eventType == "response.failed" || eventType == "error" {
@@ -2761,7 +2788,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 						UpstreamOutTok: usage.OutputTokens,
 					})
 				}
-				outputStarted := openAIStreamClientOutputStarted(c, clientOutputStarted)
+				outputStarted := openAIStreamClientOutputStarted(c, clientOutputStarted) || HappyReplayBlocked(c)
 				if !outputStarted && !cyberHit {
 					if compactErr := newOpenAICompactFallbackSignal(c, dataBytes, failedMessage); compactErr != nil {
 						return resultWithUsage(), compactErr
@@ -2841,6 +2868,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 			}
 			lineStartsClientOutput = forceFlushFailedEvent || openAIStreamDataStartsClientOutput(trimmedData, eventType)
 			if lineStartsClientOutput && trimmedData != "[DONE]" && !openAIStreamEventTypeIsTerminal(eventType) {
+				ack.output()
 				semanticOutputSeen = true
 			}
 			// OpenAI Responses streams that terminate with an empty

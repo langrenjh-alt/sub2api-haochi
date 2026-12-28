@@ -468,6 +468,14 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 	updates[SettingKeyBackendModeEnabled] = strconv.FormatBool(settings.BackendModeEnabled)
 
 	// Gateway forwarding behavior
+	if err := settings.HappyFirstTokenSettings.validate(); err != nil {
+		return nil, infraerrors.BadRequest("INVALID_HAPPY_FIRST_TOKEN_SETTINGS", err.Error())
+	}
+	happyFirstTokenJSON, err := json.Marshal(settings.HappyFirstTokenSettings)
+	if err != nil {
+		return nil, fmt.Errorf("marshal %s: %w", SettingKeyHappyFirstTokenSettings, err)
+	}
+	updates[SettingKeyHappyFirstTokenSettings] = string(happyFirstTokenJSON)
 	mode := normalizeOpenAITTFTMode(settings.OpenAITTFTMode)
 	if strings.TrimSpace(settings.OpenAITTFTMode) != "" && strings.ToLower(strings.TrimSpace(settings.OpenAITTFTMode)) != OpenAITTFTModeSemantic && strings.ToLower(strings.TrimSpace(settings.OpenAITTFTMode)) != OpenAITTFTModeVisible {
 		return nil, fmt.Errorf("%s must be one of: %s/%s", SettingKeyOpenAITTFTMode, OpenAITTFTModeSemantic, OpenAITTFTModeVisible)
@@ -724,6 +732,7 @@ func (s *SettingService) refreshCachedSettings(settings *SystemSettings) {
 	})
 	gatewayForwardingSF.Forget("gateway_forwarding")
 	gatewayForwardingCache.Store(&cachedGatewayForwardingSettings{
+		happyFirstToken:                  settings.HappyFirstTokenSettings.rules(),
 		earlyStream:                      earlyStreamConfigFromSettings(settings),
 		openAITTFTMode:                   normalizeOpenAITTFTMode(settings.OpenAITTFTMode),
 		fingerprintUnification:           settings.EnableFingerprintUnification,

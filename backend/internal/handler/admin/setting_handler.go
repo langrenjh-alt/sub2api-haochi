@@ -289,6 +289,7 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		MaxClaudeCodeVersion:                                   settings.MaxClaudeCodeVersion,
 		AllowUngroupedKeyScheduling:                            settings.AllowUngroupedKeyScheduling,
 		BackendModeEnabled:                                     settings.BackendModeEnabled,
+		HappyFirstTokenSettings:                                settings.HappyFirstTokenSettings,
 		OpenAIEarlyStreamEnabled:                               settings.OpenAIEarlyStreamEnabled,
 		OpenAIEarlyStreamMode:                                  settings.OpenAIEarlyStreamMode,
 		OpenAIEarlyStreamDelayMS:                               settings.OpenAIEarlyStreamDelayMS,

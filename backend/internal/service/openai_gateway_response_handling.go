@@ -68,6 +68,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 	}
 	guardFirstOutput := firstOutputTimeout > 0
 	stageFirstOutput := account != nil && account.Platform == PlatformOpenAI
+	ack := happyFor(c, account)
 	earlyControlFilter := s.newOpenAIEarlyControlFilter(c, account)
 	var attemptResponseHeaders http.Header
 	if stageFirstOutput {
@@ -559,6 +560,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 		if data, ok := extractOpenAISSEDataLine(line); ok {
 			dataBytes := []byte(data)
 			eventType := effectiveOpenAISSEEventType(dataBytes, pendingSSEEventType)
+			ack.observe(c, dataBytes, eventType)
 			if keepaliveEventDirect || forwardsKeepaliveDirect(eventType) {
 				keepaliveEventDirect = true
 				eventInProgress = true
@@ -601,7 +603,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 				capacityFailoverSuppressedLogged = true
 			}
 			cyberHit := false
-			if (eventType == "response.failed" || eventType == "error") && isOpenAIAuthBackendOverloadForAccount(account, 0, dataBytes) {
+			if (eventType == "response.failed" || eventType == "error") && !HappyReplayBlocked(c) && isOpenAIAuthBackendOverloadForAccount(account, 0, dataBytes) {
 				streamEarlyErr = newOpenAIAuthBackendFailure(c, account, resp.StatusCode, resp.Header, dataBytes)
 				return
 			}
@@ -634,7 +636,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 						UpstreamOutTok: usage.OutputTokens,
 					})
 				}
-				outputStarted := openAIStreamClientOutputStarted(c, clientOutputStarted)
+				outputStarted := openAIStreamClientOutputStarted(c, clientOutputStarted) || HappyReplayBlocked(c)
 				if !outputStarted && !cyberHit {
 					if compactErr := newOpenAICompactFallbackSignal(c, dataBytes, failedMessage); compactErr != nil {
 						sawFailedEvent = true
@@ -779,6 +781,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 				}
 			}
 			if startsClientOutput && !openAIStreamEventTypeIsTerminal(eventType) {
+				ack.output()
 				responsesSemanticOutputSeen = true
 			}
 			// OpenAI Responses streams that terminate with a
@@ -938,8 +941,13 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 		}
 	}
 
-	// 无超时/无 keepalive 的常见路径走同步扫描，减少 goroutine 与 channel 开销。
-	if streamInterval <= 0 && keepaliveInterval <= 0 && firstOutputTimeout <= 0 {
+	// Use the existing asynchronous loop only if a deadline is still pending.
+	notice := ack.streamTimer(c, resp)
+	defer notice.close()
+	if ack != nil && ack.writeErr != nil {
+		clientDisconnected = true
+	}
+	if !notice.enabled() && streamInterval <= 0 && keepaliveInterval <= 0 && firstOutputTimeout <= 0 {
 		defer putSSEScannerBuf64K(scanBuf)
 		for documentScanner.Scan() {
 			processSSELine(documentScanner.Text(), true)
@@ -1026,6 +1034,17 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 	defer close(done)
 
 	for {
+		// A direct keepalive has already written part of an SSE event. Keep
+		// the timer due until its blank line has been written and flushed.
+		if notice.due && !keepaliveEventDirect {
+			notice.due = false
+			if !clientDisconnected && !clientOutputStarted && !sawTerminalEvent && !sawFailedEvent && !eventShouldFlush && !sawBareError {
+				ack.emit(c, false)
+				if ack.writeErr != nil {
+					clientDisconnected = true
+				}
+			}
+		}
 		select {
 		case ev, ok := <-events:
 			if ok {
@@ -1058,6 +1077,8 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 				return finalizeStream()
 			}
 
+		case <-notice.ch:
+			notice.tick()
 		case <-intervalCh:
 			if failureDelivered {
 				return resultWithUsage(), fmt.Errorf("upstream response failed: %s", failedMessage)
