@@ -1488,6 +1488,53 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(payload.grok_cross_client_model_map_enabled).toBe(false);
   });
 
+  it("round-trips Happy First Token milliseconds, inheritance and group overrides", async () => {
+    const original = {
+      enabled: false, early_ack: true, delta_mode: false, min_delay_ms: 0, max_delay_ms: 2500,
+      group_overrides: [{ group_id: 8, enabled: true, early_ack: false, delta_mode: null, min_delay_ms: 1234, max_delay_ms: 1234 }],
+    };
+    getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, happy_first_token_settings: original });
+    getGroups.mockResolvedValueOnce([
+      { id: 2, name: "Team5x", platform: "openai" },
+      { id: 3, name: "Other", platform: "gemini" },
+    ]);
+    const wrapper = mountView();
+    await flushPromises();
+    await openGatewayTab(wrapper);
+    const group = wrapper.get('[data-testid="happy-group-8"]');
+    expect((group.get('[data-testid="happy-delay-min"]').element as HTMLInputElement).value).toBe("1.234");
+    const add = wrapper.get('[data-testid="happy-add-group"]');
+    expect(add.findAll("option")).toHaveLength(1);
+    await add.setValue("2");
+    const added = wrapper.get('[data-testid="happy-group-2"]');
+    await added.get('[data-testid="happy-group-enabled"]').setValue(true);
+    await added.get('[data-testid="happy-delay-max"]').setValue("1.001");
+    await added.get('[data-testid="happy-group-delta_mode"]').setValue("true");
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings.mock.calls.at(-1)?.[0].happy_first_token_settings).toEqual({
+      ...original,
+      group_overrides: [
+        { group_id: 2, enabled: true, early_ack: null, delta_mode: true, min_delay_ms: 0, max_delay_ms: 1001 },
+        ...original.group_overrides,
+      ],
+    });
+  });
+
+  it("rejects invalid Happy First Token delay ranges before saving settings", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await openGatewayTab(wrapper);
+    const min = wrapper.get('[data-testid="happy-delay-min"]');
+    for (const value of ["", "-1", "1.0001", "2.501", "61"]) {
+      await min.setValue(value);
+      await wrapper.find("form").trigger("submit.prevent");
+      await flushPromises();
+      expect(min.attributes("aria-invalid")).toBe("true");
+      expect(updateSettings).not.toHaveBeenCalled();
+    }
+  });
+
   it("loads and saves early stream random and fixed controls without changing TTFT mode", async () => {
     getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, openai_early_stream_enabled: true, openai_early_stream_mode: "random", openai_early_stream_delay_ms: 1000, openai_ttft_mode: "visible" });
     const wrapper = mountView();

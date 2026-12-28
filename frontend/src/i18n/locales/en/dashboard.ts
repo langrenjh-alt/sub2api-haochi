@@ -399,6 +399,8 @@ export default {
     firstToken: 'First Token',
     duration: 'Duration',
     latency: 'Latency',
+    latencyFirstResponse: 'First response',
+    latencyFirstText: 'First text',
     latencyFirstToken: 'First',
     latencyDuration: 'Total',
     pendingUsage: "Pending settlement",

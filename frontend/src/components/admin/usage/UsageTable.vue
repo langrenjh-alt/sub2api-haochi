@@ -259,10 +259,21 @@
                 : LATENCY_BAR_CLASSES[durationSeverity(row.duration_ms ?? 0)]"
               aria-hidden="true"
             ></span>
-            <div class="grid grid-cols-[max-content_max-content] items-baseline gap-x-2 gap-y-0.5 text-xs">
-              <span class="text-gray-400 dark:text-gray-500">{{ t('usage.latencyFirstToken') }}</span>
-              <span v-if="row.first_token_ms != null" class="font-medium tabular-nums" :class="LATENCY_TEXT_CLASSES[firstTokenSeverity(row.first_token_ms)]">{{ formatDuration(row.first_token_ms) }}</span>
-              <span v-else class="text-gray-400 dark:text-gray-500">-</span>
+            <div
+              class="grid grid-cols-[max-content_max-content] items-baseline gap-x-2 gap-y-0.5 text-xs"
+              :title="row.first_response_ms != null && row.first_token_ms != null ? `${t('usage.firstToken')} · ${formatDuration(row.first_token_ms)}` : undefined"
+            >
+              <template v-if="row.first_response_ms != null">
+                <span class="text-gray-400 dark:text-gray-500">{{ t('usage.latencyFirstResponse') }}</span>
+                <span class="font-medium tabular-nums text-gray-700 dark:text-gray-300" data-testid="first-response">{{ formatDuration(row.first_response_ms) }}</span>
+                <span class="text-gray-400 dark:text-gray-500">{{ t('usage.latencyFirstText') }}</span>
+                <span data-testid="first-text" class="font-medium tabular-nums" :class="row.first_text_ms != null ? LATENCY_TEXT_CLASSES[firstTokenSeverity(row.first_text_ms)] : 'text-gray-400 dark:text-gray-500'">{{ row.first_text_ms != null ? formatDuration(row.first_text_ms) : '—' }}</span>
+              </template>
+              <template v-else>
+                <span class="text-gray-400 dark:text-gray-500">{{ t('usage.latencyFirstToken') }}</span>
+                <span v-if="row.first_token_ms != null" class="font-medium tabular-nums" :class="LATENCY_TEXT_CLASSES[firstTokenSeverity(row.first_token_ms)]">{{ formatDuration(row.first_token_ms) }}</span>
+                <span v-else class="text-gray-400 dark:text-gray-500">-</span>
+              </template>
               <span class="text-gray-400 dark:text-gray-500">{{ t('usage.latencyDuration') }}</span>
               <span class="font-medium tabular-nums" :class="LATENCY_TEXT_CLASSES[durationSeverity(row.duration_ms ?? 0)]">{{ formatDuration(row.duration_ms) }}</span>
               <span class="text-gray-400 dark:text-gray-500" :title="t(row.usage_settlement?.status === 'aggregate' ? 'usage.roundTpsHint' : 'usage.outputTpsHint')">{{ t(row.usage_settlement?.status === 'aggregate' ? 'usage.roundTps' : 'usage.outputTps') }}</span>

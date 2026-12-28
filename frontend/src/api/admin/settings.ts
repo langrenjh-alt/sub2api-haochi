@@ -422,6 +422,22 @@ export function deriveWeChatConnectStoredMode(
   return normalizeWeChatConnectMode(legacyMode);
 }
 
+interface HappyFirstTokenRule {
+  enabled: boolean;
+  min_delay_ms: number;
+  max_delay_ms: number;
+}
+
+export interface HappyFirstTokenSettings extends HappyFirstTokenRule {
+  early_ack: boolean;
+  delta_mode: boolean;
+  group_overrides: Array<HappyFirstTokenRule & {
+    group_id: number;
+    early_ack: boolean | null;
+    delta_mode: boolean | null;
+  }>;
+}
+
 /**
  * System settings interface
  */
@@ -652,6 +668,7 @@ export interface SystemSettings {
   allow_ungrouped_key_scheduling: boolean;
 
   // Gateway forwarding behavior
+  happy_first_token_settings?: HappyFirstTokenSettings;
   openai_early_stream_enabled: boolean;
   openai_early_stream_mode: string;
   openai_early_stream_delay_ms: number;
@@ -983,6 +1000,7 @@ export interface UpdateSettingsRequest {
   min_claude_code_version?: string;
   max_claude_code_version?: string;
   allow_ungrouped_key_scheduling?: boolean;
+  happy_first_token_settings?: HappyFirstTokenSettings;
   openai_early_stream_enabled?: boolean;
   openai_early_stream_mode?: string;
   openai_early_stream_delay_ms?: number;

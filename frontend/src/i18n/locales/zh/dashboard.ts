@@ -404,6 +404,8 @@ export default {
     firstToken: '首 Token',
     duration: '耗时',
     latency: '延迟',
+    latencyFirstResponse: '首响应',
+    latencyFirstText: '正文首字',
     latencyFirstToken: '首字',
     latencyDuration: '总耗时',
     pendingUsage: "待结算",

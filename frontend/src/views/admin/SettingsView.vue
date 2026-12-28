@@ -5314,8 +5314,19 @@
                   </p>
                 </div>
 
-              <div class="border-b border-gray-100 pb-5 dark:border-dark-700 md:col-span-2" data-testid="openai-early-stream">
-                <label class="flex items-center gap-2 text-sm font-medium">
+              <HappyFirstTokenEditor
+                ref="happyFirstTokenEditor"
+                v-model="happyFirstToken"
+                :groups="happyGroups"
+              />
+              <details class="border-b border-gray-100 pb-5 dark:border-dark-700" data-testid="openai-early-stream">
+                <summary class="cursor-pointer text-sm font-medium">
+                  {{ t("admin.settings.gatewayForwarding.legacyStream") }}
+                  <span class="ml-1 text-xs font-normal text-gray-500 dark:text-gray-400">
+                    {{ form.openai_early_stream_enabled ? t("common.enabled") : t("common.disabled") }}
+                  </span>
+                </summary>
+                <label class="mt-3 flex items-center gap-2 text-sm font-medium">
                   <input v-model="form.openai_early_stream_enabled" type="checkbox" data-testid="early-stream-enabled" />
                   {{ t("admin.settings.gatewayForwarding.earlyStreamEnabled") }}
                 </label>
@@ -5329,7 +5340,7 @@
                   <input v-model.number="form.openai_early_stream_delay_ms" type="number" min="1" max="60000" step="1" class="input mt-2 w-full" data-testid="early-stream-delay" />
                 </label>
                 <p class="mt-2 text-xs text-gray-500">{{ t("admin.settings.gatewayForwarding.earlyStreamHint") }}</p>
-              </div>
+              </details>
 
               <!-- OpenAI Responses 首 token 统计 -->
               <div class="border-b border-gray-100 pb-5 dark:border-dark-700 md:col-span-2">
@@ -8956,7 +8967,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, watch } from "vue";
+import { ref, reactive, computed, nextTick, onMounted, watch } from "vue";
+import HappyFirstTokenEditor from "@/components/admin/settings/HappyFirstTokenEditor.vue";
+import { happyFirstTokenForm, happyFirstTokenPayload } from "@/components/admin/settings/happyFirstToken";
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { useI18n } from "vue-i18n";
 import { adminAPI } from "@/api";
@@ -9168,6 +9181,9 @@ const adminApiKeyMasked = ref("");
 const adminApiKeyOperating = ref(false);
 const newAdminApiKey = ref("");
 const subscriptionGroups = ref<AdminGroup[]>([]);
+const happyGroups = ref<AdminGroup[]>([]);
+const happyFirstToken = ref(happyFirstTokenForm());
+const happyFirstTokenEditor = ref<InstanceType<typeof HappyFirstTokenEditor>>();
 
 // Upstream billing probe state
 const upstreamBillingProbeLoading = ref(true);
@@ -11034,6 +11050,7 @@ async function loadSettings() {
   loadFailed.value = false;
   try {
     const settings = await adminAPI.settings.getSettings();
+    happyFirstToken.value = happyFirstTokenForm(settings.happy_first_token_settings);
     settings.payment_load_balance_strategy =
       settings.payment_load_balance_strategy || "round-robin";
     // Only assign non-null values from backend (null means unconfigured, keep defaults)
@@ -11220,11 +11237,15 @@ async function loadSettings() {
 async function loadSubscriptionGroups() {
   try {
     const groups = await adminAPI.groups.getAll();
+    happyGroups.value = groups.filter(
+      (group) => group.platform === "openai" || group.platform === "composite",
+    );
     subscriptionGroups.value = groups.filter(
       (group) =>
         group.subscription_type === "subscription" && group.status === "active",
     );
   } catch (_error: unknown) {
+    happyGroups.value = [];
     subscriptionGroups.value = [];
   }
 }
@@ -11462,6 +11483,15 @@ async function saveSettings() {
       return;
     }
 
+    const happySettings = happyFirstTokenPayload(happyFirstToken.value);
+    if (!happySettings) {
+      selectSettingsTab("gateway");
+      appStore.showError(t("admin.settings.happyFirstToken.invalid"));
+      await nextTick();
+      happyFirstTokenEditor.value?.focusInvalid();
+      return;
+    }
+
     const payload: UpdateSettingsRequest = {
       registration_enabled: form.registration_enabled,
       email_verify_enabled: form.email_verify_enabled,
@@ -11645,6 +11675,7 @@ async function saveSettings() {
       min_claude_code_version: form.min_claude_code_version,
       max_claude_code_version: form.max_claude_code_version,
       allow_ungrouped_key_scheduling: form.allow_ungrouped_key_scheduling,
+      happy_first_token_settings: happySettings,
       openai_early_stream_enabled: form.openai_early_stream_enabled,
       openai_early_stream_mode: form.openai_early_stream_mode,
       openai_early_stream_delay_ms: form.openai_early_stream_delay_ms,
@@ -11840,6 +11871,9 @@ async function saveSettings() {
       if (value !== null && value !== undefined) {
         (form as Record<string, unknown>)[key] = value;
       }
+    }
+    if (updated.happy_first_token_settings) {
+      happyFirstToken.value = happyFirstTokenForm(updated.happy_first_token_settings);
     }
     if (updated.openai_oauth_scheduling_rate_multiplier === null) {
       form.openai_oauth_scheduling_rate_multiplier = null;

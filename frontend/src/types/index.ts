@@ -669,7 +669,6 @@ export interface FingerprintMonitor {
   pause_on_failure: boolean
 }
 export interface FingerprintPoint {
-  mode?: 'candy'
   at: string
   attempts?: number
   status: 'pass' | 'fail' | 'unknown'
@@ -678,7 +677,6 @@ export interface FingerprintPoint {
   confidence?: number
 }
 export interface FingerprintTrack {
-  mode?: 'candy'
   group_id: number
   group_name: string
   model: string
@@ -2003,6 +2001,8 @@ export interface UsageLog {
   native_compaction_v2: boolean
   duration_ms: number | null
   first_token_ms: number | null
+  first_response_ms?: number | null
+  first_text_ms?: number | null
 
   // 图片生成字段
   image_count: number
