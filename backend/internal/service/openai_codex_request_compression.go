@@ -2,6 +2,7 @@ package service
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +12,20 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 )
+
+type uncompressedBodyBytesKey struct{}
+
+// HTTPUpstreamBodyBytes returns the upstream payload size before transport
+// compression, without reading or retaining the request body.
+func HTTPUpstreamBodyBytes(req *http.Request) int64 {
+	if req == nil {
+		return 0
+	}
+	if n, ok := req.Context().Value(uncompressedBodyBytesKey{}).(int64); ok {
+		return n
+	}
+	return req.ContentLength
+}
 
 // codexRequestContentEncoding is the encoding the official Codex client uses
 // for Responses request bodies sent to the ChatGPT Codex backend.
@@ -84,6 +99,7 @@ func applyCodexRequestCompression(req *http.Request, account *Account) error {
 	req.GetBody = func() (io.ReadCloser, error) {
 		return io.NopCloser(bytes.NewReader(compressed)), nil
 	}
+	*req = *req.WithContext(context.WithValue(req.Context(), uncompressedBodyBytesKey{}, int64(len(body))))
 	req.ContentLength = int64(len(compressed))
 	req.Header.Del("Content-Length")
 	req.Header.Set("Content-Encoding", codexRequestContentEncoding)

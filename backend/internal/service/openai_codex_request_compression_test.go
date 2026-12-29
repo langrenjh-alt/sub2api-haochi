@@ -67,6 +67,7 @@ func TestApplyCodexRequestCompressionCompressesCodexResponses(t *testing.T) {
 	wire := readRequestBody(t, req.Body)
 	require.Less(t, len(wire), len(body)/4)
 	require.Equal(t, int64(len(wire)), req.ContentLength)
+	require.Equal(t, int64(len(body)), HTTPUpstreamBodyBytes(req))
 	require.Equal(t, body, decodeZstd(t, wire))
 
 	// Retries replay the compressed body, consistent with the header.
