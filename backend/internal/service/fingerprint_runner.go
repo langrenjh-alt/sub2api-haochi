@@ -9,9 +9,20 @@ import (
 	fp "github.com/Wei-Shaw/sub2api/internal/pkg/fingerprint"
 )
 
+// Other groups retain the original 16 slots. Team5x has its own independent
+// upper bounds, enforced against live database leases across all replicas.
+const (
+	FingerprintSharedSlots  = 16
+	FingerprintTeam5xSlots  = 32
+	FingerprintRecheckSlots = 32
+)
+
 type FingerprintJob struct {
 	AccountID, GroupID int64
 	Model, Lease       string
+	Team5x, Recheck    bool
+	RecheckFailures    int
+	StartedAt          time.Time
 }
 type fingerprintJob = FingerprintJob
 type FingerprintPoint struct {
@@ -58,7 +69,7 @@ func ProvideFingerprintRunner(store FingerprintStore, accounts AccountRepository
 func (r *FingerprintRunner) Stop() { r.cancel(); <-r.done }
 func (r *FingerprintRunner) loop(ctx context.Context) {
 	defer close(r.done)
-	const parallel = 16
+	const parallel = FingerprintSharedSlots + FingerprintTeam5xSlots + FingerprintRecheckSlots
 	available := make(chan struct{}, parallel)
 	var wg sync.WaitGroup
 	defer wg.Wait()

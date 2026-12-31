@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -65,16 +66,8 @@ func (s *fingerprintStore) Claim(ctx context.Context, n int) ([]service.Fingerpr
 	if err = tx.QueryRowContext(ctx, "SELECT pg_try_advisory_xact_lock_shared(782617742501::bigint) AND pg_try_advisory_xact_lock(782617742502::bigint)").Scan(&locked); err != nil || !locked {
 		return nil, err
 	}
-	rows, err := tx.QueryContext(ctx, `WITH candidates AS (
-	  SELECT DISTINCT ON (j.account_id) j.group_id,j.account_id,j.model,j.next_at,a.fingerprint_manual_epoch,(g.fingerprint_monitor->>'interval_minutes')::int minutes
-	  FROM fingerprint_jobs j JOIN groups g ON g.id=j.group_id JOIN accounts a ON a.id=j.account_id
-	  WHERE j.next_at<=now() AND (g.fingerprint_monitor->'models') ? j.model AND `+fpEnabled+` AND `+fpEligible+`
-	    AND NOT EXISTS (SELECT 1 FROM fingerprint_jobs running WHERE running.account_id=j.account_id AND running.lease_until>now())
-	  ORDER BY j.account_id,j.next_at,j.group_id,j.model
-	), due AS (SELECT * FROM candidates ORDER BY next_at,account_id LIMIT $1)
-	UPDATE fingerprint_jobs j SET lease=$2,lease_until=now()+interval '10 minutes',next_at=now()+make_interval(mins=>d.minutes),manual_epoch=d.fingerprint_manual_epoch,lease_generation=1
-	FROM due d WHERE (j.group_id,j.account_id,j.model)=(d.group_id,d.account_id,d.model)
-	RETURNING j.group_id,j.account_id,j.model,j.lease`, n, uuid.NewString())
+	rows, err := tx.QueryContext(ctx, fpClaimSQL, n, uuid.NewString(),
+		service.FingerprintSharedSlots, service.FingerprintTeam5xSlots, service.FingerprintRecheckSlots)
 	if err != nil {
 		return nil, err
 	}
@@ -82,9 +75,10 @@ func (s *fingerprintStore) Claim(ctx context.Context, n int) ([]service.Fingerpr
 	var jobs []service.FingerprintJob
 	for rows.Next() {
 		var j service.FingerprintJob
-		if err := rows.Scan(&j.GroupID, &j.AccountID, &j.Model, &j.Lease); err != nil {
+		if err := rows.Scan(&j.GroupID, &j.AccountID, &j.Model, &j.Lease, &j.Team5x, &j.Recheck, &j.RecheckFailures); err != nil {
 			return nil, err
 		}
+		j.StartedAt = time.Now()
 		jobs = append(jobs, j)
 	}
 	if err = rows.Err(); err != nil {
@@ -108,7 +102,7 @@ func (s *fingerprintStore) Owns(ctx context.Context, j service.FingerprintJob) (
 }
 
 func (s *fingerprintStore) Finish(ctx context.Context, j service.FingerprintJob, p service.FingerprintPoint) error {
-	raw, err := json.Marshal(p)
+	raw, err := marshalFingerprintCycle(j, p)
 	if err != nil {
 		return err
 	}
@@ -124,7 +118,8 @@ func (s *fingerprintStore) Finish(ctx context.Context, j service.FingerprintJob,
 	    ELSE j.held
 	  END
 	  FROM groups g,accounts a WHERE g.id=j.group_id AND a.id=j.account_id AND `+fpEnabled+` AND `+fpEligible+`
-	  AND j.manual_epoch=a.fingerprint_manual_epoch AND (g.fingerprint_monitor->'models') ? j.model AND j.group_id=$1 AND j.account_id=$2 AND j.model=$3 AND j.lease=$4::uuid`, j.GroupID, j.AccountID, j.Model, j.Lease, string(raw), p.Status, p.RetryNotBefore)
+	  AND j.manual_epoch=a.fingerprint_manual_epoch AND (g.fingerprint_monitor->'models') ? j.model AND j.group_id=$1 AND j.account_id=$2 AND j.model=$3 AND j.lease=$4::uuid
+	  AND (NOT $8::boolean OR j.lease_until>now())`, j.GroupID, j.AccountID, j.Model, j.Lease, string(raw), p.Status, p.RetryNotBefore, j.Team5x)
 	return err
 }
 
